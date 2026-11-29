@@ -178,6 +178,37 @@ P(fGround, "PondBank", 480, 0.4, 180, 0, 0.2, 92, COL.stoneDark, { mat = Enum.Ma
 P(fGround, "HallCourt", 480, 0.4, 210, 0, 0.2, -105, COL.stoneDark, { mat = Enum.Material.Cobblestone })
 P(fGround, "RidgeYard", 420, 0.4, 120, 0, 0.2, -268, COL.grassDark, { mat = Enum.Material.Grass })
 
+-- Keep the original roof unless a usable imported replacement is available.
+local function placeGateRoof(parent, gateZ)
+	local template = ReplicatedStorage:FindFirstChild("GateRoof")
+	if not template or not template:IsA("Model") or not template.Archivable then
+		warn("[PalaceDefense] ReplicatedStorage.GateRoof 없음 또는 모델 형식 오류 — 기본 정문 지붕 유지")
+		return false
+	end
+	local roof = template:Clone()
+	if not roof then return false end
+	local hasMesh = false
+	for _, child in ipairs(roof:GetDescendants()) do
+		if child:IsA("MeshPart") then hasMesh = true end
+		if child:IsA("BasePart") then
+			child.Anchored = true
+			child.CanCollide = false
+			child.CanTouch = false
+			child.CanQuery = false
+		end
+	end
+	local placed = hasMesh and pcall(function()
+		roof:PivotTo(CFrame.new(0, 55, gateZ))
+	end)
+	if not placed then
+		roof:Destroy()
+		warn("[PalaceDefense] GateRoof 메시 또는 배치 오류 — 기본 정문 지붕 유지")
+		return false
+	end
+	roof.Parent = parent
+	return true
+end
+
 -- ---------------------------------------------------------------- 1. 정문 (광화문 · 해자 · 성벽 · 동문/서문)
 do
 	local zWall = 470
@@ -215,8 +246,10 @@ do
 	P(fGate, "GateFloor", 110, 2, 34, 0, 40, gz, COL.wood, { mat = Enum.Material.WoodPlanks })
 	pillars(fGate, 0, 41, gz, { -40, -14, 14, 40 }, { -12, 12 }, 14, 2.6)
 	P(fGate, "GateHallWall", 96, 12, 26, 0, 48, gz, COL.pillar, { mat = Enum.Material.Wood, trans = 0.35 })
-	roofZ(fGate, 0, 55, gz, 104, 40, 9, COL.tile, 5)
-	roofZ(fGate, 0, 64, gz, 74, 28, 7, COL.tileLight, 3)
+	if not placeGateRoof(fGate, gz) then
+		roofZ(fGate, 0, 55, gz, 104, 40, 9, COL.tile, 5)
+		roofZ(fGate, 0, 64, gz, 74, 28, 7, COL.tileLight, 3)
+	end
 	-- 문짝
 	P(fGate, "DoorL", 24, 18, 2, -14, 9, gz - 12, COL.red, { mat = Enum.Material.Wood, trans = 0.2 })
 	P(fGate, "DoorR", 24, 18, 2, 14, 9, gz - 12, COL.red, { mat = Enum.Material.Wood, trans = 0.2 })

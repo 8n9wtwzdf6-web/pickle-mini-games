@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#05070f">
 <meta name="format-detection" content="telephone=no">
-<meta name="description" content="아이폰 사파리에서 바로 즐기는 미니게임 6종 — 네온 아케이드 테트리스 — 운빨·조합 터렛 디펜스(4인 협동), 로켓 타이쿤, 스타 랜덤 디펜스, 네온 볼트 약탈자, 매직 하트핑 요정 캐치 & 요정 타운 경제">
+<meta name="description" content="아이폰 사파리에서 바로 즐기는 미니게임 7종 — 네온 아케이드 테트리스 — 운빨·조합 터렛 디펜스(4인 협동), 로켓 타이쿤, 스타 랜덤 디펜스, 네온 볼트 약탈자, 매직 하트핑 요정 캐치 & 요정 타운 경제">
 <title>🎮 미니게임 아케이드</title>
 <style>
   :root{
@@ -103,6 +103,18 @@
   .card.tetris{border-color:rgba(37,229,255,.40);}
   .card.tetris .icon{filter:drop-shadow(0 6px 18px rgba(37,229,255,.55));}
   .card.tetris .go{color:#02161f;background:linear-gradient(180deg,#a8f7ff,#25c8ff);}
+  .card.palace{border-color:rgba(231,189,116,.5);}
+  .card.palace .icon{filter:drop-shadow(0 6px 18px rgba(255,190,110,.5));}
+  .card.palace .go{color:#2a1608;background:linear-gradient(180deg,#f0cf90,#c08a3c);}
+  .card.palace::before{
+    content:"NEW";position:absolute;right:18px;top:18px;font-size:10px;font-weight:800;letter-spacing:.12em;
+    color:#2a1608;background:linear-gradient(180deg,#ffe2ac,#e0a94e);border-radius:999px;padding:4px 9px;
+    box-shadow:0 4px 14px -6px rgba(255,190,110,.95);
+  }
+  .card.palace::after{
+    content:"";position:absolute;right:-50px;top:-70px;width:200px;height:200px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,190,110,.26),transparent 68%);pointer-events:none;
+  }
   .card.tetris::before{
     content:"NEW";position:absolute;right:18px;top:18px;font-size:10px;font-weight:800;letter-spacing:.12em;
     color:#02161f;background:linear-gradient(180deg,#a8f7ff,#2fd0ff);border-radius:999px;padding:4px 9px;
@@ -133,10 +145,25 @@
     <header>
       <div class="badge">iPhone Safari · Mini Games</div>
       <h1>🎮 미니게임 아케이드</h1>
-      <p>아이폰 사파리에서 바로 즐기는 게임 6종.<br>아래 카드를 터치하면 바로 시작됩니다.</p>
+      <p>아이폰 사파리에서 바로 즐기는 게임 7종.<br>아래 카드를 터치하면 바로 시작됩니다.</p>
     </header>
 
     <div class="cards">
+      <a class="card palace" href="./palace-world/">
+        <span class="icon">🏯</span>
+        <h2>궁궐 월드 3D</h2>
+        <p class="sub">광화문 <b>홍예문 3문</b>을 지나 <b>대광장·경회루 연못·근정전 어좌·뒷산 성곽 전망대</b>까지. 3,000m 초대형 궁궐을 직접 걸어다니며 둘러보는 3D 월드. 터치 <b>조이스틱·카메라 드래그·점프/질주</b>와 <b>황금빛·맑은 낮·야간 초롱불</b> 3가지 시간대, 미니맵과 구역 순간이동까지.</p>
+        <div class="row">
+          <div class="tags">
+            <span class="tag">초대형 궁궐</span>
+            <span class="tag">5개 구역</span>
+            <span class="tag">미니맵·텔레포트</span>
+            <span class="tag">터치 조이스틱</span>
+          </div>
+          <span class="go">입궁 ▶</span>
+        </div>
+      </a>
+
       <a class="card tetris" href="./tetris/">
         <span class="icon">🕹️</span>
         <h2>네온 아케이드 테트리스</h2>

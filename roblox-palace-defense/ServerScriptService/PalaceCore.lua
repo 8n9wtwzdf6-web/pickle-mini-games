@@ -1,0 +1,303 @@
+--[[ ============================================================
+  PalaceCore  (ModuleScript)
+  붙여넣는 곳 : ServerScriptService → ModuleScript, 이름을 정확히 "PalaceCore"
+
+  서버 스크립트 02 · 03 이 같은 상태를 보도록 모아 두는 곳.
+    · 플레이어별 재화/신분 상태 (금전·목재·석재·경험치·신분·스킬 쿨)
+    · 어좌 HP · 웨이브 번호/진행 · 건물·유닛·적·투사체 목록
+    · RemoteEvent 생성과 HUD 동기화(PalaceSync) · 알림(PalaceNotice)
+    · 02 가 만들어 두는 전투 함수 연결고리(Core.hooks) — 03 이 스킬에서 호출
+  ============================================================ ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+
+local Core = {}
+
+Core.Shared = Shared
+Core.VERSION = Shared.VERSION
+Core.CFG = Shared.CFG
+
+-- 플레이어별 상태
+Core.playerData = {}
+
+-- 세계 상태
+Core.world = {
+	wave = 0,
+	waveOn = false,
+	countdown = Shared.CFG.WAVE_CD,
+	spawnQueue = {},
+	spawnT = 0,
+	throneHp = Shared.CFG.THRONE_HP,
+	throneMax = Shared.CFG.THRONE_HP,
+	kills = 0,
+	cleared = 0,
+	elapsed = 0,
+	lastEvent = "",
+}
+
+-- 등록부
+Core.pads = {}          -- [padId] = { id, zone, pos = Vector3, part, glow, beam, prompt, building }
+Core.nodes = {}         -- [nodeId] = { id, kind, x, z, part, prompt, charges, alive, respawn }
+Core.buildings = {}     -- array of building records
+Core.units = {}         -- array of unit records
+Core.enemies = {}       -- array of enemy records
+Core.projectiles = {}   -- array of projectile records
+Core.effects = {}       -- array of effect particles
+Core.hooks = {}         -- 02 / 03이 서로의 함수를 꽂는 자리
+Core.remotes = {}
+
+Core.rng = Random.new((os.time() % 100000) + 7)
+
+-- 훅 기본값 (02나 03이 아직 안 떴을 때도 호출이 터지지 않게)
+Core.hooks.rankUp = function() return false end
+Core.hooks.useSkill = function() return false end
+Core.hooks.refreshLook = function() end
+Core.hooks.damageEnemiesInRadius = function() end
+Core.hooks.spawnUnit = function() end
+Core.hooks.fireProjectile = function() end
+Core.hooks.damageAllEnemies = function() end
+
+-- ---------------------------------------------------------------- RemoteEvent
+local function ensureRemote(name)
+	local r = ReplicatedStorage:FindFirstChild(name)
+	if not r then
+		r = Instance.new("RemoteEvent")
+		r.Name = name
+		r.Parent = ReplicatedStorage
+	end
+	return r
+end
+
+for _, name in pairs(Shared.REMOTES) do
+	Core.remotes[name] = ensureRemote(name)
+end
+
+function Core.getRemote(name)
+	local r = Core.remotes[name]
+	if not r then
+		r = ensureRemote(name)
+		Core.remotes[name] = r
+	end
+	return r
+end
+
+function Core.notify(player, text, kind)
+	if not player then return end
+	Core.getRemote(Shared.REMOTES.NOTICE):FireClient(player, text, kind or "info")
+end
+
+function Core.broadcast(text, kind)
+	Core.getRemote(Shared.REMOTES.NOTICE):FireAllClients(text, kind or "info")
+end
+
+-- ---------------------------------------------------------------- 플레이어 데이터
+function Core.newData()
+	return {
+		money = Shared.CFG.START_MONEY,
+		wood = Shared.CFG.START_WOOD,
+		stone = Shared.CFG.START_STONE,
+		exp = 0,
+		rank = 0,
+		skillCd = 0,
+		gatherBuff = 0,
+		atkBuff = 0,
+		vip = 0,
+		gatherCd = 0,
+		lastGatherNode = 0,
+		kills = 0,
+		built = 0,
+		skillsUsed = 0,
+	}
+end
+
+function Core.getData(player)
+	if not player then return nil end
+	local pd = Core.playerData[player]
+	if not pd then
+		pd = Core.newData()
+		Core.playerData[player] = pd
+	end
+	return pd
+end
+
+function Core.gainMul(pd)
+	local m = 1
+	if pd.vip > 0 then m = m * 2 end
+	if pd.gatherBuff > 0 then m = m * 2 end
+	return m
+end
+
+function Core.addMoney(pd, amount)
+	if not pd or not amount then return 0 end
+	local v = amount * Core.gainMul(pd)
+	pd.money = pd.money + v
+	return v
+end
+
+function Core.addExp(pd, amount)
+	if not pd or not amount then return 0 end
+	local v = amount * Core.gainMul(pd)
+	pd.exp = pd.exp + v
+	return v
+end
+
+function Core.canPay(pd, cost)
+	if not pd or not cost then return false end
+	return pd.money >= cost.money and pd.wood >= cost.wood and pd.stone >= cost.stone
+end
+
+function Core.spend(pd, cost)
+	if not Core.canPay(pd, cost) then return false end
+	pd.money = pd.money - cost.money
+	pd.wood = pd.wood - cost.wood
+	pd.stone = pd.stone - cost.stone
+	return true
+end
+
+function Core.refund(pd, cost)
+	if not pd or not cost then return end
+	pd.money = pd.money + cost.money
+	pd.wood = pd.wood + cost.wood
+	pd.stone = pd.stone + cost.stone
+end
+
+-- 신분 승급 가능 여부
+function Core.canRankUp(pd)
+	if not pd then return false end
+	if pd.rank >= Shared.MAX_RANK - 1 then return false end
+	local nextRank = Shared.RANKS[pd.rank + 2]
+	if not nextRank then return false end
+	return pd.money >= nextRank.money and pd.exp >= nextRank.exp
+end
+
+function Core.nextRank(pd)
+	if not pd then return nil end
+	return Shared.RANKS[pd.rank + 2]
+end
+
+-- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%)
+function Core.atkBuffMul(owner)
+	local m = 1
+	for _, b in ipairs(Core.buildings) do
+		if b.type == "smith" then m = m + 0.25 * b.lv end
+	end
+	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
+		m = m + 0.6
+	end
+	return m
+end
+
+-- ---------------------------------------------------------------- 위치 · 건설 터
+function Core.charPosition(player)
+	if not player then return nil end
+	local char = player.Character
+	if not char then return nil end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		hrp = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+	end
+	if not hrp then return nil end
+	return hrp.Position
+end
+
+function Core.padDistance(pad, pos)
+	if not pos then return 99999 end
+	local dx = pad.pos.X - pos.X
+	local dz = pad.pos.Z - pos.Z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+function Core.nearestEmptyPad(player)
+	local pos = Core.charPosition(player)
+	local best, bestD = nil, 1e9
+	for _, pad in ipairs(Shared.PADS) do
+		local rec = Core.pads[pad.id]
+		if rec and not rec.building then
+			local d = Core.padDistance(rec, pos)
+			if d < bestD then bestD = d; best = rec end
+		end
+	end
+	return best, bestD
+end
+
+function Core.padPos(padId)
+	local rec = Core.pads[padId]
+	if not rec then return nil end
+	return rec.pos
+end
+
+-- ---------------------------------------------------------------- HUD 동기화
+local function snapshot(player)
+	local pd = Core.getData(player)
+	if not pd then return nil end
+	local nextRank = Shared.RANKS[pd.rank + 2]
+	local nearPad = Core.nearestEmptyPad(player)
+	local rankInfo = Shared.RANKS[pd.rank + 1]
+	local skill = rankInfo and rankInfo.skill or nil
+	return {
+		kind = "state",
+		money = math.floor(pd.money),
+		wood = pd.wood,
+		stone = pd.stone,
+		exp = math.floor(pd.exp),
+		rank = pd.rank,
+		rankName = Shared.rankName(pd.rank),
+		nextMoney = nextRank and nextRank.money or 0,
+		nextExp = nextRank and nextRank.exp or 0,
+		canRank = Core.canRankUp(pd),
+		maxRank = (pd.rank >= Shared.MAX_RANK - 1),
+		wave = Core.world.wave,
+		waveOn = Core.world.waveOn,
+		countdown = math.floor(Core.world.countdown + 0.999),
+		enemies = #Core.enemies,
+		throneHp = math.floor(Core.world.throneHp),
+		throneMax = Core.world.throneMax,
+		kills = pd.kills,
+		cleared = Core.world.cleared,
+		buildings = #Core.buildings,
+		units = #Core.units,
+		skillName = skill and skill.name or "",
+		skillCd = math.floor(pd.skillCd + 0.999),
+		skillReady = (pd.skillCd <= 0),
+		vip = math.floor(pd.vip + 0.999),
+		gatherBuff = math.floor(pd.gatherBuff + 0.999),
+		nearPad = nearPad and nearPad.id or 0,
+		nearPadZone = nearPad and Shared.ZONE_NAME[nearPad.zone] or "",
+		serverTime = math.floor(Core.world.elapsed),
+	}
+end
+
+function Core.syncPlayer(player)
+	local snap = snapshot(player)
+	if snap then
+		Core.getRemote(Shared.REMOTES.SYNC):FireClient(player, snap)
+	end
+end
+
+function Core.syncAll()
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		Core.syncPlayer(player)
+	end
+end
+
+-- HUD 모달(건설/상점/스킬)이 쓰는 목록
+function Core.buildMenu(player)
+	local pos = Core.charPosition(player)
+	local out = {}
+	for _, key in ipairs(Shared.BUILDING_ORDER) do
+		local b = Shared.BUILDINGS[key]
+		out[#out + 1] = {
+			key = key,
+			name = b.name,
+			desc = b.desc,
+			costMoney = b.cost.money,
+			costWood = b.cost.wood,
+			costStone = b.cost.stone,
+			costText = Shared.costText(b.cost),
+		}
+	end
+	return out
+end
+
+return Core

@@ -1,0 +1,3470 @@
+<?xml version="1.0" encoding="utf-8"?>
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<External>null</External>
+	<External>nil</External>
+	<Item class="Workspace" referent="RBX00000000000000000000000000000001">
+		<Properties>
+			<boolean name="FilteringEnabled">true</boolean>
+			<string name="Name">Workspace</string>
+		</Properties>
+	</Item>
+	<Item class="Players" referent="RBX00000000000000000000000000000002">
+		<Properties>
+			<string name="Name">Players</string>
+			<boolean name="CharacterAutoLoads">true</boolean>
+		</Properties>
+	</Item>
+	<Item class="ReplicatedFirst" referent="RBX00000000000000000000000000000003">
+		<Properties>
+			<string name="Name">ReplicatedFirst</string>
+		</Properties>
+	</Item>
+	<Item class="ServerStorage" referent="RBX00000000000000000000000000000004">
+		<Properties>
+			<string name="Name">ServerStorage</string>
+		</Properties>
+	</Item>
+	<Item class="Lighting" referent="RBX00000000000000000000000000000005">
+		<Properties>
+			<string name="Name">Lighting</string>
+			<token name="Technology">4</token>
+			<float name="Brightness">2.6</float>
+			<float name="ClockTime">14.4</float>
+			<boolean name="GlobalShadows">true</boolean>
+		</Properties>
+	</Item>
+	<Item class="ReplicatedStorage" referent="RBX00000000000000000000000000000006">
+		<Properties>
+			<string name="Name">ReplicatedStorage</string>
+		</Properties>
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000000007">
+			<Properties>
+				<string name="Name">PalaceShared</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  PalaceShared  (ModuleScript)
+  붙여넣는 곳 : ReplicatedStorage → ModuleScript, 이름을 정확히 "PalaceShared"
+
+  궁궐 신분상승 디펜스 v2 — 서버·클라이언트 공용 설정 한 곳.
+    · 신분 5단계 (노비 → 양민 → 무관 → 대신 → 왕) 와 전용 스킬
+    · 건물 6종 (주점·상점·대장간·병영·사격장·망루)
+    · 아군 유닛 6종 · 적 4종
+    · 5개 구역(정문·대광장·연못 누각·정전·뒷산 성곽) 건설 터 45곳 · 자원 노드 24곳
+    · 적 진격로 3개(정문·동문·서문) · 어좌 좌표 · 웨이브 규칙
+  서버와 클라이언트가 같은 이름/같은 숫자를 보게 하려고 여기만 고치면 된다.
+  ============================================================ ]]
+
+local Shared = {}
+
+Shared.VERSION = "2.0"
+
+-- RemoteEvent 이름 (ServerScriptService · StarterPlayerScripts 양쪽에서 이 이름만 쓴다)
+Shared.REMOTES = {
+	ACTION = "PalaceAction",   -- 클라이언트 → 서버 (건설·승급·스킬·채집·상점·웨이브)
+	SYNC = "PalaceSync",       -- 서버 → 클라이언트 (HUD 상태 스냅샷)
+	NOTICE = "PalaceNotice",   -- 서버 → 클라이언트 (토스트 알림)
+}
+
+Shared.CFG = {
+	START_MONEY = 150,
+	START_WOOD = 16,
+	START_STONE = 10,
+	THRONE_HP = 1000,
+	WAVE_CD = 15,
+	ENEMY_CAP = 46,
+	UNIT_CAP = 34,
+	GATHER_CD = 0.75,
+	GATHER_AMOUNT = 4,
+	NODE_CHARGES = 8,
+	NODE_RESPAWN = 22,
+	SYNC_INTERVAL = 0.2,
+	BUILD_RADIUS = 48,
+	THRONE_REPAIR = 60,
+	FAIL_REPAIR_RATIO = 0.55,
+}
+
+-- ---------------------------------------------------------------- 5개 구역
+Shared.ZONES = {
+	{ id = "gate",  name = "정문",      warp = { x = 0, y = 5, z = 445 } },
+	{ id = "plaza", name = "대광장",    warp = { x = 0, y = 5, z = 300 } },
+	{ id = "pond",  name = "연못 누각", warp = { x = 0, y = 5, z = 182 } },
+	{ id = "hall",  name = "정전 어좌", warp = { x = 0, y = 11, z = -55 } },
+	{ id = "ridge", name = "뒷산 성곽", warp = { x = 0, y = 5, z = -268 } },
+}
+
+Shared.ZONE_NAME = {}
+for _, z in ipairs(Shared.ZONES) do Shared.ZONE_NAME[z.id] = z.name end
+
+-- ---------------------------------------------------------------- 신분 5단계
+-- money/exp : 그 신분으로 올라가는 데 필요한 금전·경험치
+Shared.RANKS = {
+	{
+		name = "노비", money = 0, exp = 0,
+		robe = Color3.fromRGB(124, 106, 79), trim = Color3.fromRGB(156, 139, 99),
+		hat = "sangtu", hatSize = 1.0,
+		skill = { id = "gather", name = "억척 채집", cd = 16, dur = 12, desc = "12초간 금전·경험치·채집 2배" },
+	},
+	{
+		name = "양민", money = 400, exp = 120,
+		robe = Color3.fromRGB(47, 95, 138), trim = Color3.fromRGB(207, 199, 176),
+		hat = "gat", hatSize = 1.0,
+		skill = { id = "jackpot", name = "시전 대박", cd = 20, desc = "즉시 금전 대박 (건물 수 비례)" },
+	},
+	{
+		name = "무관", money = 1800, exp = 700,
+		robe = Color3.fromRGB(125, 42, 32), trim = Color3.fromRGB(217, 166, 60),
+		hat = "jeonrip", hatSize = 1.1,
+		skill = { id = "slash", name = "일섬 검기", cd = 22, radius = 34, dmg = 320, desc = "주변 적 광역 베기 320" },
+	},
+	{
+		name = "대신", money = 6000, exp = 2400,
+		robe = Color3.fromRGB(58, 47, 110), trim = Color3.fromRGB(217, 166, 60),
+		hat = "samo", hatSize = 1.0,
+		skill = { id = "volley", name = "화차 일제사격", cd = 26, shots = 15, dmg = 150, aoe = 12, desc = "전방 화살비 15발 · 광역 화염" },
+	},
+	{
+		name = "왕", money = 15000, exp = 6000,
+		robe = Color3.fromRGB(141, 31, 24), trim = Color3.fromRGB(241, 207, 122),
+		hat = "wang", hatSize = 1.15,
+		skill = { id = "royal", name = "어명·금위군", cd = 34, count = 3, buff = 20, desc = "금위군 3기 소환 + 20초 공격력 +60%" },
+	},
+}
+
+Shared.MAX_RANK = #Shared.RANKS
+
+function Shared.rankName(index)
+	local r = Shared.RANKS[index + 1]
+	return r and r.name or "?"
+end
+
+-- ---------------------------------------------------------------- 건물 6종
+Shared.BUILDINGS = {
+	jumak = {
+		name = "주점", cost = { money = 60, wood = 8, stone = 0 },
+		money = 2.4, exp = 0.9, color = Color3.fromRGB(150, 106, 62),
+		desc = "초당 금전 + 경험치 자동 생산",
+	},
+	sangjeom = {
+		name = "상점", cost = { money = 90, wood = 10, stone = 0 },
+		money = 1.8, exp = 0.3, color = Color3.fromRGB(58, 122, 134),
+		desc = "초당 금전 생산 · 물자 보너스",
+	},
+	smith = {
+		name = "대장간", cost = { money = 100, wood = 12, stone = 6 },
+		money = 1.0, exp = 0.2, color = Color3.fromRGB(104, 96, 88),
+		desc = "아군 공격력·방어력 +25% (레벨당)",
+	},
+	barrack = {
+		name = "병영", cost = { money = 120, wood = 14, stone = 8 },
+		money = 0.6, exp = 0.3, color = Color3.fromRGB(126, 86, 52),
+		desc = "의병·창병 자동 소환",
+	},
+	range = {
+		name = "사격장", cost = { money = 140, wood = 12, stone = 12 },
+		money = 0.6, exp = 0.4, color = Color3.fromRGB(96, 112, 74),
+		desc = "궁수·포수·화차 소환",
+	},
+	tower = {
+		name = "망루", cost = { money = 80, wood = 16, stone = 4 },
+		money = 0.4, exp = 0.2, color = Color3.fromRGB(138, 122, 96),
+		desc = "접근하는 적 자동 사격",
+	},
+}
+
+Shared.BUILDING_ORDER = { "jumak", "sangjeom", "smith", "barrack", "range", "tower" }
+
+function Shared.upgradeCost(btype, lv)
+	local b = Shared.BUILDINGS[btype]
+	if not b then return { money = 0, wood = 0, stone = 0 } end
+	local k = (lv == 1) and 1.9 or 2.7
+	return {
+		money = math.floor(b.cost.money * k + 0.5),
+		wood = math.floor(b.cost.wood * k + 0.5),
+		stone = math.floor(b.cost.stone * k + 0.5),
+	}
+end
+
+function Shared.canPay(data, cost)
+	if not data then return false end
+	return data.money >= cost.money and data.wood >= cost.wood and data.stone >= cost.stone
+end
+
+function Shared.costText(cost)
+	local parts = {}
+	if cost.money > 0 then parts[#parts + 1] = cost.money .. "냥" end
+	if cost.wood > 0 then parts[#parts + 1] = "목재 " .. cost.wood end
+	if cost.stone > 0 then parts[#parts + 1] = "석재 " .. cost.stone end
+	return table.concat(parts, " · ")
+end
+
+-- ---------------------------------------------------------------- 아군 유닛
+-- rng·spd 는 stud 단위 (사파리판 수치를 로블록스 캐릭터 크기에 맞춰 환산)
+Shared.UNITS = {
+	uibyeong = { name = "의병", hp = 90, atk = 11, rng = 8, spd = 14, cd = 0.9,
+		robe = Color3.fromRGB(44, 74, 114), dark = Color3.fromRGB(29, 51, 80), trim = Color3.fromRGB(159, 179, 196) },
+	changbyeong = { name = "창병", hp = 160, atk = 21, rng = 11, spd = 13, cd = 1.15,
+		robe = Color3.fromRGB(138, 43, 34), dark = Color3.fromRGB(87, 27, 20), trim = Color3.fromRGB(208, 176, 112) },
+	gungsu = { name = "궁수", hp = 72, atk = 17, rng = 55, spd = 12, cd = 1.25, ranged = true,
+		robe = Color3.fromRGB(47, 91, 60), dark = Color3.fromRGB(30, 61, 40), trim = Color3.fromRGB(183, 168, 106) },
+	posu = { name = "포수", hp = 88, atk = 36, rng = 45, spd = 11, cd = 1.9, ranged = true,
+		robe = Color3.fromRGB(74, 66, 48), dark = Color3.fromRGB(47, 42, 29), trim = Color3.fromRGB(154, 143, 112) },
+	hwacha = { name = "화차", hp = 210, atk = 44, rng = 60, spd = 4, cd = 2.6, ranged = true, aoe = 12, big = true,
+		robe = Color3.fromRGB(90, 67, 38), dark = Color3.fromRGB(57, 42, 23), trim = Color3.fromRGB(201, 162, 74) },
+	geumwi = { name = "금위군", hp = 430, atk = 62, rng = 9, spd = 16, cd = 0.8,
+		robe = Color3.fromRGB(107, 26, 26), dark = Color3.fromRGB(61, 15, 15), trim = Color3.fromRGB(239, 201, 106) },
+}
+
+-- ---------------------------------------------------------------- 적 4종
+Shared.ENEMIES = {
+	zombie = { name = "역병 좀비", hp = 68, atk = 9, spd = 16, cd = 1.3, scale = 1.0,
+		skin = Color3.fromRGB(143, 160, 106), robe = Color3.fromRGB(88, 90, 60), gold = 12, exp = 9 },
+	armor = { name = "갑옷 좀비", hp = 230, atk = 19, spd = 12, cd = 1.5, scale = 1.12,
+		skin = Color3.fromRGB(127, 143, 102), robe = Color3.fromRGB(59, 58, 53), gold = 24, exp = 20 },
+	yokai = { name = "요괴", hp = 165, atk = 24, spd = 18, cd = 1.05, scale = 1.16,
+		skin = Color3.fromRGB(176, 69, 47), robe = Color3.fromRGB(51, 32, 44), gold = 40, exp = 34 },
+	boss = { name = "창귀 대장", hp = 2600, atk = 70, spd = 9, cd = 1.35, scale = 1.95,
+		skin = Color3.fromRGB(111, 122, 85), robe = Color3.fromRGB(36, 28, 42), gold = 320, exp = 260 },
+}
+
+-- ---------------------------------------------------------------- 진격로
+-- { x, z, y } — y 생략 시 0
+Shared.THRONE = { x = 0, y = 6, z = -118 }
+
+Shared.ROUTES = {
+	{ -- 정문 (광화문) → 대광장 → 연못 다리 → 답도 → 어좌
+		{ 0, 600 }, { 0, 545 }, { 0, 500 }, { 0, 470 }, { 0, 430 }, { 0, 340 },
+		{ 0, 240 }, { 0, 185 }, { 45, 165 }, { 45, 110 }, { 45, 45 }, { 10, 15 },
+		{ 0, -15 }, { 0, -30, 2 }, { 0, -42, 4 }, { 0, -52, 6 }, { 0, -100, 6 }, { 0, -116, 6 },
+	},
+	{ -- 동문 → 대광장 합류
+		{ 330, 330 }, { 285, 330 }, { 260, 330 }, { 200, 300 }, { 120, 260 }, { 40, 220 },
+		{ 0, 185 }, { 45, 165 }, { 45, 110 }, { 45, 45 }, { 10, 15 },
+		{ 0, -15 }, { 0, -30, 2 }, { 0, -42, 4 }, { 0, -52, 6 }, { 0, -100, 6 }, { 0, -116, 6 },
+	},
+	{ -- 서문 → 대광장 합류
+		{ -330, 330 }, { -285, 330 }, { -260, 330 }, { -200, 300 }, { -120, 260 }, { -40, 220 },
+		{ 0, 185 }, { 45, 165 }, { 45, 110 }, { 45, 45 }, { 10, 15 },
+		{ 0, -15 }, { 0, -30, 2 }, { 0, -42, 4 }, { 0, -52, 6 }, { 0, -100, 6 }, { 0, -116, 6 },
+	},
+}
+
+Shared.SPAWNS = {
+	{ x = 0, z = 600 },
+	{ x = 330, z = 330 },
+	{ x = -330, z = 330 },
+}
+
+-- ---------------------------------------------------------------- 건설 터 45곳
+-- zone : 5개 구역, y : 바닥 높이 (뒷산 성벽 위 2곳은 48)
+local PAD_DEFS = {
+	{ zone = "gate", y = 0, pts = {
+		{ -70, 430 }, { 70, 430 }, { -140, 430 }, { 140, 430 },
+		{ -70, 375 }, { 70, 375 }, { -140, 375 }, { 140, 375 },
+		{ -205, 405 }, { 205, 405 },
+	} },
+	{ zone = "plaza", y = 0, pts = {
+		{ -85, 330 }, { 85, 330 }, { -190, 330 }, { 190, 330 },
+		{ -85, 260 }, { 85, 260 }, { -190, 260 }, { 190, 260 },
+		{ -55, 205 }, { 55, 205 },
+	} },
+	{ zone = "pond", y = 0, pts = {
+		{ -200, 150 }, { 200, 150 }, { -200, 105 }, { 200, 105 },
+		{ -200, 55 }, { 200, 55 }, { -110, 185 }, { 110, 185 },
+	} },
+	{ zone = "hall", y = 0, pts = {
+		{ -150, -25 }, { 150, -25 }, { -150, -80 }, { 150, -80 },
+		{ -150, -135 }, { 150, -135 }, { -225, -60 }, { 225, -60 },
+		{ 225, -120 },
+	} },
+	{ zone = "ridge", y = 0, pts = {
+		{ -80, -285 }, { 80, -285 }, { -170, -295 }, { 170, -295 },
+		{ -250, -310 }, { 250, -310 },
+		{ -60, -230, 48 }, { 60, -230, 48 },
+	} },
+}
+
+Shared.PADS = {}
+do
+	local id = 0
+	for _, def in ipairs(PAD_DEFS) do
+		for _, pt in ipairs(def.pts) do
+			id = id + 1
+			Shared.PADS[id] = {
+				id = id,
+				zone = def.zone,
+				x = pt[1],
+				z = pt[2],
+				y = pt[3] or def.y,
+			}
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 자원 노드 24곳
+local NODE_DEFS = {
+	{ "wood", -48, 455 }, { "wood", -112, 458 }, { "wood", 62, 448 },
+	{ "ore", -150, 470 }, { "ore", 150, 470 },
+	{ "wood", -120, 335 }, { "ore", 120, 335 }, { "wood", -230, 300 }, { "ore", 230, 300 },
+	{ "wood", -95, 210 }, { "ore", 95, 210 },
+	{ "wood", -170, 175 }, { "ore", 170, 175 }, { "wood", -165, 45 }, { "ore", 165, 45 },
+	{ "wood", -190, -40 }, { "ore", 190, -40 }, { "wood", -200, -150 }, { "ore", 200, -150 },
+	{ "wood", -120, -200 }, { "ore", 120, -200 }, { "wood", 0, -212 }, { "ore", -250, -252 },
+	{ "ore", -60, -252 },
+}
+
+Shared.NODES = {}
+for i, n in ipairs(NODE_DEFS) do
+	Shared.NODES[i] = { id = i, kind = n[1], x = n[2], z = n[3], zone = "?" }
+end
+
+-- ---------------------------------------------------------------- 웨이브 규칙
+function Shared.waveQueue(n, rng)
+	local q = {}
+	local base = 5 + math.floor(n * 2.0)
+	for _ = 1, base do q[#q + 1] = "zombie" end
+	for _ = 1, math.floor(n * 0.9) do q[#q + 1] = "armor" end
+	if n >= 3 then
+		for _ = 1, math.floor((n - 1) / 2) do q[#q + 1] = "yokai" end
+	end
+	if n % 5 == 0 then q[#q + 1] = "boss" end
+	-- 세 갈래(정문·동문·서문)로 고르게 섞기
+	local out = {}
+	for i, kind in ipairs(q) do
+		out[i] = { kind = kind, route = ((i - 1) % 3) + 1 }
+	end
+	for i = #out, 2, -1 do
+		local j = rng:NextInteger(1, i)
+		out[i], out[j] = out[j], out[i]
+	end
+	return out
+end
+
+function Shared.waveReward(n)
+	return 70 + 28 * n, 90 + 50 * n
+end
+
+return Shared
+]]></ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="ServerScriptService" referent="RBX00000000000000000000000000000008">
+		<Properties>
+			<string name="Name">ServerScriptService</string>
+			<boolean name="LoadStringEnabled">false</boolean>
+		</Properties>
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000000009">
+			<Properties>
+				<string name="Name">PalaceCore</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  PalaceCore  (ModuleScript)
+  붙여넣는 곳 : ServerScriptService → ModuleScript, 이름을 정확히 "PalaceCore"
+
+  서버 스크립트 02 · 03 이 같은 상태를 보도록 모아 두는 곳.
+    · 플레이어별 재화/신분 상태 (금전·목재·석재·경험치·신분·스킬 쿨)
+    · 어좌 HP · 웨이브 번호/진행 · 건물·유닛·적·투사체 목록
+    · RemoteEvent 생성과 HUD 동기화(PalaceSync) · 알림(PalaceNotice)
+    · 02 가 만들어 두는 전투 함수 연결고리(Core.hooks) — 03 이 스킬에서 호출
+  ============================================================ ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+
+local Core = {}
+
+Core.Shared = Shared
+Core.VERSION = Shared.VERSION
+Core.CFG = Shared.CFG
+
+-- 플레이어별 상태
+Core.playerData = {}
+
+-- 세계 상태
+Core.world = {
+	wave = 0,
+	waveOn = false,
+	countdown = Shared.CFG.WAVE_CD,
+	spawnQueue = {},
+	spawnT = 0,
+	throneHp = Shared.CFG.THRONE_HP,
+	throneMax = Shared.CFG.THRONE_HP,
+	kills = 0,
+	cleared = 0,
+	elapsed = 0,
+	lastEvent = "",
+}
+
+-- 등록부
+Core.pads = {}          -- [padId] = { id, zone, pos = Vector3, part, glow, beam, prompt, building }
+Core.nodes = {}         -- [nodeId] = { id, kind, x, z, part, prompt, charges, alive, respawn }
+Core.buildings = {}     -- array of building records
+Core.units = {}         -- array of unit records
+Core.enemies = {}       -- array of enemy records
+Core.projectiles = {}   -- array of projectile records
+Core.effects = {}       -- array of effect particles
+Core.hooks = {}         -- 02 / 03이 서로의 함수를 꽂는 자리
+Core.remotes = {}
+
+Core.rng = Random.new((os.time() % 100000) + 7)
+
+-- 훅 기본값 (02나 03이 아직 안 떴을 때도 호출이 터지지 않게)
+Core.hooks.rankUp = function() return false end
+Core.hooks.useSkill = function() return false end
+Core.hooks.refreshLook = function() end
+Core.hooks.damageEnemiesInRadius = function() end
+Core.hooks.spawnUnit = function() end
+Core.hooks.fireProjectile = function() end
+Core.hooks.damageAllEnemies = function() end
+
+-- ---------------------------------------------------------------- RemoteEvent
+local function ensureRemote(name)
+	local r = ReplicatedStorage:FindFirstChild(name)
+	if not r then
+		r = Instance.new("RemoteEvent")
+		r.Name = name
+		r.Parent = ReplicatedStorage
+	end
+	return r
+end
+
+for _, name in pairs(Shared.REMOTES) do
+	Core.remotes[name] = ensureRemote(name)
+end
+
+function Core.getRemote(name)
+	local r = Core.remotes[name]
+	if not r then
+		r = ensureRemote(name)
+		Core.remotes[name] = r
+	end
+	return r
+end
+
+function Core.notify(player, text, kind)
+	if not player then return end
+	Core.getRemote(Shared.REMOTES.NOTICE):FireClient(player, text, kind or "info")
+end
+
+function Core.broadcast(text, kind)
+	Core.getRemote(Shared.REMOTES.NOTICE):FireAllClients(text, kind or "info")
+end
+
+-- ---------------------------------------------------------------- 플레이어 데이터
+function Core.newData()
+	return {
+		money = Shared.CFG.START_MONEY,
+		wood = Shared.CFG.START_WOOD,
+		stone = Shared.CFG.START_STONE,
+		exp = 0,
+		rank = 0,
+		skillCd = 0,
+		gatherBuff = 0,
+		atkBuff = 0,
+		vip = 0,
+		gatherCd = 0,
+		lastGatherNode = 0,
+		kills = 0,
+		built = 0,
+		skillsUsed = 0,
+	}
+end
+
+function Core.getData(player)
+	if not player then return nil end
+	local pd = Core.playerData[player]
+	if not pd then
+		pd = Core.newData()
+		Core.playerData[player] = pd
+	end
+	return pd
+end
+
+function Core.gainMul(pd)
+	local m = 1
+	if pd.vip > 0 then m = m * 2 end
+	if pd.gatherBuff > 0 then m = m * 2 end
+	return m
+end
+
+function Core.addMoney(pd, amount)
+	if not pd or not amount then return 0 end
+	local v = amount * Core.gainMul(pd)
+	pd.money = pd.money + v
+	return v
+end
+
+function Core.addExp(pd, amount)
+	if not pd or not amount then return 0 end
+	local v = amount * Core.gainMul(pd)
+	pd.exp = pd.exp + v
+	return v
+end
+
+function Core.canPay(pd, cost)
+	if not pd or not cost then return false end
+	return pd.money >= cost.money and pd.wood >= cost.wood and pd.stone >= cost.stone
+end
+
+function Core.spend(pd, cost)
+	if not Core.canPay(pd, cost) then return false end
+	pd.money = pd.money - cost.money
+	pd.wood = pd.wood - cost.wood
+	pd.stone = pd.stone - cost.stone
+	return true
+end
+
+function Core.refund(pd, cost)
+	if not pd or not cost then return end
+	pd.money = pd.money + cost.money
+	pd.wood = pd.wood + cost.wood
+	pd.stone = pd.stone + cost.stone
+end
+
+-- 신분 승급 가능 여부
+function Core.canRankUp(pd)
+	if not pd then return false end
+	if pd.rank >= Shared.MAX_RANK - 1 then return false end
+	local nextRank = Shared.RANKS[pd.rank + 2]
+	if not nextRank then return false end
+	return pd.money >= nextRank.money and pd.exp >= nextRank.exp
+end
+
+function Core.nextRank(pd)
+	if not pd then return nil end
+	return Shared.RANKS[pd.rank + 2]
+end
+
+-- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%)
+function Core.atkBuffMul(owner)
+	local m = 1
+	for _, b in ipairs(Core.buildings) do
+		if b.type == "smith" then m = m + 0.25 * b.lv end
+	end
+	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
+		m = m + 0.6
+	end
+	return m
+end
+
+-- ---------------------------------------------------------------- 위치 · 건설 터
+function Core.charPosition(player)
+	if not player then return nil end
+	local char = player.Character
+	if not char then return nil end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		hrp = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+	end
+	if not hrp then return nil end
+	return hrp.Position
+end
+
+function Core.padDistance(pad, pos)
+	if not pos then return 99999 end
+	local dx = pad.pos.X - pos.X
+	local dz = pad.pos.Z - pos.Z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+function Core.nearestEmptyPad(player)
+	local pos = Core.charPosition(player)
+	local best, bestD = nil, 1e9
+	for _, pad in ipairs(Shared.PADS) do
+		local rec = Core.pads[pad.id]
+		if rec and not rec.building then
+			local d = Core.padDistance(rec, pos)
+			if d < bestD then bestD = d; best = rec end
+		end
+	end
+	return best, bestD
+end
+
+function Core.padPos(padId)
+	local rec = Core.pads[padId]
+	if not rec then return nil end
+	return rec.pos
+end
+
+-- ---------------------------------------------------------------- HUD 동기화
+local function snapshot(player)
+	local pd = Core.getData(player)
+	if not pd then return nil end
+	local nextRank = Shared.RANKS[pd.rank + 2]
+	local nearPad = Core.nearestEmptyPad(player)
+	local rankInfo = Shared.RANKS[pd.rank + 1]
+	local skill = rankInfo and rankInfo.skill or nil
+	return {
+		kind = "state",
+		money = math.floor(pd.money),
+		wood = pd.wood,
+		stone = pd.stone,
+		exp = math.floor(pd.exp),
+		rank = pd.rank,
+		rankName = Shared.rankName(pd.rank),
+		nextMoney = nextRank and nextRank.money or 0,
+		nextExp = nextRank and nextRank.exp or 0,
+		canRank = Core.canRankUp(pd),
+		maxRank = (pd.rank >= Shared.MAX_RANK - 1),
+		wave = Core.world.wave,
+		waveOn = Core.world.waveOn,
+		countdown = math.floor(Core.world.countdown + 0.999),
+		enemies = #Core.enemies,
+		throneHp = math.floor(Core.world.throneHp),
+		throneMax = Core.world.throneMax,
+		kills = pd.kills,
+		cleared = Core.world.cleared,
+		buildings = #Core.buildings,
+		units = #Core.units,
+		skillName = skill and skill.name or "",
+		skillCd = math.floor(pd.skillCd + 0.999),
+		skillReady = (pd.skillCd <= 0),
+		vip = math.floor(pd.vip + 0.999),
+		gatherBuff = math.floor(pd.gatherBuff + 0.999),
+		nearPad = nearPad and nearPad.id or 0,
+		nearPadZone = nearPad and Shared.ZONE_NAME[nearPad.zone] or "",
+		serverTime = math.floor(Core.world.elapsed),
+	}
+end
+
+function Core.syncPlayer(player)
+	local snap = snapshot(player)
+	if snap then
+		Core.getRemote(Shared.REMOTES.SYNC):FireClient(player, snap)
+	end
+end
+
+function Core.syncAll()
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		Core.syncPlayer(player)
+	end
+end
+
+-- HUD 모달(건설/상점/스킬)이 쓰는 목록
+function Core.buildMenu(player)
+	local pos = Core.charPosition(player)
+	local out = {}
+	for _, key in ipairs(Shared.BUILDING_ORDER) do
+		local b = Shared.BUILDINGS[key]
+		out[#out + 1] = {
+			key = key,
+			name = b.name,
+			desc = b.desc,
+			costMoney = b.cost.money,
+			costWood = b.cost.wood,
+			costStone = b.cost.stone,
+			costText = Shared.costText(b.cost),
+		}
+	end
+	return out
+end
+
+return Core
+]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX0000000000000000000000000000000A">
+			<Properties>
+				<string name="Name">01_PalaceWorld</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  01_PalaceWorld  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "01_PalaceWorld"
+
+  초대형 궁궐 5개 구역을 파트로 짓는다.
+    ① 정문   : 광화문 3문 · 해자 · 다리 · 성벽 · 동문/서문 누각
+    ② 대광장 : 좌우 행각 · 소나무 · 석등 · 깃발 · 건설 터
+    ③ 연못 누각 : 경회루 · 연못 · 다리
+    ④ 정전   : 근정전 · 답도 · 어좌(HP 1000 목표지점)
+    ⑤ 뒷산 성곽 : 5겹 능선 · 성벽(위에 건설 터 2곳)
+  + 5개 구역 건설 터 45곳(빛나는 기단 + ProximityPrompt)
+  + 자원 노드 24곳(목재/석재, ProximityPrompt 채집)
+  + Lighting: Future 기술 · Sky · Atmosphere · Bloom
+  ============================================================ ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+
+-- ---------------------------------------------------------------- 색
+local COL = {
+	grass      = Color3.fromRGB(96, 132, 72),
+	grassDark  = Color3.fromRGB(78, 110, 60),
+	stone      = Color3.fromRGB(198, 190, 172),
+	stoneLight = Color3.fromRGB(222, 214, 196),
+	stoneDark  = Color3.fromRGB(146, 140, 126),
+	stoneDeep  = Color3.fromRGB(112, 108, 98),
+	wood       = Color3.fromRGB(126, 88, 58),
+	woodDark   = Color3.fromRGB(82, 56, 38),
+	pillar     = Color3.fromRGB(150, 45, 38),
+	pillarDark = Color3.fromRGB(104, 30, 26),
+	tile       = Color3.fromRGB(54, 60, 70),
+	tileLight  = Color3.fromRGB(74, 82, 94),
+	trim       = Color3.fromRGB(176, 138, 74),
+	gold       = Color3.fromRGB(224, 176, 80),
+	water      = Color3.fromRGB(58, 110, 132),
+	rock       = Color3.fromRGB(96, 100, 88),
+	rockDark   = Color3.fromRGB(70, 76, 68),
+	leaf       = Color3.fromRGB(58, 96, 58),
+	leafDark   = Color3.fromRGB(42, 72, 44),
+	ridge      = Color3.fromRGB(66, 84, 62),
+	ridgeFar   = Color3.fromRGB(74, 92, 74),
+	red        = Color3.fromRGB(158, 52, 44),
+	flag       = Color3.fromRGB(198, 74, 52),
+}
+
+-- ---------------------------------------------------------------- 기본 파트
+local function P(parent, name, sx, sy, sz, x, y, z, color, opts)
+	opts = opts or {}
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = Vector3.new(sx, sy, sz)
+	p.CFrame = CFrame.new(x, y, z)
+	if opts.ry then p.CFrame = p.CFrame * CFrame.Angles(0, opts.ry, 0) end
+	if opts.rx then p.CFrame = p.CFrame * CFrame.Angles(opts.rx, 0, 0) end
+	if opts.rz then p.CFrame = p.CFrame * CFrame.Angles(0, 0, opts.rz) end
+	p.Color = color or COL.stone
+	p.Material = opts.mat or Enum.Material.SmoothPlastic
+	if opts.trans then p.Transparency = opts.trans end
+	if opts.collide ~= nil then p.CanCollide = opts.collide else p.CanCollide = true end
+	if opts.shape then p.Shape = opts.shape end
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function cyl(parent, name, h, dia, x, y, z, color, opts)
+	opts = opts or {}
+	opts.shape = Enum.PartType.Cylinder
+	opts.rz = (opts.rz or 0) + math.pi * 0.5
+	return P(parent, name, h, dia, dia, x, y, z, color, opts)
+end
+
+-- 지붕 (용마루가 X축 방향 → 앞뒤(±Z)로 흘러내림)
+local function roofZ(parent, x, y, z, w, d, h, color, ov)
+	ov = ov or 2.5
+	local half = math.max(d * 0.5, 1)
+	local len = math.sqrt(half * half + h * h)
+	local a = math.atan(h / half)
+	P(parent, "roofFront", w + ov * 2, 0.9, len, x, y + h * 0.5, z + d * 0.25, color, { rx = a, mat = Enum.Material.Slate })
+	P(parent, "roofBack", w + ov * 2, 0.9, len, x, y + h * 0.5, z - d * 0.25, color, { rx = -a, mat = Enum.Material.Slate })
+	P(parent, "ridgeBeam", w + ov * 2 + 1.5, 1.8, 2.6, x, y + h, z, COL.trim, { mat = Enum.Material.Slate })
+	P(parent, "eaveF", w + ov * 2, 1.0, 1.6, x, y - 0.5, z + d * 0.5 + ov * 0.5, COL.woodDark)
+	P(parent, "eaveB", w + ov * 2, 1.0, 1.6, x, y - 0.5, z - d * 0.5 - ov * 0.5, COL.woodDark)
+end
+
+-- 지붕 (용마루가 Z축 방향 → 좌우(±X)로 흘러내림)
+local function roofX(parent, x, y, z, w, d, h, color, ov)
+	ov = ov or 2.5
+	local half = math.max(w * 0.5, 1)
+	local len = math.sqrt(half * half + h * h)
+	local a = math.atan(h / half)
+	P(parent, "roofEast", len, 0.9, d + ov * 2, x + w * 0.25, y + h * 0.5, z, color, { rz = -a, mat = Enum.Material.Slate })
+	P(parent, "roofWest", len, 0.9, d + ov * 2, x - w * 0.25, y + h * 0.5, z, color, { rz = a, mat = Enum.Material.Slate })
+	P(parent, "ridgeBeam", 2.6, 1.8, d + ov * 2 + 1.5, x, y + h, z, COL.trim, { mat = Enum.Material.Slate })
+	P(parent, "eaveE", 1.6, 1.0, d + ov * 2, x + w * 0.5 + ov * 0.5, y - 0.5, z, COL.woodDark)
+	P(parent, "eaveW", 1.6, 1.0, d + ov * 2, x - w * 0.5 - ov * 0.5, y - 0.5, z, COL.woodDark)
+end
+
+-- 기둥 줄
+local function pillars(parent, x, y, z, dxs, dzs, h, dia)
+	for _, px in ipairs(dxs) do
+		for _, pz in ipairs(dzs) do
+			cyl(parent, "pillar", h, dia, x + px, y + h * 0.5, z + pz, COL.pillar, { mat = Enum.Material.Wood })
+			cyl(parent, "pillarBase", 1.4, dia + 1.4, x + px, y + 0.7, z + pz, COL.stoneLight, { mat = Enum.Material.Slate })
+		end
+	end
+end
+
+-- 소나무
+local function pine(parent, x, z, scale, seed)
+	local s = scale or 1
+	local t = seed or 1
+	cyl(parent, "pineTrunk", 7 * s, 1.5 * s, x, 3.5 * s, z, COL.woodDark, { trans = 0 })
+	for i = 1, 3 do
+		local r = (9 - i * 1.9) * s
+		local yy = (6 + i * 3.1) * s
+		P(parent, "pineLeaf", r, 2.4 * s, r, x + math.sin(t + i) * 0.6, yy, z + math.cos(t + i) * 0.6,
+			(i % 2 == 0) and COL.leafDark or COL.leaf, { shape = Enum.PartType.Block, mat = Enum.Material.Grass })
+	end
+end
+
+-- 활엽수
+local function broadTree(parent, x, z, scale, seed)
+	local s = scale or 1
+	cyl(parent, "treeTrunk", 8 * s, 1.8 * s, x, 4 * s, z, COL.woodDark, {})
+	P(parent, "treeCrown", 11 * s, 8 * s, 11 * s, x, 11 * s, z, COL.leaf, { shape = Enum.PartType.Ball, mat = Enum.Material.Grass })
+	P(parent, "treeCrown2", 7 * s, 6 * s, 7 * s, x + 3 * s, 13 * s, z - 2 * s, COL.leafDark, { shape = Enum.PartType.Ball, mat = Enum.Material.Grass })
+end
+
+-- 석등
+local function lantern(parent, x, z, y, scale)
+	local s = scale or 1
+	cyl(parent, "lanternBase", 1.2 * s, 3.4 * s, x, (y or 0) + 0.6 * s, z, COL.stoneDark, {})
+	cyl(parent, "lanternPole", 5 * s, 1.2 * s, x, (y or 0) + 3.4 * s, z, COL.stone, {})
+	P(parent, "lanternHead", 3.4 * s, 2.6 * s, 3.4 * s, x, (y or 0) + 6.6 * s, z, COL.stoneLight, { mat = Enum.Material.Neon, trans = 0.15 })
+	P(parent, "lanternCap", 4.4 * s, 0.9 * s, 4.4 * s, x, (y or 0) + 8.2 * s, z, COL.tile, {})
+end
+
+-- 깃발
+local function flag(parent, x, z, y, color)
+	cyl(parent, "flagPole", 16, 0.7, x, (y or 0) + 8, z, COL.woodDark, {})
+	P(parent, "flagCloth", 7, 4.2, 0.4, x + 3.6, (y or 0) + 13.6, z, color or COL.flag, { trans = 0.05 })
+end
+
+-- ---------------------------------------------------------------- 월드 초기화
+local old = Workspace:FindFirstChild("PalaceWorld")
+if old then old:Destroy() end
+
+local world = Instance.new("Folder")
+world.Name = "PalaceWorld"
+world.Parent = Workspace
+
+local function folder(name)
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = world
+	return f
+end
+
+local fGround = folder("Ground")
+local fGate = folder("Zone_Gate")
+local fPlaza = folder("Zone_Plaza")
+local fPond = folder("Zone_Pond")
+local fHall = folder("Zone_Hall")
+local fRidge = folder("Zone_Ridge")
+local fPads = folder("BuildPads")
+local fNodes = folder("ResourceNodes")
+
+-- ---------------------------------------------------------------- 0. 바닥
+P(fGround, "Grass", 900, 2, 1400, 0, -1, 20, COL.grass, { mat = Enum.Material.Grass })
+P(fGround, "PlazaPaving", 500, 0.4, 270, 0, 0.2, 318, COL.stone, { mat = Enum.Material.Cobblestone })
+P(fGround, "GateRoad", 90, 0.4, 150, 0, 0.2, 470, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+P(fGround, "PondBank", 480, 0.4, 180, 0, 0.2, 92, COL.stoneDark, { mat = Enum.Material.Cobblestone })
+P(fGround, "HallCourt", 480, 0.4, 210, 0, 0.2, -105, COL.stoneDark, { mat = Enum.Material.Cobblestone })
+P(fGround, "RidgeYard", 420, 0.4, 120, 0, 0.2, -268, COL.grassDark, { mat = Enum.Material.Grass })
+
+-- ---------------------------------------------------------------- 1. 정문 (광화문 · 해자 · 성벽 · 동문/서문)
+do
+	local zWall = 470
+	-- 해자
+	P(fGate, "Moat", 660, 2, 62, 0, 0.6, 528, COL.water, { trans = 0.32, mat = Enum.Material.Water, collide = false })
+	P(fGate, "MoatBed", 660, 0.6, 62, 0, -0.4, 528, COL.stoneDeep, { mat = Enum.Material.Sand })
+	-- 다리
+	P(fGate, "Bridge", 44, 1.4, 70, 0, 1.9, 528, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	for i = -1, 1 do
+		P(fGate, "BridgeRail", 3, 3.4, 70, i * 20, 3.4, 528, COL.stoneDark, {})
+	end
+	for i = 0, 5 do
+		P(fGate, "BridgePost", 3.2, 4.4, 3.2, 21, 4.0, 500 + i * 12, COL.stone, {})
+		P(fGate, "BridgePost", 3.2, 4.4, 3.2, -21, 4.0, 500 + i * 12, COL.stone, {})
+	end
+	-- 성벽 (가운데 광화문 · 좌우 협문을 남기고 4개 구간)
+	local segs = {
+		{ -300, -170 }, { -130, -40 }, { 40, 130 }, { 170, 300 },
+	}
+	for i, s in ipairs(segs) do
+		local w = s[2] - s[1]
+		P(fGate, "Wall" .. i, w, 40, 14, (s[1] + s[2]) * 0.5, 20, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
+		P(fGate, "WallCap" .. i, w, 2, 18, (s[1] + s[2]) * 0.5, 41, zWall, COL.stoneDeep, { mat = Enum.Material.Slate })
+		-- 성벽 위 여장
+		for t = 1, math.max(2, math.floor(w / 26)) do
+			local bx = s[1] + (t - 0.5) * (w / math.max(2, math.floor(w / 26)))
+			P(fGate, "Parapet" .. i, 12, 4, 3, bx, 44, zWall + 6, COL.stoneDeep, {})
+		end
+	end
+	-- 광화문 (가운데 3문)
+	local gz = zWall
+	P(fGate, "GatePillarL", 14, 34, 22, -34, 17, gz, COL.stone, { mat = Enum.Material.Slate })
+	P(fGate, "GatePillarR", 14, 34, 22, 34, 17, gz, COL.stone, { mat = Enum.Material.Slate })
+	P(fGate, "GateLintel", 96, 8, 22, 0, 36, gz, COL.pillarDark, { mat = Enum.Material.Wood })
+	P(fGate, "GateFloor", 110, 2, 34, 0, 40, gz, COL.wood, { mat = Enum.Material.WoodPlanks })
+	pillars(fGate, 0, 41, gz, { -40, -14, 14, 40 }, { -12, 12 }, 14, 2.6)
+	P(fGate, "GateHallWall", 96, 12, 26, 0, 48, gz, COL.pillar, { mat = Enum.Material.Wood, trans = 0.35 })
+	roofZ(fGate, 0, 55, gz, 104, 40, 9, COL.tile, 5)
+	roofZ(fGate, 0, 64, gz, 74, 28, 7, COL.tileLight, 3)
+	-- 문짝
+	P(fGate, "DoorL", 24, 18, 2, -14, 9, gz - 12, COL.red, { mat = Enum.Material.Wood, trans = 0.2 })
+	P(fGate, "DoorR", 24, 18, 2, 14, 9, gz - 12, COL.red, { mat = Enum.Material.Wood, trans = 0.2 })
+	-- 협문 누각
+	for _, sx in ipairs({ -150, 150 }) do
+		P(fGate, "SideGateBase", 40, 30, 18, sx, 15, gz, COL.stoneDark, { mat = Enum.Material.Slate })
+		P(fGate, "SideGateFloor", 44, 2, 24, sx, 31, gz, COL.wood, { mat = Enum.Material.WoodPlanks })
+		pillars(fGate, sx, 32, gz, { -14, 14 }, { -8, 8 }, 10, 2.2)
+		roofZ(fGate, sx, 43, gz, 48, 28, 7, COL.tile, 5)
+	end
+	-- 동문 · 서문 성벽 (좌우 성벽을 따라)
+	for _, sx in ipairs({ -260, 260 }) do
+		P(fGate, "SideWallA", 14, 40, 200, sx, 20, 462, COL.stoneDark, { mat = Enum.Material.Slate })
+		P(fGate, "SideWallB", 14, 40, 520, sx, 20, 70, COL.stoneDark, { mat = Enum.Material.Slate })
+		P(fGate, "SideWallCapA", 18, 2, 200, sx, 41, 462, COL.stoneDeep, {})
+		P(fGate, "SideWallCapB", 18, 2, 520, sx, 41, 70, COL.stoneDeep, {})
+		-- 동문·서문 누각 (기둥 위 누각)
+		P(fGate, "GateTowerBase", 26, 40, 30, sx, 20, 330, COL.stoneDark, { mat = Enum.Material.Slate })
+		P(fGate, "GateTowerFloor", 34, 2, 38, sx, 41, 330, COL.wood, { mat = Enum.Material.WoodPlanks })
+		pillars(fGate, sx, 42, 330, { -10, 10 }, { -12, 0, 12 }, 12, 2.2)
+		roofZ(fGate, sx, 55, 330, 38, 42, 9, COL.tile, 5)
+		flag(fGate, sx + (sx > 0 and -22 or 22), 300, 0, COL.flag)
+	end
+	-- 길 안내 석등
+	for _, sx in ipairs({ -60, 60 }) do
+		lantern(fGate, sx, 440, 0, 1.0)
+		lantern(fGate, sx, 500, 0, 1.0)
+	end
+end
+
+-- ---------------------------------------------------------------- 2. 대광장
+do
+	-- 좌우 행각 (긴 회랑)
+	for _, sx in ipairs({ -238, 238 }) do
+		P(fPlaza, "CorridorBase", 30, 3, 220, sx, 1.5, 320, COL.stoneLight, { mat = Enum.Material.Slate })
+		for z = 220, 420, 26 do
+			cyl(fPlaza, "CorridorPillar", 13, 2.4, sx - 11, 7.5, z, COL.pillar, { mat = Enum.Material.Wood })
+			cyl(fPlaza, "CorridorPillar", 13, 2.4, sx + 11, 7.5, z, COL.pillar, { mat = Enum.Material.Wood })
+		end
+		roofX(fPlaza, sx, 14, 320, 40, 218, 7, COL.tile, 4)
+		P(fPlaza, "CorridorWall", 6, 9, 210, sx, 7, 320, COL.pillarDark, { mat = Enum.Material.Wood, trans = 0.25 })
+	end
+	-- 가로수 · 소나무 · 석등
+	for i = 0, 8 do
+		pine(fPlaza, -196, 232 + i * 24, 0.85 + (i % 3) * 0.12, i * 1.7)
+		pine(fPlaza, 196, 240 + i * 24, 0.85 + (i % 2) * 0.16, i * 2.3)
+	end
+	for i = 0, 5 do
+		lantern(fPlaza, -34, 214 + i * 36, 0, 1.0)
+		lantern(fPlaza, 34, 226 + i * 36, 0, 1.0)
+	end
+	-- 깃발 · 바위
+	flag(fPlaza, -286, 420, 0, COL.flag)
+	flag(fPlaza, 286, 420, 0, COL.flag)
+	flag(fPlaza, -286, 214, 0, COL.red)
+	flag(fPlaza, 286, 214, 0, COL.red)
+	for i = 0, 5 do
+		P(fPlaza, "Rock", 10 + (i % 3) * 4, 6 + (i % 2) * 3, 9, -150 + i * 60, 3, 196, (i % 2 == 0) and COL.rock or COL.rockDark, { shape = Enum.PartType.Ball, mat = Enum.Material.Rock })
+	end
+	-- 광장 안쪽 넓은 계단 (대광장 → 연못 구역)
+	P(fPlaza, "PlazaStep", 220, 1.2, 10, 0, 0.6, 186, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+end
+
+-- ---------------------------------------------------------------- 3. 연못 누각 (경회루)
+do
+	-- 연못
+	P(fPond, "Pond", 210, 2, 128, 0, 0.7, 95, COL.water, { trans = 0.28, mat = Enum.Material.Water, collide = false })
+	P(fPond, "PondBed", 210, 0.6, 128, 0, -0.6, 95, COL.stoneDeep, { mat = Enum.Material.Sand })
+	-- 연못 테두리
+	P(fPond, "PondRimA", 214, 1.6, 6, 0, 0.8, 31, COL.stone, {})
+	P(fPond, "PondRimB", 214, 1.6, 6, 0, 0.8, 159, COL.stone, {})
+	P(fPond, "PondRimC", 6, 1.6, 128, -105, 0.8, 95, COL.stone, {})
+	P(fPond, "PondRimD", 6, 1.6, 128, 105, 0.8, 95, COL.stone, {})
+	-- 다리 (연못을 가로지르는 나무 다리, 진격로 x=45)
+	P(fPond, "PondBridge", 18, 1.2, 150, 45, 1.6, 95, COL.wood, { mat = Enum.Material.WoodPlanks })
+	P(fPond, "PondBridgeRailL", 1.6, 3, 150, 35, 3.4, 95, COL.woodDark, {})
+	P(fPond, "PondBridgeRailR", 1.6, 3, 150, 55, 3.4, 95, COL.woodDark, {})
+	for i = 0, 5 do
+		P(fPond, "BridgePile", 3, 6, 3, 35, 1.4, 30 + i * 26, COL.woodDark, {})
+		P(fPond, "BridgePile", 3, 6, 3, 55, 1.4, 30 + i * 26, COL.woodDark, {})
+	end
+	-- 경회루 (연못 위 누각)
+	P(fPond, "GyeonghoeBase", 44, 4, 44, -45, 2, 95, COL.stoneLight, { mat = Enum.Material.Slate })
+	P(fPond, "GyeonghoeBase2", 36, 2, 36, -45, 5, 95, COL.stone, { mat = Enum.Material.Slate })
+	pillars(fPond, -45, 6, 95, { -13, 0, 13 }, { -13, 0, 13 }, 15, 2.4)
+	P(fPond, "GyeonghoeFloor", 32, 1.2, 32, -45, 21.6, 95, COL.wood, { mat = Enum.Material.WoodPlanks })
+	P(fPond, "GyeonghoeWall", 24, 8, 24, -45, 26, 95, COL.pillar, { mat = Enum.Material.Wood, trans = 0.45 })
+	roofZ(fPond, -45, 30, 95, 40, 40, 8, COL.tile, 6)
+	roofZ(fPond, -45, 39, 95, 26, 26, 8, COL.tileLight, 4)
+	-- 연못가 소나무 · 석등
+	pine(fPond, -150, 175, 1.0, 2.1)
+	pine(fPond, 150, 175, 1.0, 3.3)
+	pine(fPond, -155, 25, 0.95, 4.4)
+	pine(fPond, 155, 25, 0.95, 5.5)
+	lantern(fPond, -110, 178, 0, 1.0)
+	lantern(fPond, 110, 178, 0, 1.0)
+	-- 연꽃 자리 (작은 조명)
+	for i = 0, 6 do
+		P(fPond, "Lotus", 3.2, 0.4, 3.2, -80 + i * 27, 1.8, 60 + (i % 3) * 26, Color3.fromRGB(236, 158, 176), { shape = Enum.PartType.Ball, mat = Enum.Material.Neon, trans = 0.2 })
+	end
+end
+
+-- ---------------------------------------------------------------- 4. 정전 (근정전 · 답도 · 어좌)
+do
+	-- 월대 (기단)
+	P(fHall, "Woldae", 250, 6, 120, 0, 3, -95, COL.stoneLight, { mat = Enum.Material.Slate })
+	P(fHall, "WoldaeTrim", 254, 1, 124, 0, 6.2, -95, COL.stone, {})
+	-- 답도 (계단 4단)
+	local steps = {
+		{ z = -18, h = 1.5 }, { z = -24, h = 3.0 }, { z = -30, h = 4.5 }, { z = -36, h = 6.0 },
+	}
+	for i, s in ipairs(steps) do
+		P(fHall, "Step" .. i, 92, s.h, 6.4, 0, s.h * 0.5, s.z, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+		P(fHall, "StepRailL" .. i, 6, s.h + 2, 6.4, -49, (s.h + 2) * 0.5, s.z, COL.stone, {})
+		P(fHall, "StepRailR" .. i, 6, s.h + 2, 6.4, 49, (s.h + 2) * 0.5, s.z, COL.stone, {})
+	end
+	-- 근정전 (정면 90 · 측면 55 · 2층 지붕)
+	P(fHall, "HallFloor", 96, 1.6, 60, 0, 6.8, -95, COL.wood, { mat = Enum.Material.WoodPlanks })
+	pillars(fHall, 0, 7.5, -95, { -42, -14, 14, 42 }, { -25, 0, 25 }, 19, 3.2)
+	P(fHall, "HallBeamF", 96, 3, 3, 0, 26, -70, COL.pillarDark, { mat = Enum.Material.Wood })
+	P(fHall, "HallBeamB", 96, 3, 3, 0, 26, -120, COL.pillarDark, { mat = Enum.Material.Wood })
+	P(fHall, "HallBracketF", 104, 3.4, 6, 0, 23.2, -70, COL.trim, { mat = Enum.Material.Wood })
+	P(fHall, "HallBracketB", 104, 3.4, 6, 0, 23.2, -120, COL.trim, { mat = Enum.Material.Wood })
+	-- 벽 (뒤쪽만 막고 앞은 열린 전각)
+	P(fHall, "HallBackWall", 92, 15, 3, 0, 15, -122, COL.pillar, { mat = Enum.Material.Wood })
+	P(fHall, "HallSideWallL", 3, 14, 48, -44, 14.5, -96, COL.pillar, { mat = Enum.Material.Wood })
+	P(fHall, "HallSideWallR", 3, 14, 48, 44, 14.5, -96, COL.pillar, { mat = Enum.Material.Wood })
+	roofZ(fHall, 0, 28, -95, 112, 76, 13, COL.tile, 7)
+	roofZ(fHall, 0, 42, -95, 84, 52, 11, COL.tileLight, 5)
+	-- 어좌 (목표지점)
+	P(fHall, "ThroneStep", 34, 2.4, 26, 0, 7.4, -116, COL.stoneLight, { mat = Enum.Material.Slate })
+	P(fHall, "ThroneSeat", 12, 4, 10, 0, 10.6, -116, COL.gold, { mat = Enum.Material.Metal })
+	P(fHall, "ThroneBack", 12, 14, 2.4, 0, 17, -121, COL.gold, { mat = Enum.Material.Metal })
+	P(fHall, "ThroneBackTop", 13, 2, 3.2, 0, 24.6, -121, COL.red, {})
+	P(fHall, "ThroneCushion", 11, 1.4, 9, 0, 13, -116, COL.red, {})
+	-- 어좌 일산(닫집)
+	P(fHall, "CanopyRoof", 26, 1.4, 22, 0, 26, -116, COL.red, { mat = Enum.Material.Fabric })
+	P(fHall, "CanopyRoof2", 20, 1.2, 17, 0, 27.6, -116, COL.trim, {})
+	for _, cx in ipairs({ -11, 11 }) do
+		for _, cz in ipairs({ -125, -107 }) do
+			cyl(fHall, "CanopyPost", 13, 1.2, cx, 19.5, cz, COL.trim, { mat = Enum.Material.Metal })
+		end
+	end
+	-- 정전 앞 석등 · 깃발
+	lantern(fHall, -70, -20, 0, 1.2)
+	lantern(fHall, 70, -20, 0, 1.2)
+	flag(fHall, -100, -30, 0, COL.red)
+	flag(fHall, 100, -30, 0, COL.red)
+	pine(fHall, -215, -20, 0.9, 6.1)
+	pine(fHall, 215, -20, 0.9, 7.2)
+	pine(fHall, -215, -160, 0.9, 8.3)
+	pine(fHall, 215, -160, 0.9, 9.4)
+end
+
+-- ---------------------------------------------------------------- 5. 뒷산 성곽 (5겹 능선 · 성벽)
+do
+	local zWall = -230
+	-- 성벽
+	P(fRidge, "BackWall", 620, 48, 16, 0, 24, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
+	P(fRidge, "BackWallCap", 624, 2, 20, 0, 49, zWall, COL.stoneDeep, {})
+	for i = 0, 14 do
+		P(fRidge, "Parapet", 26, 5, 4, -280 + i * 40, 52, zWall + 8, COL.stoneDeep, {})
+	end
+	-- 성벽 위 누각 (동·서)
+	for _, sx in ipairs({ -190, 190 }) do
+		P(fRidge, "WallTowerFloor", 30, 2, 26, sx, 50, zWall, COL.wood, { mat = Enum.Material.WoodPlanks })
+		pillars(fRidge, sx, 51, zWall, { -9, 9 }, { -8, 8 }, 9, 2.0)
+		roofZ(fRidge, sx, 61, zWall, 34, 30, 7, COL.tile, 4)
+	end
+	-- 성벽 오르는 계단
+	for i = 0, 9 do
+		P(fRidge, "WallStair", 26, 5.2, 8, -110, 2.6 + i * 5.2, zWall + 30 - i * 8, COL.stone, { mat = Enum.Material.Slate })
+		P(fRidge, "WallStair", 26, 5.2, 8, 110, 2.6 + i * 5.2, zWall + 30 - i * 8, COL.stone, { mat = Enum.Material.Slate })
+	end
+	-- 5겹 능선
+	local ridges = {
+		{ z = -330, w = 460, h = 90, x = -40, c = COL.ridge },
+		{ z = -390, w = 600, h = 120, x = 100, c = COL.ridgeFar },
+		{ z = -460, w = 760, h = 160, x = -120, c = COL.ridge },
+		{ z = -540, w = 940, h = 210, x = 80, c = COL.ridgeFar },
+		{ z = -640, w = 1180, h = 270, x = -60, c = COL.ridge },
+	}
+	for i, r in ipairs(ridges) do
+		-- 삼각 프리즘: 앞 경사 + 뒤 몸통
+		P(fRidge, "Ridge" .. i, r.w, r.h, r.w * 0.34, r.x, r.h * 0.5, r.z, r.c, { mat = Enum.Material.Rock })
+		P(fRidge, "RidgeCap" .. i, r.w * 0.52, r.h * 0.42, r.w * 0.22, r.x + 30, r.h * 0.78, r.z + 10, (i % 2 == 0) and COL.rock or COL.rockDark, { mat = Enum.Material.Rock })
+		for k = 0, 5 do
+			local px = r.x - r.w * 0.34 + k * (r.w * 0.68 / 5)
+			pine(fRidge, px, r.z + 26, 1.4 + (k % 3) * 0.3, i * 2 + k)
+		end
+	end
+	-- 성벽 밖 소나무
+	for i = 0, 9 do
+		pine(fRidge, -240 + i * 54, -206, 1.0 + (i % 3) * 0.14, i * 1.31)
+	end
+	P(fRidge, "RockA", 22, 12, 18, -140, 6, -250, COL.rock, { shape = Enum.PartType.Ball, mat = Enum.Material.Rock })
+	P(fRidge, "RockB", 18, 9, 16, 150, 4.5, -255, COL.rockDark, { shape = Enum.PartType.Ball, mat = Enum.Material.Rock })
+end
+
+-- ---------------------------------------------------------------- 6. 건설 터 45곳
+do
+	local promptCount = 0
+	for _, pad in ipairs(Shared.PADS) do
+		local y = pad.y
+		local base = P(fPads, "Pad" .. pad.id, 15, 1.2, 15, pad.x, y + 0.6, pad.z, COL.stoneLight, { mat = Enum.Material.Slate })
+		base:SetAttribute("PadId", pad.id)
+		base:SetAttribute("PadZone", pad.zone)
+		local glow = P(fPads, "PadGlow" .. pad.id, 12.8, 0.26, 12.8, pad.x, y + 1.28, pad.z, COL.gold,
+			{ mat = Enum.Material.Neon, collide = false, trans = 0.15 })
+		local beam = P(fPads, "PadBeam" .. pad.id, 2.6, 11, 2.6, pad.x, y + 6.5, pad.z, COL.gold,
+			{ mat = Enum.Material.Neon, collide = false, trans = 0.9 })
+		P(fPads, "PadCornerA", 2.4, 2.6, 2.4, pad.x - 6.4, y + 1.6, pad.z - 6.4, COL.trim, {})
+		P(fPads, "PadCornerB", 2.4, 2.6, 2.4, pad.x + 6.4, y + 1.6, pad.z - 6.4, COL.trim, {})
+		P(fPads, "PadCornerC", 2.4, 2.6, 2.4, pad.x - 6.4, y + 1.6, pad.z + 6.4, COL.trim, {})
+		P(fPads, "PadCornerD", 2.4, 2.6, 2.4, pad.x + 6.4, y + 1.6, pad.z + 6.4, COL.trim, {})
+
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "BuildPrompt"
+		prompt.ActionText = "건설"
+		prompt.ObjectText = Shared.ZONE_NAME[pad.zone] .. " " .. pad.id .. "번 터"
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 18
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = base
+		promptCount = promptCount + 1
+	end
+	world:SetAttribute("PadBeams", #Shared.PADS)
+	world:SetAttribute("PadPrompts", promptCount)
+	world:SetAttribute("GlowRefs", #Shared.PADS)
+end
+
+-- ---------------------------------------------------------------- 7. 자원 노드 24곳
+do
+	local count = 0
+	for _, node in ipairs(Shared.NODES) do
+		local holder = Instance.new("Part")
+		holder.Name = "Node" .. node.id
+		holder.Anchored = true
+		holder.CanCollide = false
+		holder.Transparency = 1
+		holder.Size = Vector3.new(8, 4, 8)
+		holder.CFrame = CFrame.new(node.x, 1.6, node.z)
+		holder.Parent = fNodes
+		holder:SetAttribute("NodeId", node.id)
+		holder:SetAttribute("NodeKind", node.kind)
+
+		if node.kind == "wood" then
+			cyl(holder, "Log", 9, 2.2, node.x, 2.0, node.z - 1.6, COL.wood, { ry = 0 })
+			cyl(holder, "Log", 9, 2.0, node.x, 3.8, node.z + 1.4, Color3.fromRGB(148, 108, 66), { ry = 0 })
+			cyl(holder, "Log", 7.4, 1.8, node.x, 5.4, node.z, COL.woodDark, { ry = 0 })
+			P(holder, "Stump", 7, 0.8, 6, node.x, 0.5, node.z, COL.woodDark, {})
+		else
+			P(holder, "OreA", 6.4, 5, 6, node.x, 2.2, node.z, Color3.fromRGB(140, 138, 130), { shape = Enum.PartType.Ball, mat = Enum.Material.Rock })
+			P(holder, "OreB", 4.2, 3.4, 4.2, node.x + 3, 1.6, node.z + 2.4, Color3.fromRGB(120, 118, 112), { shape = Enum.PartType.Ball, mat = Enum.Material.Rock })
+			P(holder, "OreC", 2.6, 2.2, 2.6, node.x - 2.4, 3.6, node.z - 1.8, COL.gold, { shape = Enum.PartType.Ball, mat = Enum.Material.Neon, trans = 0.25 })
+		end
+
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "GatherPrompt"
+		prompt.ActionText = (node.kind == "wood") and "목재 채집" or "석재 채집"
+		prompt.ObjectText = (node.kind == "wood") and "장작더미" or "광석더미"
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 16
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = holder
+
+		local bg = Instance.new("BillboardGui")
+		bg.Name = "NodeLabel"
+		bg.Size = UDim2.new(0, 96, 0, 26)
+		bg.StudsOffset = Vector3.new(0, 6.4, 0)
+		bg.AlwaysOnTop = true
+		local tl = Instance.new("TextLabel")
+		tl.Size = UDim2.new(1, 0, 1, 0)
+		tl.BackgroundTransparency = 1
+		tl.Text = (node.kind == "wood") and "목재" or "석재"
+		tl.TextScaled = true
+		tl.Font = Enum.Font.GothamBold
+		tl.TextColor3 = (node.kind == "wood") and Color3.fromRGB(230, 205, 150) or Color3.fromRGB(198, 214, 226)
+		tl.TextStrokeTransparency = 0.35
+		tl.Parent = bg
+		bg.Adornee = holder
+		bg.Parent = holder
+		count = count + 1
+	end
+	world:SetAttribute("NodeCount", count)
+end
+
+-- ---------------------------------------------------------------- 8. 스폰 지점
+do
+	local sp = Instance.new("SpawnLocation")
+	sp.Name = "PalaceSpawn"
+	sp.Anchored = true
+	sp.Size = Vector3.new(14, 1, 14)
+	sp.CFrame = CFrame.new(-34, 0.8, 302)
+	sp.Transparency = 1
+	sp.CanCollide = false
+	sp.Neutral = true
+	sp.Duration = 0
+	sp.Parent = world
+end
+
+-- ---------------------------------------------------------------- 9. 조명 (Future + Sky + Atmosphere + Bloom)
+do
+	-- 플레이스 파일에서 이미 Technology = Future 이다. 스크립트로도 한 번 더 시도한다.
+	pcall(function() Lighting.Technology = Enum.Technology.Future end)
+	Lighting.ClockTime = 14.4
+	Lighting.Brightness = 2.6
+	Lighting.Ambient = Color3.fromRGB(72, 74, 84)
+	Lighting.OutdoorAmbient = Color3.fromRGB(132, 138, 148)
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.GlobalShadows = true
+	Lighting.ExposureCompensation = 0.1
+	Lighting.ShadowSoftness = 0.4
+
+	local oldSky = Lighting:FindFirstChildOfClass("Sky")
+	if oldSky then oldSky:Destroy() end
+	local sky = Instance.new("Sky")
+	sky.Name = "PalaceSky"
+	sky.SkyboxBk = "rbxasset://textures/sky/sky512_bk.tex"
+	sky.SkyboxDn = "rbxasset://textures/sky/sky512_dn.tex"
+	sky.SkyboxFt = "rbxasset://textures/sky/sky512_ft.tex"
+	sky.SkyboxLf = "rbxasset://textures/sky/sky512_lf.tex"
+	sky.SkyboxRt = "rbxasset://textures/sky/sky512_rt.tex"
+	sky.SkyboxUp = "rbxasset://textures/sky/sky512_up.tex"
+	sky.StarCount = 3000
+	sky.SunAngularSize = 14
+	sky.MoonAngularSize = 12
+	sky.Parent = Lighting
+
+	local oldAtm = Lighting:FindFirstChildOfClass("Atmosphere")
+	if oldAtm then oldAtm:Destroy() end
+	local atm = Instance.new("Atmosphere")
+	atm.Name = "PalaceAtmosphere"
+	atm.Density = 0.32
+	atm.Offset = 0.12
+	atm.Color = Color3.fromRGB(199, 208, 222)
+	atm.Decay = Color3.fromRGB(106, 112, 126)
+	atm.Glare = 0.15
+	atm.Haze = 1.7
+	atm.Parent = Lighting
+
+	local oldBloom = Lighting:FindFirstChild("PalaceBloom")
+	if oldBloom then oldBloom:Destroy() end
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "PalaceBloom"
+	bloom.Intensity = 0.55
+	bloom.Size = 26
+	bloom.Threshold = 1.05
+	bloom.Parent = Lighting
+
+	local oldCC = Lighting:FindFirstChild("PalaceColor")
+	if oldCC then oldCC:Destroy() end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "PalaceColor"
+	cc.Saturation = 0.1
+	cc.Contrast = 0.06
+	cc.TintColor = Color3.fromRGB(255, 246, 228)
+	cc.Parent = Lighting
+end
+
+world:SetAttribute("ZoneCount", 5)
+print("[PalaceDefense] 01_PalaceWorld 완료 — 구역 5, 건설 터 " .. #Shared.PADS .. ", 자원 노드 " .. #Shared.NODES)
+]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX0000000000000000000000000000000B">
+			<Properties>
+				<string name="Name">02_EconomyAndDefense</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  02_EconomyAndDefense  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "02_EconomyAndDefense"
+
+  자급자족 경제 루프 + 건설 + 유닛 소환 + 웨이브 방어
+    · 시작 자원: 금전 150냥 · 목재 16 · 석재 10 · 경험치 0 (신분 노비)
+    · 건설 터(ProximityPrompt/HUD)에서 건물 6종 건설 · Lv.1~3 업그레이드
+    · 병영·사격장이 의병·창병·궁수·포수·화차를 자동 소환, 망루가 자동 사격
+    · 정문·동문·서문에서 역병 좀비 → 갑옷 좀비 → 요괴 → 창귀 대장(보스)이
+      정전 어좌(HP 1000)를 향해 진격. 어좌가 0이 되면 재정비.
+    · 자원 노드 채집(목재/석재)
+  신분 승급과 스킬은 03_RankAndSkills 가 Core.hooks 로 붙는다.
+  ============================================================ ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local CFG = Shared.CFG
+
+-- ---------------------------------------------------------------- 색
+local COL = {
+	stone      = Color3.fromRGB(198, 190, 172),
+	stoneLight = Color3.fromRGB(222, 214, 196),
+	stoneDark  = Color3.fromRGB(146, 140, 126),
+	wood       = Color3.fromRGB(126, 88, 58),
+	woodDark   = Color3.fromRGB(82, 56, 38),
+	pillar     = Color3.fromRGB(150, 45, 38),
+	tile       = Color3.fromRGB(54, 60, 70),
+	tileLight  = Color3.fromRGB(74, 82, 94),
+	trim       = Color3.fromRGB(176, 138, 74),
+	gold       = Color3.fromRGB(224, 176, 80),
+	skin       = Color3.fromRGB(232, 196, 155),
+	red        = Color3.fromRGB(158, 52, 44),
+	green      = Color3.fromRGB(64, 92, 56),
+}
+
+local unitsFolder = Instance.new("Folder")
+unitsFolder.Name = "PalaceUnits"
+unitsFolder.Parent = Workspace
+local enemiesFolder = Instance.new("Folder")
+enemiesFolder.Name = "PalaceEnemies"
+enemiesFolder.Parent = Workspace
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "PalaceFx"
+fxFolder.Parent = Workspace
+
+-- ---------------------------------------------------------------- 파트 도우미
+local function P(parent, name, sx, sy, sz, x, y, z, color, opts)
+	opts = opts or {}
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = Vector3.new(sx, sy, sz)
+	p.CFrame = CFrame.new(x, y, z)
+	if opts.ry then p.CFrame = p.CFrame * CFrame.Angles(0, opts.ry, 0) end
+	if opts.rx then p.CFrame = p.CFrame * CFrame.Angles(opts.rx, 0, 0) end
+	if opts.rz then p.CFrame = p.CFrame * CFrame.Angles(0, 0, opts.rz) end
+	p.Color = color or COL.stone
+	p.Material = opts.mat or Enum.Material.SmoothPlastic
+	p.Transparency = opts.trans or 0
+	p.CanCollide = (opts.collide == nil) and true or opts.collide
+	if opts.shape then p.Shape = opts.shape end
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function cyl(parent, name, h, dia, x, y, z, color, opts)
+	opts = opts or {}
+	opts.shape = Enum.PartType.Cylinder
+	opts.rz = (opts.rz or 0) + math.pi * 0.5
+	return P(parent, name, h, dia, dia, x, y, z, color, opts)
+end
+
+local function roofZ(parent, x, y, z, w, d, h, color, ov)
+	ov = ov or 2
+	local half = math.max(d * 0.5, 1)
+	local len = math.sqrt(half * half + h * h)
+	local a = math.atan(h / half)
+	P(parent, "roofFront", w + ov * 2, 0.7, len, x, y + h * 0.5, z + d * 0.25, color, { rx = a, mat = Enum.Material.Slate })
+	P(parent, "roofBack", w + ov * 2, 0.7, len, x, y + h * 0.5, z - d * 0.25, color, { rx = -a, mat = Enum.Material.Slate })
+	P(parent, "ridge", w + ov * 2 + 1, 1.4, 2, x, y + h, z, COL.trim, { mat = Enum.Material.Slate })
+end
+
+local function newModel(name, parent)
+	local m = Instance.new("Model")
+	m.Name = name
+	local root = P(m, "Root", 1, 1, 1, 0, 0, 0, COL.stone, { trans = 1, collide = false })
+	m.PrimaryPart = root
+	m.Parent = parent
+	return m
+end
+
+-- ---------------------------------------------------------------- 건물 모델
+local function buildStructure(btype, lv)
+	local b = Shared.BUILDINGS[btype]
+	local model = newModel("Build_" .. btype .. "_L" .. lv, Workspace:FindFirstChild("PalaceBuilds") or unitsFolder)
+	local col = b.color
+
+	P(model, "Base", 14, 0.9, 14, 0, 0.45, 0, COL.stoneLight, { mat = Enum.Material.Slate })
+	P(model, "Base2", 12.4, 0.5, 12.4, 0, 1.0, 0, COL.stoneDark, { mat = Enum.Material.Cobblestone })
+
+	if btype == "jumak" then
+		P(model, "Hall", 11.6, 5.2, 11.6, 0, 3.9, 0, col, { mat = Enum.Material.WoodPlanks })
+		for _, px in ipairs({ -5.4, 5.4 }) do
+			for _, pz in ipairs({ -5.4, 5.4 }) do
+				cyl(model, "Post", 6.6, 0.9, px, 3.3, pz, COL.woodDark, { mat = Enum.Material.Wood })
+			end
+		end
+		roofZ(model, 0, 6.5, 0, 13, 13, 3.4, COL.tile, 2.4)
+		P(model, "Sign", 6.4, 2.4, 0.4, 0, 6.0, 6.0, COL.woodDark, {})
+		P(model, "SignGlow", 5.4, 1.2, 0.2, 0, 6.0, 6.25, COL.gold, { mat = Enum.Material.Neon, trans = 0.2 })
+		cyl(model, "Barrel", 2.8, 1.6, 4.6, 1.4, 5.4, COL.wood, {})
+		P(model, "Lantern", 1.4, 1.4, 1.4, -4.8, 5.4, 5.4, COL.gold, { mat = Enum.Material.Neon, trans = 0.1 })
+	elseif btype == "sangjeom" then
+		P(model, "Hall", 12, 5.4, 11.4, 0, 3.8, 0, col, { mat = Enum.Material.WoodPlanks })
+		P(model, "Awning", 13, 0.4, 4.6, 0, 6.4, 6.4, COL.red, { rx = -0.34, mat = Enum.Material.Fabric })
+		for i = -1, 1 do
+			P(model, "Crate" .. i, 2.4, 2.4, 2.4, i * 3.4, 1.9, 6.2, COL.wood, {})
+			P(model, "CrateTop" .. i, 2.0, 0.6, 2.0, i * 3.4, 3.4, 6.2, COL.trim, {})
+		end
+		roofZ(model, 0, 6.6, 0, 13.4, 12.6, 3.4, COL.tileLight, 2.2)
+		P(model, "CoinPile", 3.6, 1.0, 3.6, -4.4, 1.6, 4.4, COL.gold, { mat = Enum.Material.Neon, trans = 0.15 })
+	elseif btype == "smith" then
+		P(model, "Hall", 11, 4.6, 11, 0, 3.5, 0, col, { mat = Enum.Material.Slate })
+		P(model, "Furnace", 4, 4, 4, -3.2, 2.4, -2.4, COL.stoneDark, { mat = Enum.Material.Slate })
+		P(model, "Fire", 2.2, 1.6, 2.2, -3.2, 2.6, -0.4, Color3.fromRGB(255, 140, 60), { mat = Enum.Material.Neon })
+		cyl(model, "Chimney", 7, 1.8, -3.2, 6.6, -3, COL.stoneDark, {})
+		P(model, "Anvil", 1.8, 1.6, 3, 3.4, 2.0, 2.4, COL.stoneDark, { mat = Enum.Material.Metal })
+		P(model, "AnvilTop", 2.6, 0.6, 3.4, 3.4, 3.0, 2.4, COL.stoneDark, { mat = Enum.Material.Metal })
+		roofZ(model, 0, 5.4, 0, 12.6, 12.6, 3.2, COL.tile, 2.2)
+	elseif btype == "barrack" then
+		P(model, "Hall", 13, 6.2, 12, 0, 4.2, 0, col, { mat = Enum.Material.WoodPlanks })
+		for _, px in ipairs({ -6, 6 }) do
+			for _, pz in ipairs({ -5.4, 5.4 }) do
+				cyl(model, "Post", 7.6, 1.0, px, 3.8, pz, COL.woodDark, { mat = Enum.Material.Wood })
+			end
+		end
+		P(model, "Door", 3.4, 4.6, 0.5, 0, 3.4, 6.1, COL.woodDark, {})
+		roofZ(model, 0, 7.6, 0, 15, 14, 3.8, COL.tile, 2.6)
+		cyl(model, "FlagPole", 13, 0.7, 7.4, 6.5, 6.4, COL.woodDark, {})
+		P(model, "Flag", 6, 3.4, 0.4, 10.4, 11.6, 6.4, COL.red, {})
+		P(model, "Rack", 5, 0.5, 0.6, -4, 3.0, 6.2, COL.wood, {})
+		for i = -1, 1 do
+			P(model, "Spear" .. i, 0.3, 5, 0.3, -4 + i * 1.6, 3.4, 6.4, COL.trim, {})
+		end
+	elseif btype == "range" then
+		P(model, "Floor", 13, 0.8, 12, 0, 1.0, 0, COL.wood, { mat = Enum.Material.WoodPlanks })
+		for _, px in ipairs({ -5.6, 5.6 }) do
+			for _, pz in ipairs({ -4.6, 4.6 }) do
+				cyl(model, "Post", 6.4, 0.9, px, 3.2, pz, COL.woodDark, {})
+			end
+		end
+		roofZ(model, 0, 6.4, 0, 14, 13, 3.2, COL.tileLight, 2.4)
+		for i = -1, 1 do
+			cyl(model, "Target" .. i, 0.4, 3.4, i * 3.6, 3.2, 5.4, Color3.fromRGB(238, 232, 210), { rz = math.pi * 0.5 })
+			P(model, "TargetBull" .. i, 1.0, 1.0, 0.5, i * 3.6, 3.2, 5.9, COL.red, {})
+		end
+		P(model, "BowRack", 0.5, 4, 4.4, -5.4, 3.2, 1.0, COL.wood, {})
+		P(model, "Arrow", 0.2, 2.6, 0.2, 4.6, 3.4, 2.4, COL.trim, { rz = 0.4 })
+	elseif btype == "tower" then
+		P(model, "TowerBase", 8, 3, 8, 0, 1.5, 0, COL.stoneDark, { mat = Enum.Material.Slate })
+		P(model, "TowerBody", 6.4, 17, 6.4, 0, 10.5, 0, COL.wood, { mat = Enum.Material.WoodPlanks })
+		for _, px in ipairs({ -3.2, 3.2 }) do
+			for _, pz in ipairs({ -3.2, 3.2 }) do
+				cyl(model, "Leg", 18, 0.7, px, 10, pz, COL.woodDark, {})
+			end
+		end
+		P(model, "Platform", 11.4, 0.8, 11.4, 0, 19.4, 0, COL.wood, { mat = Enum.Material.WoodPlanks })
+		for i = 0, 3 do
+			local a = i * math.pi * 0.5
+			P(model, "Rail", 11.4, 2.4, 0.5, math.sin(a) * 5.4, 21.0, math.cos(a) * 5.4, COL.red, { ry = a })
+		end
+		roofZ(model, 0, 22, 0, 12.4, 12.4, 3.6, COL.tile, 2.2)
+		P(model, "Brazier", 1.6, 1.4, 1.6, 3.4, 20.6, 3.4, COL.gold, { mat = Enum.Material.Neon })
+	end
+
+	-- 레벨 장식
+	if lv >= 2 then
+		P(model, "BannerL", 0.4, 5, 2.4, -6.2, 7, 0, COL.red, { trans = 0.05 })
+		P(model, "BannerR", 0.4, 5, 2.4, 6.2, 7, 0, COL.red, { trans = 0.05 })
+		P(model, "LevelRing", 11, 0.3, 11, 0, 1.35, 0, COL.gold, { mat = Enum.Material.Neon, trans = 0.45, collide = false })
+	end
+	if lv >= 3 then
+		P(model, "GoldTrim", 12.6, 0.4, 12.6, 0, 1.6, 0, COL.gold, { mat = Enum.Material.Neon, trans = 0.2, collide = false })
+		P(model, "Crest", 2.2, 2.2, 2.2, 0, 9.6, 0, COL.gold, { mat = Enum.Material.Neon, shape = Enum.PartType.Ball })
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				P(model, "RoofOrb", 1.4, 1.4, 1.4, sx * 6.2, 7.2, sz * 6.2, COL.gold, { mat = Enum.Material.Neon, shape = Enum.PartType.Ball })
+			end
+		end
+	end
+	return model
+end
+
+-- ---------------------------------------------------------------- 유닛 모델
+local function buildUnitModel(kind)
+	local t = Shared.UNITS[kind]
+	local model = newModel("Unit_" .. kind, unitsFolder)
+	local s = t.big and 1.35 or 1
+	local robe, dark, trim = t.robe, t.dark, t.trim
+
+	if kind == "hwacha" then
+		P(model, "CartBase", 5 * s, 1.4 * s, 8 * s, 0, 1.6 * s, 0, COL.woodDark, { mat = Enum.Material.WoodPlanks })
+		cyl(model, "WheelL", 4.2 * s, 3.0 * s, -2.6 * s, 1.9 * s, 0, COL.wood, { ry = math.pi * 0.5 })
+		cyl(model, "WheelR", 4.2 * s, 3.0 * s, 2.6 * s, 1.9 * s, 0, COL.wood, { ry = math.pi * 0.5 })
+		P(model, "Launcher", 4.4 * s, 3.6 * s, 4.4 * s, 0, 4.4 * s, -0.8 * s, trim, { mat = Enum.Material.Metal })
+		for i = -1, 1 do
+			for j = -1, 1 do
+				cyl(model, "Tube", 3.4 * s, 0.5 * s, i * 1.2 * s, 4.6 * s, -0.8 * s + j * 1.2 * s, COL.red, { rx = math.rad(-12) })
+			end
+		end
+		P(model, "Shield", 0.4 * s, 3.4 * s, 5 * s, 0, 3.0 * s, 3.6 * s, robe, {})
+		P(model, "Gunner", 1.6 * s, 2.4 * s, 1.6 * s, 0, 5.4 * s, 3.4 * s, COL.skin, {})
+		return model
+	end
+
+	-- 다리
+	P(model, "LegL", 1.2, 2.2, 1.4, -0.75, 1.1, 0, dark, {})
+	P(model, "LegR", 1.2, 2.2, 1.4, 0.75, 1.1, 0, dark, {})
+	-- 몸통 (도포)
+	P(model, "Body", 2.9, 3.0, 1.7, 0, 3.6, 0, robe, {})
+	P(model, "Belt", 3.0, 0.5, 1.8, 0, 2.2, 0, trim, {})
+	P(model, "Collar", 2.4, 0.4, 1.4, 0, 5.2, 0, trim, {})
+	-- 팔
+	P(model, "ArmL", 0.9, 2.2, 1.0, -1.9, 3.7, 0, dark, {})
+	P(model, "ArmR", 0.9, 2.2, 1.0, 1.9, 3.7, 0, dark, {})
+	P(model, "HandL", 0.9, 0.9, 0.9, -1.9, 2.4, 0, COL.skin, {})
+	P(model, "HandR", 0.9, 0.9, 0.9, 1.9, 2.4, 0, COL.skin, {})
+	-- 머리
+	P(model, "Head", 1.7, 1.6, 1.6, 0, 6.0, 0, COL.skin, {})
+	P(model, "EyeL", 0.3, 0.2, 0.2, -0.35, 6.1, 0.85, Color3.fromRGB(40, 30, 24), {})
+	P(model, "EyeR", 0.3, 0.2, 0.2, 0.35, 6.1, 0.85, Color3.fromRGB(40, 30, 24), {})
+	-- 모자
+	if kind == "gungsu" then
+		cyl(model, "Gat", 0.3, 3.6, 0, 6.9, 0, Color3.fromRGB(30, 26, 22), {})
+		cyl(model, "GatTop", 0.9, 1.6, 0, 7.3, 0, Color3.fromRGB(30, 26, 22), {})
+	elseif kind == "posu" or kind == "changbyeong" or kind == "geumwi" then
+		cyl(model, "Helmet", 1.0, 2.2, 0, 7.0, 0, COL.stoneDark, {})
+		P(model, "Plume", 0.5, 1.4, 0.5, 0, 7.9, 0, COL.red, {})
+	else
+		P(model, "Headband", 1.9, 0.4, 1.8, 0, 6.6, 0, trim, {})
+	end
+	-- 무기
+	if kind == "uibyeong" or kind == "geumwi" then
+		P(model, "Sword", 0.24, 3.6, 0.5, 2.3, 3.4, 0.4, COL.stoneLight, { mat = Enum.Material.Metal })
+		P(model, "Hilt", 0.5, 0.8, 0.7, 2.3, 5.2, 0.4, trim, {})
+	elseif kind == "changbyeong" then
+		P(model, "Spear", 0.22, 6.4, 0.22, 2.3, 4.2, 0.6, COL.woodDark, {})
+		P(model, "SpearTip", 0.5, 1.2, 0.5, 2.3, 7.9, 0.6, COL.stoneLight, { mat = Enum.Material.Metal })
+	elseif kind == "gungsu" then
+		P(model, "Bow", 0.24, 3.2, 0.6, 2.3, 3.8, 0.6, COL.woodDark, { rz = 0.2 })
+		P(model, "BowString", 0.1, 3.0, 0.1, 2.3, 3.8, 0.95, COL.stoneLight, {})
+	elseif kind == "posu" then
+		P(model, "Gun", 0.5, 0.6, 3.6, 2.1, 3.9, 1.4, COL.woodDark, { mat = Enum.Material.Metal })
+		P(model, "GunBarrel", 0.3, 0.3, 2.6, 2.1, 4.1, 3.2, COL.stoneDark, { mat = Enum.Material.Metal })
+	end
+	return model
+end
+
+-- ---------------------------------------------------------------- 적 모델
+local function buildEnemyModel(kind, scale)
+	local t = Shared.ENEMIES[kind]
+	local s = scale or 1
+	local model = newModel("Enemy_" .. kind, enemiesFolder)
+	local skin, robe = t.skin, t.robe
+	P(model, "LegL", 1.3 * s, 2.4 * s, 1.5 * s, -0.8 * s, 1.2 * s, 0, robe, {})
+	P(model, "LegR", 1.3 * s, 2.4 * s, 1.5 * s, 0.8 * s, 1.2 * s, 0, robe, {})
+	P(model, "Body", 3.1 * s, 3.2 * s, 1.9 * s, 0, 3.8 * s, 0, robe, {})
+	P(model, "Belly", 2.4 * s, 2.0 * s, 0.4 * s, 0, 3.4 * s, 1.0 * s, skin, {})
+	P(model, "ArmL", 1.0 * s, 3.0 * s, 1.0 * s, -2.1 * s, 3.9 * s, 0.3 * s, skin, {})
+	P(model, "ArmR", 1.0 * s, 3.0 * s, 1.0 * s, 2.1 * s, 3.9 * s, 0.3 * s, skin, {})
+	P(model, "Head", 1.9 * s, 1.8 * s, 1.8 * s, 0, 6.4 * s, 0.1 * s, skin, {})
+	P(model, "EyeL", 0.4 * s, 0.3 * s, 0.2 * s, -0.4 * s, 6.6 * s, 1.0 * s, Color3.fromRGB(220, 60, 40), { mat = Enum.Material.Neon })
+	P(model, "EyeR", 0.4 * s, 0.3 * s, 0.2 * s, 0.4 * s, 6.6 * s, 1.0 * s, Color3.fromRGB(220, 60, 40), { mat = Enum.Material.Neon })
+	P(model, "Jaw", 1.2 * s, 0.4 * s, 0.4 * s, 0, 5.7 * s, 1.0 * s, Color3.fromRGB(60, 30, 30), {})
+	if kind == "boss" then
+		P(model, "HornL", 0.6 * s, 2.2 * s, 0.6 * s, -1.0 * s, 8.2 * s, 0, COL.stoneDark, { rz = 0.4 })
+		P(model, "HornR", 0.6 * s, 2.2 * s, 0.6 * s, 1.0 * s, 8.2 * s, 0, COL.stoneDark, { rz = -0.4 })
+		P(model, "Cape", 3.4 * s, 4.4 * s, 0.4 * s, 0, 3.8 * s, -1.2 * s, Color3.fromRGB(80, 20, 30), {})
+		P(model, "Aura", 5.0 * s, 0.4 * s, 5.0 * s, 0, 0.3 * s, 0, Color3.fromRGB(200, 70, 60), { mat = Enum.Material.Neon, trans = 0.5, collide = false })
+	elseif kind == "armor" then
+		P(model, "Plate", 3.4 * s, 2.2 * s, 2.1 * s, 0, 4.0 * s, 0, COL.stoneDark, { mat = Enum.Material.Metal })
+		P(model, "Helm", 2.2 * s, 1.0 * s, 2.0 * s, 0, 7.4 * s, 0.1 * s, COL.stoneDark, { mat = Enum.Material.Metal })
+	elseif kind == "yokai" then
+		P(model, "HornL", 0.5 * s, 1.6 * s, 0.5 * s, -0.6 * s, 7.6 * s, 0, Color3.fromRGB(230, 210, 190), { rz = 0.3 })
+		P(model, "HornR", 0.5 * s, 1.6 * s, 0.5 * s, 0.6 * s, 7.6 * s, 0, Color3.fromRGB(230, 210, 190), { rz = -0.3 })
+		P(model, "Tail", 0.8 * s, 0.8 * s, 3.0 * s, 0, 2.6 * s, -1.6 * s, robe, {})
+	end
+	return model
+end
+
+-- ---------------------------------------------------------------- 체력바
+local function makeBar(model, width, height, yOffset, color)
+	local bg = Instance.new("BillboardGui")
+	bg.Name = "HealthBar"
+	bg.Size = UDim2.new(0, width, 0, height)
+	bg.StudsOffset = Vector3.new(0, yOffset, 0)
+	bg.AlwaysOnTop = true
+	bg.MaxDistance = 220
+	local back = Instance.new("Frame")
+	back.Size = UDim2.new(1, 0, 1, 0)
+	back.BackgroundColor3 = Color3.fromRGB(24, 20, 18)
+	back.BorderSizePixel = 0
+	back.Parent = bg
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.new(1, 0, 1, 0)
+	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	bg.Parent = model
+	return bg, fill
+end
+
+-- ---------------------------------------------------------------- 이펙트
+local function burst(x, y, z, color, count, speed)
+	if #Core.effects > 70 then return end
+	count = count or 6
+	for i = 1, count do
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.Size = Vector3.new(0.6, 0.6, 0.6)
+		p.Color = color
+		p.Material = Enum.Material.Neon
+		p.CFrame = CFrame.new(x, y, z)
+		p.Parent = fxFolder
+		local a = math.random() * math.pi * 2
+		local sp = (speed or 6) * (0.5 + math.random() * 0.7)
+		table.insert(Core.effects, {
+			part = p,
+			x = x, y = y, z = z,
+			vx = math.cos(a) * sp,
+			vy = 3 + math.random() * (speed or 6),
+			vz = math.sin(a) * sp,
+			life = 0.55,
+		})
+	end
+end
+Core.hooks.burst = burst
+
+local function updateEffects(dt)
+	for i = #Core.effects, 1, -1 do
+		local e = Core.effects[i]
+		e.life = e.life - dt
+		if e.life <= 0 then
+			e.part:Destroy()
+			table.remove(Core.effects, i)
+		else
+			e.x = e.x + e.vx * dt
+			e.y = e.y + e.vy * dt
+			e.z = e.z + e.vz * dt
+			e.vy = e.vy - 26 * dt
+			e.part.CFrame = CFrame.new(e.x, e.y, e.z)
+			e.part.Transparency = math.clamp(1 - e.life / 0.55, 0, 1)
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 등록부 채우기
+local worldFolder = Workspace:FindFirstChild("PalaceWorld")
+if not worldFolder then
+	warn("[PalaceDefense] PalaceWorld 가 없습니다 — 01_PalaceWorld 를 먼저 실행하세요.")
+end
+
+local padsFolder = worldFolder and worldFolder:FindFirstChild("BuildPads")
+local nodesFolder = worldFolder and worldFolder:FindFirstChild("ResourceNodes")
+
+if padsFolder then
+	for _, padDef in ipairs(Shared.PADS) do
+		local base = padsFolder:FindFirstChild("Pad" .. padDef.id)
+		if base then
+			local prompt = base:FindFirstChild("BuildPrompt")
+			Core.pads[padDef.id] = {
+				id = padDef.id,
+				zone = padDef.zone,
+				pos = Vector3.new(padDef.x, padDef.y, padDef.z),
+				part = base,
+				glow = padsFolder:FindFirstChild("PadGlow" .. padDef.id),
+				beam = padsFolder:FindFirstChild("PadBeam" .. padDef.id),
+				prompt = prompt,
+				building = nil,
+			}
+		end
+	end
+else
+	warn("[PalaceDefense] BuildPads 폴더를 찾지 못했습니다.")
+end
+
+if nodesFolder then
+	for _, nodeDef in ipairs(Shared.NODES) do
+		local holder = nodesFolder:FindFirstChild("Node" .. nodeDef.id)
+		if holder then
+			Core.nodes[nodeDef.id] = {
+				id = nodeDef.id,
+				kind = nodeDef.kind,
+				x = nodeDef.x,
+				z = nodeDef.z,
+				part = holder,
+				prompt = holder:FindFirstChild("GatherPrompt"),
+				charges = CFG.NODE_CHARGES,
+				alive = true,
+				respawn = 0,
+			}
+		end
+	end
+end
+
+-- 건물 폴더
+local buildsFolder = Workspace:FindFirstChild("PalaceBuilds")
+if not buildsFolder then
+	buildsFolder = Instance.new("Folder")
+	buildsFolder.Name = "PalaceBuilds"
+	buildsFolder.Parent = Workspace
+end
+
+-- ---------------------------------------------------------------- 건설
+local function padTaken(padId)
+	for _, b in ipairs(Core.buildings) do
+		if b.padId == padId then return b end
+	end
+	return nil
+end
+Core.buildingAt = padTaken
+
+local function setPadVisual(pad, built)
+	if not pad then return end
+	if pad.glow then pad.glow.Transparency = built and 1 or 0.15 end
+	if pad.beam then pad.beam.Transparency = built and 1 or 0.9 end
+end
+
+local function sendPadInfo(player, padId)
+	local pad = Core.pads[padId]
+	if not pad or not player then return end
+	local b = padTaken(padId)
+	local payload = {
+		kind = "pad",
+		padId = padId,
+		zoneName = Shared.ZONE_NAME[pad.zone] or "",
+		empty = (b == nil),
+	}
+	if b then
+		local info = Shared.BUILDINGS[b.type]
+		payload.buildingName = info.name
+		payload.lv = b.lv
+		if b.lv < 3 then
+			payload.upgradeText = Shared.costText(Shared.upgradeCost(b.type, b.lv))
+		else
+			payload.upgradeText = "최고 레벨"
+		end
+		local base = info.cost
+		payload.refundText = math.floor(base.money * 0.5 * b.lv) .. "냥 · 목재 " .. math.floor(base.wood * 0.5) .. " · 석재 " .. math.floor(base.stone * 0.5)
+	end
+	Core.getRemote(Shared.REMOTES.SYNC):FireClient(player, payload)
+end
+
+local function placeBuilding(player, padId, btype)
+	local pd = Core.getData(player)
+	local pad = Core.pads[padId]
+	if not pd or not pad then return false, "터를 찾지 못했습니다" end
+	if pad.building or padTaken(padId) then return false, "이미 건물이 있는 터입니다" end
+	local info = Shared.BUILDINGS[btype]
+	if not info then return false, "알 수 없는 건물입니다" end
+	if not Core.canPay(pd, info.cost) then return false, "재화가 부족합니다 (" .. Shared.costText(info.cost) .. ")" end
+	Core.spend(pd, info.cost)
+
+	local col = info.color
+	local model = buildStructure(btype, 1)
+	model.Parent = buildsFolder
+	model:PivotTo(CFrame.new(pad.pos.X, pad.pos.Y, pad.pos.Z) * CFrame.Angles(0, math.atan2(-pad.pos.X, -pad.pos.Z) + (padId % 3) * 0.12, 0))
+
+	local b = {
+		type = btype,
+		lv = 1,
+		padId = padId,
+		owner = player,
+		model = model,
+		x = pad.pos.X,
+		y = pad.pos.Y,
+		z = pad.pos.Z,
+		prodT = 0,
+		spawnT = 3,
+		towerT = 0,
+		zone = pad.zone,
+	}
+	table.insert(Core.buildings, b)
+	pad.building = b
+	setPadVisual(pad, true)
+	pd.built = pd.built + 1
+	Core.addExp(pd, 15)
+	burst(pad.pos.X, pad.pos.Y + 3, pad.pos.Z, COL.gold, 18, 9)
+	Core.notify(player, info.name .. " 건설 완료 (" .. Shared.ZONE_NAME[pad.zone] .. " " .. padId .. "번 터)", "gold")
+	sendPadInfo(player, padId)
+	Core.syncPlayer(player)
+	return true, b
+end
+
+local function upgradeBuilding(player, padId)
+	local pd = Core.getData(player)
+	local b = padTaken(padId)
+	if not pd or not b then return false, "이 터에 건물이 없습니다" end
+	if b.lv >= 3 then return false, "이미 최고 레벨입니다" end
+	local cost = Shared.upgradeCost(b.type, b.lv)
+	if not Core.canPay(pd, cost) then return false, "재화가 부족합니다 (" .. Shared.costText(cost) .. ")" end
+	Core.spend(pd, cost)
+	if b.model then b.model:Destroy() end
+	b.lv = b.lv + 1
+	local model = buildStructure(b.type, b.lv)
+	model.Parent = buildsFolder
+	model:PivotTo(CFrame.new(b.x, b.y, b.z) * CFrame.Angles(0, math.atan2(-b.x, -b.z) + (padId % 3) * 0.12, 0))
+	b.model = model
+	burst(b.x, b.y + 4, b.z, Color3.fromRGB(150, 240, 160), 16, 8)
+	Core.notify(player, Shared.BUILDINGS[b.type].name .. " Lv." .. b.lv .. " 업그레이드!", "gold")
+	sendPadInfo(player, padId)
+	Core.syncPlayer(player)
+	return true
+end
+
+local function demolishBuilding(player, padId)
+	local pd = Core.getData(player)
+	local b = padTaken(padId)
+	if not pd or not b then return false, "이 터에 건물이 없습니다" end
+	local base = Shared.BUILDINGS[b.type].cost
+	local refund = {
+		money = math.floor(base.money * 0.5 * b.lv),
+		wood = math.floor(base.wood * 0.5),
+		stone = math.floor(base.stone * 0.5),
+	}
+	Core.refund(pd, refund)
+	if b.model then b.model:Destroy() end
+	for i = #Core.buildings, 1, -1 do
+		if Core.buildings[i] == b then table.remove(Core.buildings, i) end
+	end
+	local pad = Core.pads[padId]
+	if pad then
+		pad.building = nil
+		setPadVisual(pad, false)
+	end
+	Core.notify(player, "철거 완료 · " .. refund.money .. "냥 환급", "info")
+	sendPadInfo(player, padId)
+	Core.syncPlayer(player)
+	return true
+end
+
+-- ---------------------------------------------------------------- 채집
+local function gatherNode(player, nodeId)
+	local pd = Core.getData(player)
+	if not pd then return false end
+	if pd.gatherCd > 0 then return false, "조금 뒤에 다시 채집하세요" end
+	local node = Core.nodes[nodeId]
+	if not node or not node.alive then return false, "이미 캐낸 자원입니다" end
+
+	local pos = Core.charPosition(player)
+	if pos then
+		local dx = node.x - pos.X
+		local dz = node.z - pos.Z
+		if math.sqrt(dx * dx + dz * dz) > 22 then
+			return false, "자원 노드 가까이로 이동하세요"
+		end
+	end
+
+	pd.gatherCd = CFG.GATHER_CD
+	local amount = math.floor(CFG.GATHER_AMOUNT * Core.gainMul(pd) + 0.5)
+	if node.kind == "wood" then
+		pd.wood = pd.wood + amount
+		Core.notify(player, "목재 +" .. amount, "info")
+	else
+		pd.stone = pd.stone + amount
+		Core.notify(player, "석재 +" .. amount, "info")
+	end
+	node.charges = node.charges - 1
+	Core.addExp(pd, 3)
+	burst(node.x, 2, node.z, (node.kind == "wood") and Color3.fromRGB(200, 160, 90) or Color3.fromRGB(190, 190, 180), 8, 5)
+	if node.charges <= 0 then
+		node.alive = false
+		node.respawn = CFG.NODE_RESPAWN
+		setNodeVisible(node, false)
+	end
+	Core.syncPlayer(player)
+	return true
+end
+
+local function setNodeVisible(node, visible)
+	if not node or not node.part then return end
+	for _, c in ipairs(node.part:GetChildren()) do
+		if c:IsA("BasePart") then
+			if c ~= node.part then c.Transparency = visible and 0 or 1 end
+		elseif c:IsA("BillboardGui") then
+			c.Enabled = visible
+		end
+	end
+end
+
+local function reviveNodes(dt)
+	for _, node in pairs(Core.nodes) do
+		if not node.alive then
+			node.respawn = node.respawn - dt
+			if node.respawn <= 0 then
+				node.alive = true
+				node.charges = CFG.NODE_CHARGES
+				setNodeVisible(node, true)
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 프롬프트 연결
+for padId, pad in pairs(Core.pads) do
+	if pad.prompt then
+		pad.prompt.Triggered:Connect(function(player)
+			sendPadInfo(player, padId)
+		end)
+	end
+end
+
+for nodeId, node in pairs(Core.nodes) do
+	if node.prompt then
+		node.prompt.Triggered:Connect(function(player)
+			local ok, msg = gatherNode(player, nodeId)
+			if not ok and msg then Core.notify(player, msg, "warn") end
+		end)
+	end
+end
+
+-- ---------------------------------------------------------------- 유닛
+local function spawnUnit(kind, x, z, home, owner)
+	local t = Shared.UNITS[kind]
+	if not t then return nil end
+	if #Core.units >= CFG.UNIT_CAP then return nil end
+	local model = buildUnitModel(kind)
+	local u = {
+		kind = kind,
+		t = t,
+		model = model,
+		x = x or 0,
+		y = 0,
+		z = z or 0,
+		hp = t.hp,
+		maxHp = t.hp,
+		cd = math.random() * 0.6,
+		home = home or { x = x or 0, z = z or 0 },
+		owner = owner,
+		dead = false,
+		yaw = 0,
+		bob = math.random() * 6,
+		ranged = t.ranged,
+	}
+	model:PivotTo(CFrame.new(u.x, 0, u.z))
+	table.insert(Core.units, u)
+	burst(u.x, 2.4, u.z, Color3.fromRGB(150, 210, 255), 8, 4)
+	return u
+end
+Core.hooks.spawnUnit = spawnUnit
+
+local function unitNearestEnemy(u, range)
+	local best, bestD = nil, range * range
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead then
+			local dx = e.x - u.x
+			local dz = e.z - u.z
+			local d = dx * dx + dz * dz
+			if d < bestD then bestD = d; best = e end
+		end
+	end
+	return best
+end
+
+local function damageUnit(u, dmg)
+	if u.dead then return end
+	u.hp = u.hp - dmg
+	if u.hp <= 0 then
+		u.dead = true
+		burst(u.x, 2, u.z, Color3.fromRGB(255, 140, 100), 10, 5)
+		if u.model then u.model:Destroy() end
+	end
+end
+
+-- ---------------------------------------------------------------- 적
+local function enemyNearestUnit(e, range)
+	local best, bestD = nil, range * range
+	for _, u in ipairs(Core.units) do
+		if not u.dead then
+			local dx = u.x - e.x
+			local dz = u.z - e.z
+			local d = dx * dx + dz * dz
+			if d < bestD then bestD = d; best = u end
+		end
+	end
+	return best
+end
+
+local function damageEnemy(e, dmg, owner)
+	if e.dead then return end
+	e.hp = e.hp - dmg
+	if e.hp <= 0 then
+		e.dead = true
+		local gold = math.floor(e.t.gold * (1 + (Core.world.wave - 1) * 0.05))
+		local pd = owner and Core.playerData[owner]
+		if pd then
+			Core.addMoney(pd, gold)
+			Core.addExp(pd, e.t.exp)
+			pd.kills = pd.kills + 1
+		end
+		Core.world.kills = Core.world.kills + 1
+		burst(e.x, 2.4 * (e.scale or 1), e.z, COL.gold, e.kind == "boss" and 26 or 10, e.kind == "boss" and 10 or 5)
+		if e.model then
+			if e.bar then e.bar:Destroy() end
+			e.model:Destroy()
+		end
+		if e.kind == "boss" then
+			if owner then Core.notify(owner, "창귀 대장 처치! +" .. gold .. "냥", "gold") end
+			Core.broadcast("창귀 대장이 쓰러졌습니다!", "gold")
+		end
+		if e.barFill then e.barFill = nil end
+	end
+end
+Core.hooks.damageEnemy = damageEnemy
+
+local function damageEnemiesInRadius(x, z, radius, dmg, owner)
+	local n = 0
+	local r2 = radius * radius
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead then
+			local dx = e.x - x
+			local dz = e.z - z
+			if dx * dx + dz * dz <= r2 then
+				damageEnemy(e, dmg, owner)
+				n = n + 1
+			end
+		end
+	end
+	return n
+end
+Core.hooks.damageEnemiesInRadius = damageEnemiesInRadius
+
+local function damageAllEnemies(dmg, owner)
+	local n = 0
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead then
+			damageEnemy(e, dmg, owner)
+			n = n + 1
+		end
+	end
+	return n
+end
+Core.hooks.damageAllEnemies = damageAllEnemies
+
+local function spawnEnemy(kind, routeIdx)
+	if #Core.enemies >= CFG.ENEMY_CAP then return nil end
+	local t = Shared.ENEMIES[kind]
+	local route = Shared.ROUTES[routeIdx] or Shared.ROUTES[1]
+	local spawnPt = Shared.SPAWNS[routeIdx] or Shared.SPAWNS[1]
+	local waveFactor = 1 + (Core.world.wave - 1) * 0.16
+	local atkFactor = 1 + (Core.world.wave - 1) * 0.10
+	local scale = t.scale or 1
+	local model = buildEnemyModel(kind, scale)
+	local e = {
+		kind = kind,
+		t = t,
+		model = model,
+		x = spawnPt.x,
+		y = 0,
+		z = spawnPt.z,
+		hp = t.hp * waveFactor,
+		maxHp = t.hp * waveFactor,
+		atk = t.atk * atkFactor,
+		cd = 0,
+		route = route,
+		rp = 1,
+		atThrone = false,
+		dead = false,
+		yaw = 0,
+		bob = math.random() * 6,
+		scale = scale,
+		flash = 0,
+	}
+	local bar, fill = makeBar(model, math.floor(52 * scale), 8, 7.4 * scale + 2.2, Color3.fromRGB(214, 68, 54))
+	e.bar = bar
+	e.barFill = fill
+	model:PivotTo(CFrame.new(e.x, 0, e.z))
+	table.insert(Core.enemies, e)
+	burst(e.x, 2, e.z, Color3.fromRGB(160, 230, 140), 8, 5)
+	return e
+end
+
+-- ---------------------------------------------------------------- 투사체
+local function fireProjectile(x, y, z, target, dmg, aoe, color, owner)
+	local part = Instance.new("Part")
+	part.Name = "Arrow"
+	part.Anchored = true
+	part.CanCollide = false
+	part.Size = aoe and Vector3.new(1.6, 1.6, 2.4) or Vector3.new(0.7, 0.7, 2.0)
+	part.Color = color or Color3.fromRGB(255, 217, 160)
+	part.Material = Enum.Material.Neon
+	part.Transparency = 0.05
+	part.CFrame = CFrame.new(x, y, z)
+	part.Parent = fxFolder
+	table.insert(Core.projectiles, {
+		part = part,
+		x = x, y = y, z = z,
+		target = target,
+		dmg = dmg,
+		aoe = aoe or 0,
+		owner = owner,
+		speed = 95,
+		life = 1.8,
+		color = color or Color3.fromRGB(255, 217, 160),
+	})
+	return true
+end
+Core.hooks.fireProjectile = fireProjectile
+
+local function updateProjectiles(dt)
+	for i = #Core.projectiles, 1, -1 do
+		local pr = Core.projectiles[i]
+		pr.life = pr.life - dt
+		local tx, ty, tz = pr.x, pr.y, pr.z
+		if pr.target and not pr.target.dead then
+			tx, ty, tz = pr.target.x, (pr.target.y or 0) + 3, pr.target.z
+		elseif pr.targetPos then
+			tx, ty, tz = pr.targetPos.x, pr.targetPos.y, pr.targetPos.z
+		end
+		local dx, dy, dz = tx - pr.x, ty - pr.y, tz - pr.z
+		local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+		local step = pr.speed * dt
+		if dist <= math.max(step, 3.0) or pr.life <= 0 then
+			-- 명중
+			if pr.target and not pr.target.dead then
+				damageEnemy(pr.target, pr.dmg, pr.owner)
+			end
+			if pr.aoe and pr.aoe > 0 then
+				damageEnemiesInRadius(tx, tz, pr.aoe, pr.dmg * 0.45, pr.owner)
+			end
+			burst(tx, ty, tz, pr.color, 6, 6)
+			pr.part:Destroy()
+			table.remove(Core.projectiles, i)
+		else
+			local k = step / dist
+			pr.x = pr.x + dx * k
+			pr.y = pr.y + dy * k
+			pr.z = pr.z + dz * k
+			pr.part.CFrame = CFrame.lookAt(Vector3.new(pr.x, pr.y, pr.z), Vector3.new(tx, ty, tz))
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 웨이브
+local function startWave(player)
+	if Core.world.waveOn then return false, "이미 웨이브가 진행 중입니다" end
+	Core.world.wave = Core.world.wave + 1
+	Core.world.waveOn = true
+	Core.world.spawnQueue = Shared.waveQueue(Core.world.wave, Core.rng)
+	Core.world.spawnT = 0.5
+	Core.world.countdown = 0
+	Core.broadcast("웨이브 " .. Core.world.wave .. " 시작! 적이 세 성문으로 진격합니다", "red")
+	Core.syncAll()
+	return true
+end
+
+local function waveFailed()
+	Core.world.throneHp = math.floor(Core.world.throneMax * CFG.FAIL_REPAIR_RATIO)
+	Core.world.waveOn = false
+	Core.world.spawnQueue = {}
+	Core.world.countdown = 14
+	Core.world.wave = math.max(1, Core.world.wave - 1)
+	for _, e in ipairs(Core.enemies) do
+		if e.model then e.model:Destroy() end
+		if e.bar then e.bar:Destroy() end
+	end
+	Core.enemies = {}
+	Core.broadcast("어좌가 함락되었습니다… 진지를 재정비하세요", "red")
+	Core.syncAll()
+end
+
+local function damageThrone(dmg)
+	Core.world.throneHp = Core.world.throneHp - dmg
+	if Core.world.throneHp <= 0 then
+		Core.world.throneHp = 0
+		waveFailed()
+	end
+end
+
+local function updateWave(dt)
+	local w = Core.world
+	if w.waveOn then
+		w.spawnT = w.spawnT - dt
+		if w.spawnT <= 0 then
+			if #w.spawnQueue > 0 then
+				if #Core.enemies < CFG.ENEMY_CAP then
+					local item = table.remove(w.spawnQueue, 1)
+					spawnEnemy(item.kind, item.route)
+					w.spawnT = math.max(0.28, 0.85 - w.wave * 0.03)
+				else
+					w.spawnT = 0.6
+				end
+			elseif #Core.enemies == 0 then
+				-- 웨이브 클리어
+				w.waveOn = false
+				w.cleared = w.cleared + 1
+				local rm, re = Shared.waveReward(w.wave)
+				for _, player in ipairs(Players:GetPlayers()) do
+					local pd = Core.getData(player)
+					if pd then
+						Core.addMoney(pd, rm)
+						Core.addExp(pd, re)
+						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. rm .. "냥 · +" .. re .. "EXP", "gold")
+					end
+				end
+				w.countdown = 22
+				w.throneHp = math.min(w.throneMax, w.throneHp + CFG.THRONE_REPAIR)
+				Core.syncAll()
+			end
+		end
+	else
+		if w.wave > 0 then
+			w.countdown = w.countdown - dt
+			if w.countdown <= 0 then
+				w.countdown = 0
+				startWave(nil)
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 건물 생산
+local function updateBuildings(dt)
+	for _, b in ipairs(Core.buildings) do
+		local info = Shared.BUILDINGS[b.type]
+		local m = 1 + (b.lv - 1) * 0.8
+		local pd = b.owner and Core.playerData[b.owner]
+		if pd then
+			b.prodT = b.prodT + dt
+			if b.prodT >= 0.5 then
+				Core.addMoney(pd, info.money * m * b.prodT)
+				Core.addExp(pd, info.exp * m * b.prodT)
+				b.prodT = 0
+			end
+		end
+
+		if b.type == "barrack" or b.type == "range" then
+			b.spawnT = b.spawnT - dt
+			if b.spawnT <= 0 then
+				local cap = 3 + b.lv * 2
+				local mine = 0
+				for _, u in ipairs(Core.units) do
+					if not u.dead and u.owner == b.owner and u.home and math.abs(u.home.x - (b.x + 7)) < 1 then
+						mine = mine + 1
+					end
+				end
+				if mine < cap and #Core.units < CFG.UNIT_CAP then
+					local kind
+					if b.type == "barrack" then
+						kind = (b.lv >= 2 and math.random() < 0.4) and "changbyeong" or "uibyeong"
+					else
+						local r = math.random()
+						if r < 0.25 then kind = "hwacha" elseif r < 0.6 then kind = "posu" else kind = "gungsu" end
+					end
+					spawnUnit(kind, b.x + (math.random() - 0.5) * 8, b.z + 8, { x = b.x + 7, z = b.z + 8 }, b.owner)
+				end
+				b.spawnT = (b.type == "barrack") and math.max(4, 9 - b.lv * 1.5) or math.max(5, 11 - b.lv * 1.5)
+			end
+		end
+
+		if b.type == "tower" then
+			b.towerT = b.towerT - dt
+			if b.towerT <= 0 then
+				local tgt, bestD = nil, 60 * 60
+				for _, e in ipairs(Core.enemies) do
+					if not e.dead then
+						local dx = e.x - b.x
+						local dz = e.z - b.z
+						local d = dx * dx + dz * dz
+						if d < bestD then bestD = d; tgt = e end
+					end
+				end
+				if tgt then
+					fireProjectile(b.x, b.y + 19, b.z, tgt, 26 * b.lv * Core.atkBuffMul(b.owner), 0, Color3.fromRGB(255, 230, 176), b.owner)
+				end
+				b.towerT = 1.4
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 유닛 갱신
+local function updateUnits(dt)
+	local throneHit = false
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead and e.atThrone then throneHit = true; break end
+	end
+
+	for i = #Core.units, 1, -1 do
+		local u = Core.units[i]
+		if u.dead then
+			table.remove(Core.units, i)
+		else
+			local t = u.t
+			u.cd = u.cd - dt
+			u.bob = u.bob + dt * 6
+			local range = throneHit and 4000 or 240
+			local tg = unitNearestEnemy(u, range)
+			if tg and not throneHit and not Core.world.waveOn then
+				local hdx = u.x - u.home.x
+				local hdz = u.z - u.home.z
+				if hdx * hdx + hdz * hdz > 300 * 300 then tg = nil end
+			end
+
+			local yaw = u.yaw
+			if tg then
+				local dx = tg.x - u.x
+				local dz = tg.z - u.z
+				local dist = math.sqrt(dx * dx + dz * dz)
+				local want = t.rng * 0.72
+				if dist > want then
+					local sp = t.spd * ((dist > 60) and 1.9 or 1)
+					u.x = u.x + dx / dist * sp * dt
+					u.z = u.z + dz / dist * sp * dt
+					yaw = math.atan2(dx, dz)
+				elseif u.cd <= 0 then
+					u.cd = t.cd
+					local mul = Core.atkBuffMul(u.owner)
+					if t.ranged then
+						fireProjectile(u.x, 4.4, u.z, tg, t.atk * mul, t.aoe or 0,
+							(u.kind == "hwacha") and Color3.fromRGB(255, 138, 42) or Color3.fromRGB(255, 217, 160), u.owner)
+					else
+						damageEnemy(tg, t.atk * mul, u.owner)
+						burst(tg.x, 3, tg.z, Color3.fromRGB(255, 224, 160), 4, 3)
+					end
+				end
+			else
+				local hx, hz = u.home.x, u.home.z
+				local hd = math.sqrt((hx - u.x) * (hx - u.x) + (hz - u.z) * (hz - u.z))
+				if hd > 4 then
+					u.x = u.x + (hx - u.x) / hd * t.spd * 0.55 * dt
+					u.z = u.z + (hz - u.z) / hd * t.spd * 0.55 * dt
+					yaw = math.atan2(hx - u.x, hz - u.z)
+				end
+			end
+			u.yaw = yaw
+			local bob = math.abs(math.sin(u.bob)) * 0.12
+			u.model:PivotTo(CFrame.new(u.x, bob, u.z) * CFrame.Angles(0, yaw, 0))
+			if u.model then
+				local bar = u.model:FindFirstChild("HealthBar")
+				if not bar and u.hp < u.maxHp then
+					makeBar(u.model, 40, 6, 9.4, Color3.fromRGB(110, 200, 255))
+				elseif bar then
+					local back = bar:FindFirstChild("Frame")
+					local fill = back and back:FindFirstChild("Fill")
+					if fill then fill.Size = UDim2.new(math.clamp(u.hp / u.maxHp, 0, 1), 0, 1, 0) end
+				end
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 적 갱신
+local function updateEnemies(dt)
+	local w = Core.world
+	for i = #Core.enemies, 1, -1 do
+		local e = Core.enemies[i]
+		if e.dead then
+			table.remove(Core.enemies, i)
+		else
+			e.cd = e.cd - dt
+			e.bob = e.bob + dt * 5.5
+			if e.flash > 0 then e.flash = e.flash - dt end
+
+			local tu = enemyNearestUnit(e, 42)
+			local targetY = 0
+			if tu then
+				local dx = tu.x - e.x
+				local dz = tu.z - e.z
+				local d = math.sqrt(dx * dx + dz * dz)
+				if d > 6.2 then
+					e.x = e.x + dx / d * e.t.spd * dt
+					e.z = e.z + dz / d * e.t.spd * dt
+				elseif e.cd <= 0 then
+					e.cd = e.t.cd
+					damageUnit(tu, e.atk)
+					burst(tu.x, 3, tu.z, Color3.fromRGB(255, 122, 90), 4, 3)
+				end
+				e.yaw = math.atan2(dx, dz)
+			elseif not e.atThrone then
+				local wp = e.route[e.rp]
+				if not wp then
+					e.atThrone = true
+					targetY = Shared.THRONE.y
+				else
+					local dx = wp[1] - e.x
+					local dz = wp[2] - e.z
+					local dist = math.sqrt(dx * dx + dz * dz)
+					targetY = wp[3] or 0
+					if dist < 6 then
+						e.rp = e.rp + 1
+						if e.rp > #e.route then e.atThrone = true end
+					else
+						e.x = e.x + dx / dist * e.t.spd * dt
+						e.z = e.z + dz / dist * e.t.spd * dt
+						e.yaw = math.atan2(dx, dz)
+					end
+				end
+			else
+				targetY = Shared.THRONE.y
+				if e.cd <= 0 then
+					e.cd = e.t.cd
+					damageThrone(e.atk)
+					burst(Shared.THRONE.x, Shared.THRONE.y + 4, Shared.THRONE.z, Color3.fromRGB(255, 90, 60), 6, 4)
+					if w.throneHp <= 0 then return end
+				end
+			end
+
+			e.y = e.y + (targetY - e.y) * math.min(1, dt * 5)
+			local bob = math.abs(math.sin(e.bob)) * 0.1
+			e.model:PivotTo(CFrame.new(e.x, e.y + bob, e.z) * CFrame.Angles(0, e.yaw, 0))
+			if e.barFill then
+				e.barFill.Size = UDim2.new(math.clamp(e.hp / e.maxHp, 0, 1), 0, 1, 0)
+			end
+			if e.model then
+				local scale = math.clamp(e.hp / e.maxHp, 0, 1)
+				if scale < 1 then
+					local col = Color3.fromRGB(math.floor(150 + 105 * (1 - scale)), math.floor(60 + 90 * scale), 60)
+					if e.barFill then e.barFill.BackgroundColor3 = col end
+				end
+			end
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 상점 (모의 결제)
+-- 실제 판매를 붙일 때는 productId 에 로블록스 DevProduct ID를 넣고
+-- MarketplaceService:PromptProductPurchase 로 바꾸면 된다. 지금은 0 = 모의.
+local SHOP_ITEMS = {
+	{ id = "vip", name = "금전·경험치 2배 (5분)", desc = "VIP 300초", productId = 0 },
+	{ id = "rank", name = "즉시 신분 승급", desc = "다음 신분으로 바로", productId = 0 },
+	{ id = "hwacha", name = "황금 화차 소환", desc = "화차 1대 즉시 소환", productId = 0 },
+	{ id = "judgment", name = "천벌 부적", desc = "현재 적 전체 400 피해", productId = 0 },
+}
+
+local function shopList()
+	local out = {}
+	for _, item in ipairs(SHOP_ITEMS) do
+		out[#out + 1] = { id = item.id, name = item.name, desc = item.desc, productId = item.productId }
+	end
+	return out
+end
+
+local function applyShop(player, itemId)
+	local pd = Core.getData(player)
+	if not pd then return false end
+	if itemId == "vip" then
+		pd.vip = 300
+		Core.notify(player, "VIP 모의 구매 — 5분간 금전·경험치 2배", "gold")
+	elseif itemId == "rank" then
+		if pd.rank >= Shared.MAX_RANK - 1 then
+			Core.notify(player, "이미 왕입니다", "warn")
+			return false
+		end
+		pd.rank = pd.rank + 1
+		if Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
+		Core.notify(player, "즉시 승급 → " .. Shared.rankName(pd.rank), "gold")
+	elseif itemId == "hwacha" then
+		local pos = Core.charPosition(player)
+		if pos then
+			spawnUnit("hwacha", pos.X + 5, pos.Z + 5, { x = pos.X + 5, z = pos.Z + 5 }, player)
+		end
+		Core.notify(player, "황금 화차 소환!", "gold")
+	elseif itemId == "judgment" then
+		local n = damageAllEnemies(400, player)
+		Core.notify(player, "천벌 부적 — 적 " .. n .. "기 타격", "gold")
+	else
+		return false
+	end
+	Core.syncPlayer(player)
+	return true
+end
+
+-- ---------------------------------------------------------------- 원격 액션
+local ACTION = Core.getRemote(Shared.REMOTES.ACTION)
+
+ACTION.OnServerEvent:Connect(function(player, action, arg1, arg2)
+	local pd = Core.getData(player)
+	if not pd then return end
+	if type(action) ~= "string" then return end
+
+	if action == "Info" then
+		Core.syncPlayer(player)
+	elseif action == "WaveStart" then
+		local ok, msg = startWave(player)
+		if not ok and msg then Core.notify(player, msg, "warn") end
+	elseif action == "Build" then
+		local padId = tonumber(arg1)
+		local btype = tostring(arg2)
+		if not padId or not Shared.BUILDINGS[btype] then return end
+		local pos = Core.charPosition(player)
+		local pad = Core.pads[padId]
+		if pad and pos then
+			local d = Core.padDistance(pad, pos)
+			if d > CFG.BUILD_RADIUS then
+				Core.notify(player, "건설 터 가까이로 이동하세요", "warn")
+				return
+			end
+		end
+		local ok, msg = placeBuilding(player, padId, btype)
+		if not ok and msg then Core.notify(player, msg, "warn") end
+	elseif action == "Upgrade" then
+		local padId = tonumber(arg1)
+		if not padId then return end
+		local ok, msg = upgradeBuilding(player, padId)
+		if not ok and msg then Core.notify(player, msg, "warn") end
+	elseif action == "Demolish" then
+		local padId = tonumber(arg1)
+		if not padId then return end
+		local ok, msg = demolishBuilding(player, padId)
+		if not ok and msg then Core.notify(player, msg, "warn") end
+	elseif action == "Gather" then
+		local nodeId = tonumber(arg1)
+		if not nodeId then return end
+		local ok, msg = gatherNode(player, nodeId)
+		if not ok and msg then Core.notify(player, msg, "warn") end
+	elseif action == "GatherNearest" then
+		local pos = Core.charPosition(player)
+		local best, bestD = nil, 24
+		for _, node in pairs(Core.nodes) do
+			if node.alive and pos then
+				local dx = node.x - pos.X
+				local dz = node.z - pos.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				if d < bestD then bestD = d; best = node end
+			end
+		end
+		if best then
+			local ok, msg = gatherNode(player, best.id)
+			if not ok and msg then Core.notify(player, msg, "warn") end
+		else
+			Core.notify(player, "가까이에 자원 노드가 없습니다", "warn")
+		end
+	elseif action == "RankUp" then
+		Core.hooks.rankUp(player)
+	elseif action == "Skill" then
+		Core.hooks.useSkill(player)
+	elseif action == "Shop" then
+		applyShop(player, tostring(arg1))
+	elseif action == "Menu" then
+		local nearPad = Core.nearestEmptyPad(player)
+		Core.getRemote(Shared.REMOTES.SYNC):FireClient(player, {
+			kind = "menu",
+			build = Core.buildMenu(player),
+			shop = shopList(),
+			nearPad = nearPad and nearPad.id or 0,
+			nearPadZone = nearPad and Shared.ZONE_NAME[nearPad.zone] or "",
+		})
+	end
+end)
+
+-- ---------------------------------------------------------------- 접속 처리
+local function onPlayerAdded(player)
+	local pd = Core.getData(player)
+	Core.notify(player, "노비 " .. player.Name .. " 님, 궁궐을 지키세요! 금전 150냥·목재 16·석재 10으로 시작합니다", "gold")
+	task.delay(1.5, function()
+		Core.syncPlayer(player)
+		if Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
+	end)
+	Core.syncPlayer(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(p)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	-- 이 플레이어가 세운 건물은 주인을 잃는다 (건물은 남아 계속 서 있음)
+	for _, b in ipairs(Core.buildings) do
+		if b.owner == player then b.owner = nil end
+	end
+	for _, u in ipairs(Core.units) do
+		if u.owner == player then u.owner = nil end
+	end
+	Core.playerData[player] = nil
+end)
+
+-- ---------------------------------------------------------------- 메인 루프
+local syncAcc = 0
+
+RunService.Heartbeat:Connect(function(dt)
+	if not dt or dt <= 0 then return end
+	if dt > 0.35 then dt = 0.35 end
+	Core.world.elapsed = Core.world.elapsed + dt
+
+	for _, pd in pairs(Core.playerData) do
+		if pd.skillCd > 0 then pd.skillCd = math.max(0, pd.skillCd - dt) end
+		if pd.gatherCd > 0 then pd.gatherCd = math.max(0, pd.gatherCd - dt) end
+		if pd.gatherBuff > 0 then pd.gatherBuff = math.max(0, pd.gatherBuff - dt) end
+		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - dt) end
+		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - dt) end
+	end
+
+	updateBuildings(dt)
+	updateWave(dt)
+	updateUnits(dt)
+	updateEnemies(dt)
+	updateProjectiles(dt)
+	updateEffects(dt)
+	reviveNodes(dt)
+
+	syncAcc = syncAcc + dt
+	if syncAcc >= CFG.SYNC_INTERVAL then
+		syncAcc = 0
+		Core.syncAll()
+	end
+end)
+
+print("[PalaceDefense] 02_EconomyAndDefense 시작 — 건설 터 " .. #Shared.PADS .. "곳, 자원 노드 " .. #Shared.NODES .. "곳")
+]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX0000000000000000000000000000000C">
+			<Properties>
+				<string name="Name">03_RankAndSkills</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  03_RankAndSkills  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "03_RankAndSkills"
+
+  신분상승 5단계와 신분별 액티브 스킬
+    노비 → 양민 → 무관 → 대신 → 왕   (금전+경험치 충족 시 승급)
+    · 승급하면 캐릭터 모자·옷 색·신분 표찰이 즉시 바뀐다
+    · 스킬: 억척 채집 / 시전 대박 / 일섬 검기 / 화차 일제사격 / 어명·금위군
+  02_EconomyAndDefense 가 Core.hooks.rankUp · useSkill 로 부른다.
+  ============================================================ ]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local GOLD = Color3.fromRGB(255, 224, 138)
+
+-- ---------------------------------------------------------------- 모자 만들기
+local function weldTo(part, host)
+	local w = Instance.new("WeldConstraint")
+	w.Name = "RankWeld"
+	w.Part0 = host
+	w.Part1 = part
+	w.Parent = part
+end
+
+local function makeHat(decor, head, rank)
+	local baseY = head.Size.Y * 0.5
+	local function hatPart(name, sx, sy, sz, dy, dz, color, shape, trans)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = Vector3.new(sx, sy, sz)
+		p.CFrame = head.CFrame * CFrame.new(0, baseY + dy, dz or 0)
+		p.Color = color
+		p.Material = (shape == Enum.PartType.Ball) and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		p.CanCollide = false
+		p.Massless = true
+		p.Transparency = trans or 0
+		if shape then p.Shape = shape end
+		p.Parent = decor
+		weldTo(p, head)
+		return p
+	end
+
+	local hat = rank.hat
+	if hat == "sangtu" then
+		hatPart("RankHat", 3.4, 0.5, 3.4, 0.2, 0, Color3.fromRGB(120, 98, 66))
+		hatPart("RankHat", 1.6, 0.9, 1.6, 0.7, 0, Color3.fromRGB(92, 74, 50))
+	elseif hat == "gat" then
+		hatPart("RankHat", 4.0, 0.25, 4.0, 0.15, 0, Color3.fromRGB(34, 30, 26))
+		hatPart("RankHat", 2.0, 1.0, 2.0, 0.7, 0, Color3.fromRGB(44, 40, 34))
+	elseif hat == "jeonrip" then
+		hatPart("RankHat", 3.4, 0.35, 3.4, 0.15, 0, Color3.fromRGB(78, 84, 92))
+		hatPart("RankHat", 2.2, 1.1, 2.2, 0.8, 0, Color3.fromRGB(96, 102, 108))
+		hatPart("RankHat", 0.5, 1.2, 0.5, 1.8, 0, Color3.fromRGB(190, 54, 44))
+	elseif hat == "samo" then
+		hatPart("RankHat", 2.2, 1.2, 2.0, 0.8, 0, Color3.fromRGB(28, 26, 30))
+		hatPart("RankHat", 4.2, 0.35, 0.6, 0.55, -0.8, Color3.fromRGB(28, 26, 30))
+	elseif hat == "wang" then
+		hatPart("RankHat", 2.6, 1.0, 2.4, 0.7, 0, Color3.fromRGB(24, 22, 26))
+		hatPart("RankHat", 3.4, 0.35, 1.0, 1.15, -0.6, GOLD)
+		hatPart("RankHat", 0.4, 0.9, 1.2, 0.9, -1.3, Color3.fromRGB(24, 22, 26))
+		hatPart("RankHat", 0.4, 0.9, 1.2, 0.9, 1.3, Color3.fromRGB(24, 22, 26))
+	end
+end
+
+-- ---------------------------------------------------------------- 외형 갱신
+local function bodyPart(char, names)
+	for _, n in ipairs(names) do
+		local p = char:FindFirstChild(n)
+		if p then return p end
+	end
+	return nil
+end
+
+local function refreshLook(player)
+	if not player then return end
+	local pd = Core.getData(player)
+	if not pd then return end
+	local char = player.Character
+	if not char then return end
+	local rank = Shared.RANKS[pd.rank + 1]
+	if not rank then return end
+
+	local old = char:FindFirstChild("RankDecor")
+	if old then old:Destroy() end
+
+	local decor = Instance.new("Folder")
+	decor.Name = "RankDecor"
+	decor.Parent = char
+
+	local head = bodyPart(char, { "Head" })
+	local torso = bodyPart(char, { "Torso", "UpperTorso" })
+	local arms = {
+		bodyPart(char, { "Left Arm", "LeftUpperArm" }),
+		bodyPart(char, { "Right Arm", "RightUpperArm" }),
+	}
+	local legs = {
+		bodyPart(char, { "Left Leg", "LeftUpperLeg" }),
+		bodyPart(char, { "Right Leg", "RightUpperLeg" }),
+	}
+
+	-- 옷 색 (클래식 아바타에서 바로 보인다)
+	if torso then
+		torso.Color = rank.robe
+	end
+	for _, a in ipairs(arms) do
+		if a then a.Color = rank.robe end
+	end
+	for _, l in ipairs(legs) do
+		if l then l.Color = rank.robe end
+	end
+
+	if head then
+		makeHat(decor, head, rank)
+
+		-- 신분 표찰
+		local bg = Instance.new("BillboardGui")
+		bg.Name = "RankTag"
+		bg.Size = UDim2.new(0, 110, 0, 26)
+		bg.StudsOffset = Vector3.new(0, 4.2, 0)
+		bg.AlwaysOnTop = true
+		local tl = Instance.new("TextLabel")
+		tl.Size = UDim2.new(1, 0, 1, 0)
+		tl.BackgroundTransparency = 1
+		tl.Text = rank.name
+		tl.TextScaled = true
+		tl.Font = Enum.Font.GothamBold
+		tl.TextColor3 = GOLD
+		tl.TextStrokeTransparency = 0.3
+		tl.Parent = bg
+		bg.Adornee = head
+		bg.Parent = decor
+	end
+
+	-- 허리 띠 (옷 위에 항상 보이는 신분 색)
+	if torso then
+		local sash = Instance.new("Part")
+		sash.Name = "RankSash"
+		sash.Size = Vector3.new(torso.Size.X * 1.04, 0.55, torso.Size.Z * 1.04)
+		sash.CFrame = torso.CFrame
+		sash.Color = rank.trim
+		sash.Material = Enum.Material.Fabric
+		sash.CanCollide = false
+		sash.Massless = true
+		sash.Parent = decor
+		weldTo(sash, torso)
+	end
+end
+Core.hooks.refreshLook = refreshLook
+
+for _, player in ipairs(Players:GetPlayers()) do
+	player.CharacterAdded:Connect(function()
+		task.delay(0.5, function() refreshLook(player) end)
+	end)
+	if player.Character then refreshLook(player) end
+end
+Players.PlayerAdded:Connect(function(player)
+	player.CharacterAdded:Connect(function()
+		task.delay(0.5, function() refreshLook(player) end)
+	end)
+	if player.Character then refreshLook(player) end
+end)
+
+-- ---------------------------------------------------------------- 승급
+local function rankUp(player)
+	local pd = Core.getData(player)
+	if not pd then return false end
+	if pd.rank >= Shared.MAX_RANK - 1 then
+		Core.notify(player, "이미 왕입니다 — 더 오를 신분이 없습니다", "warn")
+		return false
+	end
+	local nextRank = Shared.RANKS[pd.rank + 2]
+	if pd.money < nextRank.money or pd.exp < nextRank.exp then
+		Core.notify(player, "승급 조건 부족 — 금전 " .. nextRank.money .. "냥 · 경험치 " .. nextRank.exp .. " 필요", "warn")
+		return false
+	end
+	pd.money = pd.money - nextRank.money
+	pd.rank = pd.rank + 1
+	pd.skillCd = 0
+	refreshLook(player)
+	local pos = Core.charPosition(player)
+	if pos then
+		Core.hooks.burst(pos.X, pos.Y + 2, pos.Z, GOLD, 26, 10)
+	end
+	Core.notify(player, nextRank.name .. " 승급! 전용 스킬 [" .. nextRank.skill.name .. "] 사용 가능", "gold")
+	Core.syncPlayer(player)
+	return true
+end
+Core.hooks.rankUp = rankUp
+
+-- ---------------------------------------------------------------- 스킬
+local function useSkill(player)
+	local pd = Core.getData(player)
+	if not pd then return false end
+	local rank = Shared.RANKS[pd.rank + 1]
+	if not rank then return false end
+	local sk = rank.skill
+	if pd.skillCd > 0 then
+		Core.notify(player, sk.name .. " 재사용 대기 " .. math.ceil(pd.skillCd) .. "초", "warn")
+		return false
+	end
+	local pos = Core.charPosition(player)
+	local x = pos and pos.X or 0
+	local y = pos and pos.Y or 0
+	local z = pos and pos.Z or 0
+
+	if sk.id == "gather" then
+		pd.gatherBuff = sk.dur
+		Core.notify(player, "억척 채집! " .. sk.dur .. "초간 획득 2배", "gold")
+		Core.hooks.burst(x, y + 1.5, z, Color3.fromRGB(158, 240, 138), 22, 8)
+	elseif sk.id == "jackpot" then
+		local bonus = 120 + pd.built * 45
+		local got = Core.addMoney(pd, bonus)
+		Core.notify(player, "시전 대박! +" .. math.floor(got) .. "냥", "gold")
+		Core.hooks.burst(x, y + 2, z, Color3.fromRGB(255, 210, 74), 30, 10)
+	elseif sk.id == "slash" then
+		local n = Core.hooks.damageEnemiesInRadius(x, z, sk.radius, sk.dmg, player)
+		Core.notify(player, "일섬 검기! " .. n .. "기 베기", "gold")
+		Core.hooks.burst(x, y + 1.2, z, Color3.fromRGB(255, 233, 176), 26, 14)
+	elseif sk.id == "volley" then
+		local fired = 0
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead and fired < sk.shots then
+				Core.hooks.fireProjectile(x, y + 4, z, e, sk.dmg, sk.aoe, Color3.fromRGB(255, 138, 42), player)
+				fired = fired + 1
+			end
+		end
+		if fired == 0 then
+			Core.hooks.fireProjectile(x, y + 4, z, nil, sk.dmg, sk.aoe, Color3.fromRGB(255, 138, 42), player)
+		end
+		Core.notify(player, "화차 일제사격! " .. math.max(fired, 1) .. "발", "gold")
+		Core.hooks.burst(x, y + 3, z, Color3.fromRGB(255, 138, 42), 22, 9)
+	elseif sk.id == "royal" then
+		for i = 1, sk.count do
+			local a = (i - 1) * math.pi * 2 / sk.count
+			Core.hooks.spawnUnit("geumwi", x + math.cos(a) * 6, z + math.sin(a) * 6, { x = x, z = z }, player)
+		end
+		pd.atkBuff = sk.buff
+		Core.notify(player, "어명! 금위군 " .. sk.count .. "기 출동 · " .. sk.buff .. "초 공격력 +60%", "gold")
+		Core.hooks.burst(x, y + 2, z, GOLD, 30, 11)
+	end
+
+	pd.skillCd = sk.cd
+	Core.syncPlayer(player)
+	return true
+end
+Core.hooks.useSkill = useSkill
+
+print("[PalaceDefense] 03_RankAndSkills 시작 — 신분 5단계 · 스킬 5종")
+]]></ProtectedString>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="StarterGui" referent="RBX0000000000000000000000000000000D">
+		<Properties>
+			<string name="Name">StarterGui</string>
+		</Properties>
+	</Item>
+	<Item class="StarterPack" referent="RBX0000000000000000000000000000000E">
+		<Properties>
+			<string name="Name">StarterPack</string>
+		</Properties>
+	</Item>
+	<Item class="SoundService" referent="RBX0000000000000000000000000000000F">
+		<Properties>
+			<string name="Name">SoundService</string>
+			<token name="RespectFilteringEnabled">1</token>
+		</Properties>
+	</Item>
+	<Item class="TestService" referent="RBX00000000000000000000000000000010">
+		<Properties>
+			<string name="Name">TestService</string>
+		</Properties>
+	</Item>
+	<Item class="StarterPlayer" referent="RBX00000000000000000000000000000011">
+		<Properties>
+			<string name="Name">StarterPlayer</string>
+		</Properties>
+		<Item class="StarterPlayerScripts" referent="RBX00000000000000000000000000000012">
+			<Properties>
+				<string name="Name">StarterPlayerScripts</string>
+			</Properties>
+			<Item class="LocalScript" referent="RBX00000000000000000000000000000013">
+				<Properties>
+					<string name="Name">04_PalaceClientHUD</string>
+					<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  04_PalaceClientHUD  (LocalScript)
+  붙여넣는 곳 : StarterPlayer → StarterPlayerScripts → LocalScript, 이름 "04_PalaceClientHUD"
+
+  모바일(아이폰)과 PC 공용 HUD
+    상단  : 어좌 HP 바 · 웨이브 번호/잔여 적 · [웨이브 시작] · 신분/금전/목재/석재/경험치 · [승급]
+    좌측  : 5개 구역 워프(정문·대광장·연못 누각·정전 어좌·뒷산 성곽) + 조명(낮·노을·밤)
+    우측  : [채집] [건설] [스킬] [상점]
+    건설 터의 ProximityPrompt 를 눌러도 같은 건설 창이 열린다.
+  서버와 주고받는 이름은 PalaceShared.REMOTES 의 것만 쓴다.
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local ACTION = ReplicatedStorage:WaitForChild(Shared.REMOTES.ACTION)
+local SYNC = ReplicatedStorage:WaitForChild(Shared.REMOTES.SYNC)
+local NOTICE = ReplicatedStorage:WaitForChild(Shared.REMOTES.NOTICE)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- ---------------------------------------------------------------- 색
+local UI = {
+	bg = Color3.fromRGB(26, 22, 20),
+	bg2 = Color3.fromRGB(40, 34, 30),
+	line = Color3.fromRGB(96, 78, 52),
+	gold = Color3.fromRGB(232, 186, 92),
+	goldDark = Color3.fromRGB(140, 104, 46),
+	text = Color3.fromRGB(242, 236, 224),
+	dim = Color3.fromRGB(176, 166, 150),
+	red = Color3.fromRGB(198, 70, 58),
+	green = Color3.fromRGB(104, 176, 96),
+	blue = Color3.fromRGB(86, 142, 198),
+}
+
+-- ---------------------------------------------------------------- 위젯 도우미
+local function corner(inst, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 8)
+	c.Parent = inst
+	return c
+end
+
+local function frame(parent, name, pos, size, color, trans)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.Position = pos
+	f.Size = size
+	f.BackgroundColor3 = color or UI.bg
+	f.BackgroundTransparency = trans or 0
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	return f
+end
+
+local function label(parent, name, pos, size, text, textColor, maxSize)
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.Position = pos
+	l.Size = size
+	l.BackgroundTransparency = 1
+	l.Text = text or ""
+	l.TextColor3 = textColor or UI.text
+	l.Font = Enum.Font.GothamBold
+	l.TextScaled = true
+	l.TextWrapped = false
+	l.Parent = parent
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = maxSize or 20
+	c.MinTextSize = 8
+	c.Parent = l
+	return l
+end
+
+local function button(parent, name, pos, size, text, color, callback)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Position = pos
+	b.Size = size
+	b.BackgroundColor3 = color or UI.bg2
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = true
+	b.Text = text or ""
+	b.TextColor3 = UI.text
+	b.Font = Enum.Font.GothamBold
+	b.TextScaled = true
+	b.Parent = parent
+	corner(b, 8)
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = 22
+	c.MinTextSize = 8
+	c.Parent = b
+	if callback then
+		b.MouseButton1Click:Connect(function()
+			local ok, err = pcall(callback)
+			if not ok then warn("[PalaceHUD] 버튼 오류: " .. tostring(err)) end
+		end)
+	end
+	return b
+end
+
+-- ---------------------------------------------------------------- HUD 루트
+local gui = Instance.new("ScreenGui")
+gui.Name = "PalaceHUD"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 20
+gui.Parent = playerGui
+
+local root = frame(gui, "Root", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI.bg, 1)
+root.ClipsDescendants = false
+
+-- ---------------------------------------------------------------- 상단 바
+local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.18)
+corner(top, 0)
+local topLine = frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.gold, 0.55)
+
+-- 1행: 어좌 HP · 웨이브
+label(top, "ThroneLabel", UDim2.new(0, 12, 0, 8), UDim2.new(0, 52, 0, 30), "어좌", UI.gold, 20)
+local hpBack = frame(top, "HpBack", UDim2.new(0.055, 0, 0, 8), UDim2.new(0, 0, 0, 0), UI.bg2, 0.1)
+hpBack.Size = UDim2.new(0.29, 0, 0, 30)
+corner(hpBack, 6)
+local hpFill = frame(hpBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI.red, 0.05)
+corner(hpFill, 6)
+local hpText = label(hpBack, "HpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "1000 / 1000", UI.text, 18)
+
+local waveLabel = label(top, "WaveLabel", UDim2.new(0.355, 0, 0, 8), UDim2.new(0, 0, 0, 30), "웨이브 0 · 적 0", UI.text, 18)
+waveLabel.Size = UDim2.new(0.19, 0, 0, 30)
+local waveBtn = button(top, "WaveBtn", UDim2.new(0.555, 0, 0, 7), UDim2.new(0.17, 0, 0, 32), "웨이브 시작", UI.red, function()
+	ACTION:FireServer("WaveStart")
+end)
+local rightInfo = label(top, "RightInfo", UDim2.new(0.735, 0, 0, 8), UDim2.new(0.255, -12, 0, 30), "처치 0 · 클리어 0", UI.dim, 16)
+
+-- 2행: 신분 · 재화 · 경험치 · 승급
+local rankChip = frame(top, "RankChip", UDim2.new(0, 12, 0, 50), UDim2.new(0, 0, 0, 36), UI.goldDark, 0.15)
+rankChip.Size = UDim2.new(0.12, 0, 0, 36)
+corner(rankChip, 18)
+local rankText = label(rankChip, "RankText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "노비", UI.text, 20)
+
+local moneyText = label(top, "Money", UDim2.new(0.128, 0, 0, 50), UDim2.new(0, 0, 0, 36), "150냥", UI.gold, 18)
+moneyText.Size = UDim2.new(0.14, 0, 0, 36)
+local woodText = label(top, "Wood", UDim2.new(0.272, 0, 0, 50), UDim2.new(0, 0, 0, 36), "목재 16", Color3.fromRGB(214, 178, 116), 18)
+woodText.Size = UDim2.new(0.11, 0, 0, 36)
+local stoneText = label(top, "Stone", UDim2.new(0.386, 0, 0, 50), UDim2.new(0, 0, 0, 36), "석재 10", Color3.fromRGB(190, 196, 204), 18)
+stoneText.Size = UDim2.new(0.11, 0, 0, 36)
+
+local expBack = frame(top, "ExpBack", UDim2.new(0.5, 0, 0, 50), UDim2.new(0, 0, 0, 36), UI.bg2, 0.1)
+expBack.Size = UDim2.new(0.2, 0, 0, 36)
+corner(expBack, 6)
+local expFill = frame(expBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(0, 0, 1, 0), UI.blue, 0.1)
+corner(expFill, 6)
+local expText = label(expBack, "ExpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "경험치 0 / 120", UI.text, 16)
+
+local rankBtn = button(top, "RankBtn", UDim2.new(0.708, 0, 0, 50), UDim2.new(0.13, 0, 0, 36), "승급", UI.goldDark, function()
+	ACTION:FireServer("RankUp")
+end)
+
+local nearText = label(top, "NearPad", UDim2.new(0.845, 0, 0, 50), UDim2.new(0.155, -12, 0, 36), "", UI.dim, 14)
+
+-- ---------------------------------------------------------------- 좌측: 구역 워프 · 조명
+local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.30, 0), UDim2.new(0, 104, 0, 400), UI.bg, 1)
+local leftLayout = Instance.new("UIListLayout")
+leftLayout.Padding = UDim.new(0, 5)
+leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
+leftLayout.Parent = left
+
+local function warpTo(zoneId)
+	local zone = nil
+	for _, z in ipairs(Shared.ZONES) do
+		if z.id == zoneId then zone = z end
+	end
+	if not zone then return end
+	local char = player.Character
+	if not char then return end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		hrp.CFrame = CFrame.new(zone.warp.x, zone.warp.y, zone.warp.z)
+	end
+end
+
+local orderIndex = 0
+local function addLeftButton(text, color, cb)
+	orderIndex = orderIndex + 1
+	local b = button(left, "Left" .. orderIndex, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 40), text, color, cb)
+	b.LayoutOrder = orderIndex
+	return b
+end
+
+for _, zone in ipairs(Shared.ZONES) do
+	addLeftButton(zone.name, UI.bg2, function() warpTo(zone.id) end)
+end
+
+local spacer = frame(left, "Spacer", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 8), UI.bg, 1)
+orderIndex = orderIndex + 1
+spacer.LayoutOrder = orderIndex
+
+local lightNames = { { id = "day", name = "낮" }, { id = "sunset", name = "노을" }, { id = "night", name = "밤" } }
+local lightButtons = {}
+for _, l in ipairs(lightNames) do
+	lightButtons[l.id] = addLeftButton(l.name, UI.bg2, function()
+		local preset = l.id
+		if preset == "day" then
+			Lighting.ClockTime = 14.4
+			Lighting.Brightness = 2.6
+			Lighting.Ambient = Color3.fromRGB(72, 74, 84)
+			Lighting.OutdoorAmbient = Color3.fromRGB(132, 138, 148)
+		elseif preset == "sunset" then
+			Lighting.ClockTime = 18.2
+			Lighting.Brightness = 1.9
+			Lighting.Ambient = Color3.fromRGB(88, 66, 58)
+			Lighting.OutdoorAmbient = Color3.fromRGB(188, 132, 96)
+		else
+			Lighting.ClockTime = 22.0
+			Lighting.Brightness = 1.0
+			Lighting.Ambient = Color3.fromRGB(34, 38, 52)
+			Lighting.OutdoorAmbient = Color3.fromRGB(62, 70, 92)
+		end
+		for id, b in pairs(lightButtons) do
+			b.BackgroundColor3 = (id == preset) and UI.goldDark or UI.bg2
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------- 우측: 채집 · 건설 · 스킬 · 상점
+local right = frame(root, "RightBar", UDim2.new(1, -96, 0.30, 0), UDim2.new(0, 86, 0, 300), UI.bg, 1)
+local rightLayout = Instance.new("UIListLayout")
+rightLayout.Padding = UDim.new(0, 6)
+rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rightLayout.Parent = right
+
+local rOrder = 0
+local function addRightButton(text, color, cb, h)
+	rOrder = rOrder + 1
+	local b = button(right, "Right" .. rOrder, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, h or 54), text, color, cb)
+	b.LayoutOrder = rOrder
+	return b
+end
+
+local gatherBtn = addRightButton("채집", Color3.fromRGB(52, 84, 52), function()
+	ACTION:FireServer("GatherNearest")
+end)
+local buildBtn = addRightButton("건설", Color3.fromRGB(96, 72, 40), function()
+	openModal("build")
+end)
+local skillBtn = addRightButton("스킬", Color3.fromRGB(70, 50, 86), function()
+	ACTION:FireServer("Skill")
+end, 64)
+local shopBtn = addRightButton("상점", Color3.fromRGB(84, 56, 46), function()
+	openModal("shop")
+end)
+
+-- ---------------------------------------------------------------- 토스트
+local toast = frame(root, "Toast", UDim2.new(0.5, -180, 0.80, 0), UDim2.new(0, 360, 0, 44), UI.bg, 0.1)
+corner(toast, 10)
+toast.Visible = false
+local toastText = label(toast, "Text", UDim2.new(0, 10, 0, 0), UDim2.new(1, -20, 1, 0), "", UI.text, 20)
+toastText.TextWrapped = true
+
+local toastUntil = 0
+local toastQueue = {}
+local clock = 0
+
+local function showToast(text, kind)
+	local color = UI.text
+	if kind == "gold" then color = UI.gold
+	elseif kind == "red" or kind == "warn" then color = Color3.fromRGB(240, 150, 120)
+	elseif kind == "info" then color = UI.dim end
+	toastText.TextColor3 = color
+	toastText.Text = text
+	toast.Visible = true
+	toastUntil = clock + 3.2
+end
+
+-- ---------------------------------------------------------------- 모달
+local modal = frame(root, "Modal", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 0.45)
+modal.Visible = false
+modal.Active = true
+local panel = frame(modal, "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.9, 0, 0.78, 0), UI.bg, 0.03)
+corner(panel, 14)
+local sizeLimit = Instance.new("UISizeConstraint")
+sizeLimit.MaxSize = Vector2.new(560, 660)
+sizeLimit.MinSize = Vector2.new(280, 320)
+sizeLimit.Parent = panel
+
+local modalTitle = label(panel, "Title", UDim2.new(0, 16, 0, 12), UDim2.new(1, -90, 0, 34), "건설", UI.gold, 24)
+local modalSub = label(panel, "Sub", UDim2.new(0, 16, 0, 48), UDim2.new(1, -32, 0, 26), "", UI.dim, 16)
+local closeBtn = button(panel, "Close", UDim2.new(1, -76, 0, 12), UDim2.new(0, 60, 0, 32), "닫기", UI.bg2, function()
+	closeModal()
+end)
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Name = "Scroll"
+scroll.Position = UDim2.new(0, 12, 0, 82)
+scroll.Size = UDim2.new(1, -24, 1, -96)
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 6
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.Parent = panel
+local rows = frame(scroll, "Rows", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 0), UI.bg, 1)
+local rowsLayout = Instance.new("UIListLayout")
+rowsLayout.Padding = UDim.new(0, 8)
+rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rowsLayout.Parent = rows
+
+local menuData = { build = {}, shop = {}, nearPad = 0, nearPadZone = "" }
+local modalMode = "build"
+local padInfo = nil
+
+local function clearRows()
+	for _, c in ipairs(rows:GetChildren()) do
+		if c.Name == "Row" then c:Destroy() end
+	end
+end
+
+local function finishRows(rowCount, rowHeight)
+	rows.Size = UDim2.new(1, 0, 0, rowCount * (rowHeight + 8) + 8)
+	scroll.CanvasSize = UDim2.new(0, 0, 0, rowCount * (rowHeight + 8) + 16)
+end
+
+local function buildRow(index, height)
+	local row = frame(rows, "Row", UDim2.new(0, 0, 0, 0), UDim2.new(1, -6, 0, height), UI.bg2, 0.15)
+	row.LayoutOrder = index
+	corner(row, 10)
+	return row
+end
+
+local function sendBuild(padId, btype)
+	ACTION:FireServer("Build", padId, btype)
+end
+
+local function openBuildRows()
+	clearRows()
+	local target = menuData.nearPad or 0
+	if padInfo and padInfo.padId then target = padInfo.padId end
+	local zoneName = (padInfo and padInfo.zoneName) or menuData.nearPadZone or ""
+	modalSub.Text = (target ~= 0) and ("건설 위치 · " .. tostring(zoneName) .. " " .. tostring(target) .. "번 터") or "가까운 빈 건설 터가 없습니다 — 터 가까이로 이동하세요"
+	local i = 0
+	for _, item in ipairs(menuData.build) do
+		i = i + 1
+		local row = buildRow(i, 76)
+		label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(0, 132, 0, 26), item.name, UI.gold, 22)
+		label(row, "Cost", UDim2.new(0, 12, 0, 32), UDim2.new(1, -120, 0, 24), item.costText, UI.dim, 16)
+		label(row, "Desc", UDim2.new(0, 12, 0, 54), UDim2.new(1, -120, 0, 18), item.desc, UI.dim, 13)
+		button(row, "Do", UDim2.new(1, -102, 0, 21), UDim2.new(0, 90, 0, 34), "건설", UI.goldDark, function()
+			if target == 0 then
+				showToast("가까운 빈 건설 터로 먼저 이동하세요", "warn")
+				return
+			end
+			sendBuild(target, item.key)
+		end)
+	end
+	finishRows(#menuData.build, 76)
+end
+
+local function openPadRows()
+	clearRows()
+	if not padInfo then return end
+	modalTitle.Text = "건설 터 " .. tostring(padInfo.padId)
+	if padInfo.empty then
+		modalSub.Text = padInfo.zoneName .. " · 빈 터 — 지을 건물을 고르세요"
+		local i = 0
+		for _, item in ipairs(menuData.build) do
+			i = i + 1
+			local row = buildRow(i, 76)
+			label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(0, 132, 0, 26), item.name, UI.gold, 22)
+			label(row, "Cost", UDim2.new(0, 12, 0, 32), UDim2.new(1, -120, 0, 24), item.costText, UI.dim, 16)
+			label(row, "Desc", UDim2.new(0, 12, 0, 54), UDim2.new(1, -120, 0, 18), item.desc, UI.dim, 13)
+			button(row, "Do", UDim2.new(1, -102, 0, 21), UDim2.new(0, 90, 0, 34), "건설", UI.goldDark, function()
+				sendBuild(padInfo.padId, item.key)
+			end)
+		end
+		finishRows(#menuData.build, 76)
+	else
+		modalSub.Text = padInfo.buildingName .. " Lv." .. tostring(padInfo.lv) .. " · " .. padInfo.zoneName
+		local row = buildRow(1, 96)
+		label(row, "Name", UDim2.new(0, 12, 0, 8), UDim2.new(1, -120, 0, 26), padInfo.buildingName .. " Lv." .. tostring(padInfo.lv), UI.gold, 22)
+		label(row, "Cost", UDim2.new(0, 12, 0, 38), UDim2.new(1, -120, 0, 22), "업그레이드 " .. (padInfo.upgradeText or "최고 레벨"), UI.dim, 15)
+		label(row, "Refund", UDim2.new(0, 12, 0, 62), UDim2.new(1, -120, 0, 22), "철거 환급 " .. (padInfo.refundText or ""), UI.dim, 15)
+		if padInfo.lv < 3 then
+			button(row, "Up", UDim2.new(1, -102, 0, 12), UDim2.new(0, 90, 0, 34), "업그레이드", UI.goldDark, function()
+				ACTION:FireServer("Upgrade", padInfo.padId)
+			end)
+		end
+		button(row, "Demolish", UDim2.new(1, -102, 0, 54), UDim2.new(0, 90, 0, 32), "철거", Color3.fromRGB(110, 52, 46), function()
+			ACTION:FireServer("Demolish", padInfo.padId)
+		end)
+		finishRows(1, 96)
+	end
+end
+
+local function openShopRows()
+	clearRows()
+	modalTitle.Text = "상점 (모의 결제)"
+	modalSub.Text = "지금은 테스트용입니다 · DevProduct ID 자리 0"
+	local i = 0
+	for _, item in ipairs(menuData.shop) do
+		i = i + 1
+		local row = buildRow(i, 72)
+		label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(1, -120, 0, 26), item.name, UI.gold, 20)
+		label(row, "Desc", UDim2.new(0, 12, 0, 36), UDim2.new(1, -120, 0, 22), item.desc, UI.dim, 14)
+		button(row, "Buy", UDim2.new(1, -102, 0, 19), UDim2.new(0, 90, 0, 34), "구매", UI.goldDark, function()
+			ACTION:FireServer("Shop", item.id)
+		end)
+	end
+	finishRows(#menuData.shop, 72)
+end
+
+function openModal(mode)
+	modalMode = mode
+	padInfo = nil
+	modal.Visible = true
+	modalTitle.Text = (mode == "shop") and "상점" or "건설"
+	ACTION:FireServer("Menu")
+	if mode == "shop" then
+		openShopRows()
+	else
+		openBuildRows()
+	end
+end
+
+function closeModal()
+	modal.Visible = false
+	padInfo = nil
+end
+
+function openPadModal(info)
+	padInfo = info
+	modalMode = "pad"
+	modal.Visible = true
+	modalTitle.Text = "건설 터 " .. tostring(info.padId)
+	ACTION:FireServer("Menu")
+	if #menuData.build == 0 then
+		modalSub.Text = "불러오는 중…"
+	else
+		openPadRows()
+	end
+end
+
+
+-- ---------------------------------------------------------------- HUD 갱신
+local state = {}
+local skillCdShown = 0
+local softClock = 0
+
+local function fmt(n)
+	n = tonumber(n) or 0
+	return tostring(math.floor(n))
+end
+
+local function applyState(s)
+	state = s
+	local hp = tonumber(s.throneHp) or 0
+	local maxHp = math.max(tonumber(s.throneMax) or 1, 1)
+	local ratio = math.clamp(hp / maxHp, 0, 1)
+	hpFill.Size = UDim2.new(ratio, 0, 1, 0)
+	hpFill.BackgroundColor3 = (ratio > 0.5) and Color3.fromRGB(196, 78, 62)
+		or ((ratio > 0.25) and Color3.fromRGB(214, 146, 54) or Color3.fromRGB(214, 60, 48))
+	hpText.Text = fmt(hp) .. " / " .. fmt(maxHp)
+
+	local waveText = "웨이브 " .. fmt(s.wave) .. " · 적 " .. fmt(s.enemies)
+	if s.waveOn then
+		waveText = waveText .. " (진행 중)"
+	elseif not s.maxRank and (tonumber(s.wave) or 0) > 0 then
+		waveText = waveText .. " · " .. fmt(s.countdown) .. "초"
+	end
+	waveLabel.Text = waveText
+	waveBtn.Text = s.waveOn and "진행 중" or "웨이브 시작"
+	waveBtn.BackgroundColor3 = s.waveOn and Color3.fromRGB(70, 60, 56) or UI.red
+	rightInfo.Text = "처치 " .. fmt(s.kills) .. " · 클리어 " .. fmt(s.cleared) .. " · 건물 " .. fmt(s.buildings)
+
+	rankText.Text = tostring(s.rankName or "노비")
+	moneyText.Text = fmt(s.money) .. "냥"
+	woodText.Text = "목재 " .. fmt(s.wood)
+	stoneText.Text = "석재 " .. fmt(s.stone)
+
+	local needExp = tonumber(s.nextExp) or 0
+	local curExp = tonumber(s.exp) or 0
+	local prevNeed = 0
+	local nextRankIndex = (tonumber(s.rank) or 0) + 2
+	local prevRank = Shared.RANKS[(tonumber(s.rank) or 0) + 1]
+	if prevRank then prevNeed = prevRank.exp end
+	local span = math.max(needExp - prevNeed, 1)
+	local got = math.clamp((curExp - prevNeed) / span, 0, 1)
+	expFill.Size = UDim2.new(got, 0, 1, 0)
+	if s.maxRank then
+		expText.Text = "경험치 " .. fmt(curExp) .. " · 최고 신분"
+	else
+		expText.Text = "경험치 " .. fmt(curExp) .. " / " .. fmt(needExp)
+	end
+
+	rankBtn.Text = s.canRank and "승급 가능" or "승급"
+	rankBtn.BackgroundColor3 = s.canRank and Color3.fromRGB(168, 128, 44) or UI.goldDark
+
+	skillCdShown = tonumber(s.skillCd) or 0
+	if skillCdShown > 0 then
+		skillBtn.Text = tostring(s.skillName or "스킬") .. "\n" .. fmt(skillCdShown) .. "초"
+	else
+		skillBtn.Text = tostring(s.skillName or "스킬") .. "\n사용 가능"
+	end
+	skillBtn.BackgroundColor3 = (skillCdShown > 0) and Color3.fromRGB(58, 48, 66) or Color3.fromRGB(104, 74, 132)
+
+	if (tonumber(s.nearPad) or 0) > 0 then
+		nearText.Text = "빈 터 · " .. tostring(s.nearPadZone or "") .. " " .. fmt(s.nearPad)
+	else
+		nearText.Text = ""
+	end
+end
+
+SYNC.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then return end
+	if payload.kind == "menu" then
+		menuData.build = payload.build or {}
+		menuData.shop = payload.shop or {}
+		menuData.nearPad = payload.nearPad or 0
+		menuData.nearPadZone = payload.nearPadZone or ""
+		if modal.Visible then
+			if modalMode == "shop" then
+				openShopRows()
+			elseif modalMode == "pad" then
+				openPadRows()
+			else
+				openBuildRows()
+			end
+		end
+		return
+	elseif payload.kind == "pad" then
+		menuData.nearPad = payload.padId or 0
+		menuData.nearPadZone = payload.zoneName or ""
+		openPadModal(payload)
+		return
+	end
+	applyState(payload)
+end)
+
+NOTICE.OnClientEvent:Connect(function(text, kind)
+	if type(text) == "string" then
+		showToast(text, kind)
+	end
+end)
+
+-- 서버가 보낸 판 정보로 건설/철거 창을 갱신한 뒤 결과를 알린다
+local function refreshPadIfOpen()
+	if modal.Visible and modalMode == "pad" then
+		ACTION:FireServer("Menu")
+	end
+end
+
+-- ---------------------------------------------------------------- 입력 보조 (PC 단축키)
+local UserInputService = game:GetService("UserInputService")
+if UserInputService then
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then return end
+		local key = input.KeyCode
+		if key == Enum.KeyCode.E then
+			openModal("build")
+		elseif key == Enum.KeyCode.Q then
+			ACTION:FireServer("Skill")
+		elseif key == Enum.KeyCode.F then
+			ACTION:FireServer("GatherNearest")
+		elseif key == Enum.KeyCode.R then
+			ACTION:FireServer("WaveStart")
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------- 루프
+RunService.Heartbeat:Connect(function(dt)
+	if dt <= 0 then return end
+	softClock = softClock + dt
+	if toast.Visible and softClock > toastUntil then
+		toast.Visible = false
+	end
+	if skillCdShown > 0 then
+		skillCdShown = math.max(0, skillCdShown - dt)
+		if skillCdShown <= 0 then
+			skillBtn.Text = tostring(state.skillName or "스킬") .. "\n사용 가능"
+			skillBtn.BackgroundColor3 = Color3.fromRGB(104, 74, 132)
+		else
+			skillBtn.Text = tostring(state.skillName or "스킬") .. "\n" .. math.ceil(skillCdShown) .. "초"
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- 시작
+task.delay(0.6, function()
+	ACTION:FireServer("Info")
+	ACTION:FireServer("Menu")
+	showToast("노비에서 왕까지 — 궁궐을 지키세요. 왼쪽 버튼으로 구역 이동, 오른쪽 [건설]로 시작!", "gold")
+end)
+]]></ProtectedString>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

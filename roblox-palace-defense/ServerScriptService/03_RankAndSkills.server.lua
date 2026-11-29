@@ -183,9 +183,19 @@ local function rankUp(player)
 	refreshLook(player)
 	local pos = Core.charPosition(player)
 	if pos then
-		Core.hooks.burst(pos.X, pos.Y + 2, pos.Z, GOLD, 26, 10)
+		Core.hooks.burst(pos.X, pos.Y + 2, pos.Z, GOLD, 40, 12)
+		Core.hooks.pulse(Vector3.new(pos.X, pos.Y + 0.4, pos.Z), 26, GOLD, 0.6)
 	end
+	-- V3: 화면 중앙 대형 금빛 배너 + 팡파르
+	Core.hooks.banner(player.Name .. " · " .. nextRank.name .. " 승급!",
+		nextRank.skill.name .. " 해금", "rank")
 	Core.notify(player, nextRank.name .. " 승급! 전용 스킬 [" .. nextRank.skill.name .. "] 사용 가능", "gold")
+	if pd.rank >= Shared.MAX_RANK - 1 then
+		-- 왕 등극: 서버 전체 공지 + 금빛 배너
+		Core.broadcast("👑 " .. player.Name .. " 님이 왕좌에 올랐습니다! 궁궐이 새 주인을 맞이합니다", "gold")
+		Core.hooks.banner("👑 왕 등극!", player.Name .. " 님이 정전 어좌의 주인이 되었습니다", "jackpot")
+		if pos then Core.hooks.royalDragon(pos, 0, GOLD) end
+	end
 	Core.syncPlayer(player)
 	return true
 end

@@ -22,6 +22,9 @@ local Core = require(script.Parent:WaitForChild("PalaceCore"))
 
 local CFG = Shared.CFG
 
+-- 앞으로 정의될 함수 (분열 귀신이 처치 시 소형을 낳을 수 있도록 미리 이름을 잡아 둔다)
+local spawnEnemy
+
 -- ---------------------------------------------------------------- 색
 local COL = {
 	stone      = Color3.fromRGB(198, 190, 172),
@@ -424,6 +427,12 @@ local function burst(x, y, z, color, count, speed)
 end
 Core.hooks.burst = burst
 
+-- 화면 중앙 대형 금빛 배너 (승급·잭팟·균열·어명) : 서버가 모든 클라이언트에 보낸다
+local bannerRemote = Core.getRemote(Shared.REMOTES.BANNER)
+Core.hooks.banner = function(title, sub, style)
+	bannerRemote:FireAllClients(tostring(title or ""), tostring(sub or ""), tostring(style or "rank"))
+end
+
 local visuals = {}
 local impactRemote = Core.getRemote(Shared.REMOTES.IMPACT)
 local function fxPart(name, pos, size, color, transparency)
@@ -470,25 +479,25 @@ local function crescent(pos, yaw, radius, color, delay, name)
 	end
 end
 
-local function damagePopup(x, y, z, dmg, color)
+local function damagePopup(x, y, z, dmg, color, big)
 	if #visuals >= 150 then return end
 	local anchor = fxPart("DamagePopup", Vector3.new(x + (math.random() - 0.5) * 1.3, y, z), Vector3.new(.1, .1, .1), color, 1)
 	local gui = Instance.new("BillboardGui")
 	gui.Adornee = anchor
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 130
-	gui.Size = UDim2.fromOffset(84, 24)
+	gui.MaxDistance = big and 190 or 130
+	gui.Size = UDim2.fromOffset(big and 150 or 84, big and 40 or 24)
 	gui.Parent = anchor
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
-	text.Font = Enum.Font.GothamBold
-	text.TextSize = 17
+	text.Font = Enum.Font.GothamBlack
+	text.TextSize = big and 34 or 17
 	text.BackgroundTransparency = 1
-	text.TextColor3 = color
+	text.TextColor3 = big and Color3.fromRGB(255, 176, 46) or color
 	text.TextStrokeTransparency = 0.15
-	text.Text = "−" .. math.max(1, math.floor(dmg + 0.5))
+	text.Text = (big and "★" or "−") .. math.max(1, math.floor(dmg + 0.5))
 	text.Parent = gui
-	animate(anchor, 0.7, 0, 1, 2.8, text)
+	animate(anchor, big and 0.95 or 0.7, 0, big and 1.5 or 1, big and 4.2 or 2.8, text)
 end
 
 local function royalDragon(pos, yaw, color)
@@ -864,6 +873,41 @@ local function spawnUnit(kind, x, z, home, owner)
 end
 Core.hooks.spawnUnit = spawnUnit
 
+-- 전설 영웅 (V3): 소환 시 3% 확률로 체력·공격력 2배 + 금빛 오라
+local function makeLegendary(u)
+	if not u or u.legend then return false end
+	local base = Shared.UNITS[u.kind]
+	if not base then return false end
+	u.legend = true
+	u.maxHp = base.hp * 2
+	u.hp = u.maxHp
+	u.t = setmetatable({ atk = base.atk * 2 }, { __index = base })
+	if u.model and u.model.PrimaryPart then
+		local aura = P(u.model, "LegendAura", 0.28, 7, 7, 0, 0.35, 0, Color3.fromRGB(255, 210, 74),
+			{ mat = Enum.Material.Neon, trans = 0.55, collide = false })
+		aura.Shape = Enum.PartType.Cylinder
+		aura.CFrame = CFrame.new(u.x, 0.35, u.z) * CFrame.Angles(0, 0, math.pi / 2)
+		P(u.model, "LegendCrown", 1.8, 0.55, 1.8, 0, 8.1, 0, Color3.fromRGB(255, 224, 138),
+			{ mat = Enum.Material.Neon, collide = false })
+	end
+	if u.owner then
+		local pd = Core.playerData[u.owner]
+		if pd then pd.legends = (pd.legends or 0) + 1 end
+		Core.notify(u.owner, "✨ 전설 영웅 강림! " .. base.name .. " (체력·공격력 2배)", "gold")
+	end
+	Core.hooks.banner("전설 영웅 강림!", base.name .. " · 체력·공격력 2배", "jackpot")
+	burst(u.x, 4, u.z, Color3.fromRGB(255, 224, 138), 24, 9)
+	return true
+end
+
+local function tryLegendary(u)
+	if u and math.random() < CFG.LEGEND_CHANCE then
+		return makeLegendary(u)
+	end
+	return false
+end
+Core.hooks.legendary = makeLegendary
+
 local function unitNearestEnemy(u, range)
 	local best, bestD = nil, range * range
 	for _, e in ipairs(Core.enemies) do
@@ -900,6 +944,71 @@ local function addZone(kind, pos, radius, duration, dps, owner)
 	table.insert(zones, { kind = kind, pos = pos, radius = radius, life = duration, tick = 0, dps = dps, owner = owner, part = area })
 end
 
+-- ---------------------------------------------------------------- 필드 구슬 (V3)
+-- 처치 시 12% 확률로 떨어지는 보상 구슬. 20초 뒤 사라지고, 플레이어가 12stud 안에 오면 자동 획득.
+local orbFolder = Instance.new("Folder")
+orbFolder.Name = "PalaceOrbs"
+orbFolder.Parent = Workspace
+local orbs = {}
+
+local function spawnOrb(x, z, kind)
+	while #orbs >= CFG.ORB_CAP do
+		local old = table.remove(orbs, 1)
+		if old and old.part then old.part:Destroy() end
+	end
+	kind = kind or (math.random() < 0.34 and "haste" or "gold")
+	local color = kind == "haste" and Color3.fromRGB(127, 240, 255) or Color3.fromRGB(255, 210, 74)
+	local part = fxPart("Orb", Vector3.new(x, 2.6, z), Vector3.new(1.7, 1.7, 1.7), color, 0.05)
+	part.Shape = Enum.PartType.Ball
+	part.Material = Enum.Material.Neon
+	part.Parent = orbFolder
+	local halo = P(orbFolder, "OrbHalo", 0.25, 4.2, 4.2, x, 0.4, z, color, { mat = Enum.Material.Neon, trans = 0.5, collide = false })
+	halo.Shape = Enum.PartType.Cylinder
+	halo.CFrame = CFrame.new(x, 0.4, z) * CFrame.Angles(0, 0, math.pi / 2)
+	table.insert(orbs, { part = part, halo = halo, x = x, z = z, kind = kind, life = CFG.ORB_LIFE, spin = 0 })
+end
+Core.hooks.spawnOrb = spawnOrb
+
+local function updateOrbs(dt)
+	if #orbs == 0 then return end
+	for i = #orbs, 1, -1 do
+		local o = orbs[i]
+		o.life = o.life - dt
+		o.spin = o.spin + dt * 3
+		if o.part and o.part.Parent then
+			o.part.CFrame = CFrame.new(o.x, 2.6 + math.sin(o.spin) * 0.45, o.z) * CFrame.Angles(0, o.spin, 0)
+		end
+		local picked = nil
+		for _, p in ipairs(Players:GetPlayers()) do
+			local pos = Core.charPosition(p)
+			if pos and (pos.X - o.x) ^ 2 + (pos.Z - o.z) ^ 2 <= CFG.ORB_PICK ^ 2 then
+				picked = p
+				break
+			end
+		end
+		if picked then
+			local pd = Core.getData(picked)
+			if pd then
+				if o.kind == "haste" then
+					pd.haste = math.max(pd.haste or 0, CFG.ORB_HASTE)
+					Core.notify(picked, "⚡ 신속의 구슬 — " .. CFG.ORB_HASTE .. "초 공격 속도 증가", "gold")
+				else
+					Core.addMoney(pd, CFG.ORB_GOLD)
+					Core.notify(picked, "💰 구슬 +" .. CFG.ORB_GOLD .. "냥", "gold")
+				end
+				Core.syncPlayer(picked)
+			end
+			burst(o.x, 3, o.z, o.kind == "haste" and Color3.fromRGB(127, 240, 255) or Color3.fromRGB(255, 210, 74), 8, 5)
+			o.life = 0
+		end
+		if o.life <= 0 then
+			if o.part then o.part:Destroy() end
+			if o.halo then o.halo:Destroy() end
+			table.remove(orbs, i)
+		end
+	end
+end
+
 local barricades = {}
 local barricadeFolder = Instance.new("Folder")
 barricadeFolder.Name = "PalaceBarricades"
@@ -909,7 +1018,8 @@ local function resetBarricades(active)
 	for _, b in ipairs(barricades) do b.model:Destroy() end
 	table.clear(barricades)
 	if not active then return end
-	local positions = {{0, 430, 0}, {200, 300, math.pi / 2}, {-200, 300, -math.pi / 2}}
+	-- 정문 · 동문 · 서문 · 북문 4개 진격로에 하나씩
+	local positions = {{0, 430, 0}, {200, 300, math.pi / 2}, {-200, 300, -math.pi / 2}, {0, -208, 0}}
 	for routeIdx, point in ipairs(positions) do
 		local model = newModel("Barricade_" .. routeIdx, barricadeFolder)
 		for i = -2, 2 do
@@ -1016,19 +1126,24 @@ local function enemyNearestUnit(e, range)
 	return best
 end
 
-local function damageEnemy(e, dmg, owner)
+local function damageEnemy(e, dmg, owner, crit)
 	if e.dead then return end
 	e.hp = e.hp - dmg
 	e.flash = 0.13
 	e.highlight.Enabled = true
-	damagePopup(e.x, e.y + (e.t.hover and 6 or 9 * e.scale), e.z, dmg, Color3.fromRGB(255, 230, 144))
+	damagePopup(e.x, e.y + (e.t.hover and 6 or 9 * e.scale), e.z, dmg,
+		Color3.fromRGB(255, 230, 144), crit)
+	if crit then
+		burst(e.x, e.y + 4, e.z, Color3.fromRGB(255, 176, 46), 10, 8)
+		pulse(Vector3.new(e.x, e.y + 0.4, e.z), 7, Color3.fromRGB(255, 196, 90), 0.24, 0.3)
+	end
 	if e.hp <= 0 then
 		e.dead = true
 		if e.kind == "caster" then
 			addZone("poison", Vector3.new(e.x, e.y + 0.25, e.z), e.t.poisonRadius, e.t.poisonTime,
 				e.t.poisonDps * (e.atk / e.t.atk), nil)
 		end
-		local gold = math.floor(e.t.gold * (1 + (Core.world.wave - 1) * 0.05))
+		local gold = math.floor(e.t.gold * (1 + (Core.world.wave - 1) * 0.05) * Core.edictMul("gold"))
 		local pd = owner and Core.playerData[owner]
 		if pd then
 			Core.addMoney(pd, gold)
@@ -1037,6 +1152,32 @@ local function damageEnemy(e, dmg, owner)
 		end
 		Core.world.kills = Core.world.kills + 1
 		burst(e.x, 2.4 * (e.scale or 1), e.z, COL.gold, e.kind == "boss" and 26 or 10, e.kind == "boss" and 10 or 5)
+		-- 분열 귀신: 소형 2기로 갈라진다
+		if e.t.splits and spawnEnemy then
+			for i = 1, e.t.splits do
+				local g = spawnEnemy("splitmini", e.routeIdx or 1, e, (i == 1 and -3 or 3))
+				if g then g.hp = g.maxHp end
+			end
+			pulse(Vector3.new(e.x, e.y + 0.3, e.z), 9, Color3.fromRGB(255, 122, 224), 0.32)
+		end
+		-- 황금 도깨비: 대량 전리품
+		if e.t.flee then
+			for _, p in ipairs(Players:GetPlayers()) do
+				local gpd = Core.playerData[p]
+				if gpd then
+					gpd.wood = gpd.wood + 18
+					gpd.stone = gpd.stone + 14
+					Core.notify(p, "황금 도깨비 처치! 목재 +18 · 석재 +14 · +" .. gold .. "냥", "gold")
+				end
+			end
+			burst(e.x, 3, e.z, Color3.fromRGB(255, 224, 102), 40, 12)
+			pulse(Vector3.new(e.x, 0.4, e.z), 20, Color3.fromRGB(255, 208, 90), 0.55, 0.4)
+			Core.hooks.banner("황금 도깨비 처치!", "목재 +18 · 석재 +14", "jackpot")
+		end
+		-- 필드 구슬 12%
+		if math.random() < CFG.ORB_CHANCE then
+			Core.hooks.spawnOrb(e.x + (math.random() - 0.5) * 6, e.z + (math.random() - 0.5) * 6)
+		end
 		if e.model then
 			if e.bar then e.bar:Destroy() end
 			e.model:Destroy()
@@ -1048,6 +1189,34 @@ local function damageEnemy(e, dmg, owner)
 		if e.barFill then e.barFill = nil end
 	end
 end
+
+-- 번개 변종: 30% 확률로 반경 30stud 안 최대 3기를 60% 피해로 연쇄 감전
+local function chainBolt(from, target, dmg, owner)
+	if not target or target.dead then return 0 end
+	beam("BoltArc", Vector3.new(from.x, 4.6, from.z), Vector3.new(target.x, (target.y or 0) + 4.6, target.z),
+		0.5, Color3.fromRGB(159, 232, 255), 0, 0.2)
+	damageEnemy(target, dmg, owner)
+	local used = { target }
+	for _ = 1, CFG.BOLT_TARGETS do
+		local base = used[#used]
+		local best, bestD = nil, CFG.BOLT_RADIUS * CFG.BOLT_RADIUS
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead and not table.find(used, e) then
+				local dx, dz = e.x - base.x, e.z - base.z
+				local d = dx * dx + dz * dz
+				if d < bestD then bestD = d; best = e end
+			end
+		end
+		if not best then break end
+		beam("BoltArc", Vector3.new(base.x, 4.2, base.z), Vector3.new(best.x, (best.y or 0) + 4.2, best.z),
+			0.4, Color3.fromRGB(196, 246, 255), 0, 0.18)
+		damageEnemy(best, dmg * CFG.BOLT_RATIO, owner)
+		pulse(Vector3.new(best.x, 0.4, best.z), 6, Color3.fromRGB(159, 232, 255), 0.24)
+		table.insert(used, best)
+	end
+	return #used
+end
+Core.hooks.chainBolt = chainBolt
 Core.hooks.damageEnemy = damageEnemy
 
 local function damageEnemiesInRadius(x, z, radius, dmg, owner)
@@ -1079,7 +1248,7 @@ local function damageAllEnemies(dmg, owner)
 end
 Core.hooks.damageAllEnemies = damageAllEnemies
 
-local function spawnEnemy(kind, routeIdx, summoner, offset)
+function spawnEnemy(kind, routeIdx, summoner, offset)
 	if #Core.enemies >= CFG.ENEMY_CAP then return nil end
 	local t = Shared.ENEMIES[kind]
 	local route = Shared.ROUTES[routeIdx] or Shared.ROUTES[1]
@@ -1134,6 +1303,77 @@ local function spawnEnemy(kind, routeIdx, summoner, offset)
 	table.insert(Core.enemies, e)
 	burst(e.x, e.y + 2, e.z, t.glow, 8, 5)
 	return e
+end
+
+-- ---------------------------------------------------------------- 역병 균열 · 황금 도깨비 (V3)
+-- 총공세(rush) 때 대광장·연못 바닥에 붉은 균열이 열리고 6~10기가 솟아난다
+local function spawnRift()
+	local n = math.random(CFG.RIFT_MIN, CFG.RIFT_MAX)
+	local cx = math.random(-170, 170)
+	local cz = math.random(110, 330)
+	local made = 0
+	for i = 1, n do
+		local a = math.random() * math.pi * 2
+		local r = math.random(8, 34)
+		local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
+		local kind = (math.random() < 0.45) and "runner" or "zombie"
+		if Core.world.wave >= 7 and math.random() < 0.2 then kind = "split" end
+		local e = spawnEnemy(kind, 1)
+		if e then
+			e.x, e.z, e.rp = x, z, 3
+			e.model:PivotTo(CFrame.new(x, e.y, z))
+			burst(x, 3, z, Color3.fromRGB(141, 240, 67), 10, 6)
+			made = made + 1
+		end
+	end
+	pulse(Vector3.new(cx, 0.35, cz), 46, Color3.fromRGB(255, 59, 90), 0.62, 0.5)
+	pulse(Vector3.new(cx, 0.6, cz), 28, Color3.fromRGB(255, 176, 192), 0.5)
+	Core.hooks.banner("역병 균열 개방!", "대광장·연못에서 " .. made .. "기 솟아납니다", "rift")
+	Core.broadcast("🩸 역병 균열! 내부에서 " .. made .. "기 출현", "red")
+	return made
+end
+Core.hooks.spawnRift = spawnRift
+
+local function spawnGoblin()
+	local lane = math.random(1, #Shared.ROUTES)
+	local e = spawnEnemy("goblin", lane)
+	if not e then return nil end
+	e.fleeT = CFG.GOBLIN_LIFE
+	burst(e.x, 4, e.z, Color3.fromRGB(255, 224, 102), 22, 8)
+	Core.hooks.banner("황금 도깨비 출현!", CFG.GOBLIN_LIFE .. "초 안에 처치하면 대량 전리품", "jackpot")
+	Core.broadcast("✨ 황금 도깨비가 나타났습니다! 놓치지 마세요", "gold")
+	return e
+end
+Core.hooks.spawnGoblin = spawnGoblin
+
+-- 도망다니는 황금 도깨비: 가장 가까운 아군/플레이어 반대로 달아나며 13초 뒤 사라진다
+local function updateGoblin(e, dt)
+	e.fleeT = (e.fleeT or CFG.GOBLIN_LIFE) - dt
+	local ax, az, best = 0, 0, 1e18
+	for _, u in ipairs(Core.units) do
+		if not u.dead then
+			local d = (u.x - e.x) ^ 2 + (u.z - e.z) ^ 2
+			if d < best then best = d; ax, az = u.x, u.z end
+		end
+	end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local pos = Core.charPosition(pl)
+		if pos then
+			local d = (pos.X - e.x) ^ 2 + (pos.Z - e.z) ^ 2
+			if d < best then best = d; ax, az = pos.X, pos.Z end
+		end
+	end
+	local dx, dz = e.x - ax, e.z - az
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d < 0.01 then dx, dz, d = 1, 0, 1 end
+	e.x = math.clamp(e.x + dx / d * e.t.spd * dt, -300, 300)
+	e.z = math.clamp(e.z + dz / d * e.t.spd * dt, -300, 600)
+	e.yaw = math.atan2(dx, dz)
+	if e.fleeT <= 0 then
+		e.dead = true
+		-- 모델 정리는 updateEnemies 첫머리의 사망 처리에서 한다 (여기서 지우면 PivotTo 가 깨진다)
+		Core.broadcast("황금 도깨비를 놓쳤습니다…", "warn")
+	end
 end
 
 -- ---------------------------------------------------------------- 투사체: 유도 화살/포탄과 고정 착탄점을 갖는 화살비
@@ -1239,16 +1479,60 @@ local function startWave(player)
 	Core.world.waveOn = true
 	Core.world.retry = false
 	Core.world.spawnQueue = Shared.waveQueue(Core.world.wave, Core.rng)
+	Core.world.waveTotal = #Core.world.spawnQueue
+	Core.world.riftDone = 0
 	Core.world.spawnT = 0.5
 	Core.world.countdown = 0
 	local wave = Core.world.wave
-	resetBarricades(wave >= 5)
-	local warning = wave <= 2 and "정문에 역병 좀비와 질주 귀신 출몰" or wave < 5 and "갑옷 좀비와 독안개 술사 출몰"
-		or wave < 7 and "동문 · 서문 · 정문 동시 습격!" or "세 성문 동시 습격 · 창귀 대장 출현!"
+	resetBarricades(wave >= 4)
+	local warning = wave <= CFG.FRONT_WAVES and "정문 한 곳에 역병 좀비 집중"
+		or (wave < 5 and "동문 · 서문 · 북문까지 4방위 동시 습격!")
+		or (wave < 7 and "4방위 습격 · 갑옷 좀비와 독안개 술사")
+		or "4방위 총공세 · 창귀 대장 출현!"
 	Core.broadcast("웨이브 " .. wave .. " — " .. warning, "red")
+	Core.hooks.banner("웨이브 " .. wave, warning, wave >= 4 and "rift" or "hook")
+	-- 2웨이브부터 45% 확률로 황금 도깨비 출현
+	if wave >= 2 and Core.world.goblinWave ~= wave and math.random() < CFG.GOBLIN_CHANCE then
+		Core.world.goblinWave = wave
+		spawnGoblin()
+	end
 	Core.syncAll()
 	return true
 end
+
+-- 15초 훅: 입장 직후 정문 앞에서 무료 의병 + 약화 좀비로 첫 처치·냥·EXP를 만든다
+local function startHook(player)
+	local w = Core.world
+	if w.hookDone then return false end
+	w.hookDone = true
+	local n = math.random(1, 3)
+	for i = 1, n do
+		local ux = (i - (n + 1) / 2) * 12
+		local u = spawnUnit("uibyeong", ux, CFG.HOOK_Z + 28, { x = ux, z = CFG.HOOK_Z + 28 }, player)
+		if u then burst(u.x, 3, u.z, Color3.fromRGB(255, 224, 160), 8, 4) end
+	end
+	for i = 1, CFG.HOOK_COUNT do
+		local e = spawnEnemy("zombie", 1)
+		if e then
+			e.x = (i - (CFG.HOOK_COUNT + 1) / 2) * 14
+			e.z = CFG.HOOK_Z - 10 + math.random() * 18
+			e.hp = e.maxHp * CFG.HOOK_WEAK
+			e.maxHp = e.hp
+			e.atk = e.atk * CFG.HOOK_WEAK
+			e.rp = 2
+			e.hook = true
+			e.model:PivotTo(CFrame.new(e.x, e.y, e.z))
+			burst(e.x, 2.4, e.z, Color3.fromRGB(141, 240, 67), 8, 5)
+		end
+	end
+	Core.hooks.banner("첫 전투!", "의병 " .. n .. "기가 정문을 지킨다 · 약화 좀비 " .. CFG.HOOK_COUNT .. "기", "hook")
+	Core.broadcast("⚔️ 무료 의병 " .. n .. "기 소환 — 정문 앞 첫 전투 시작!", "gold")
+	task.delay(CFG.HOOK_AUTO_WAVE, function()
+		if Core.world.wave == 0 and not Core.world.waveOn then startWave(nil) end
+	end)
+	return true
+end
+Core.hooks.startHook = startHook
 
 local function waveFailed()
 	Core.world.throneHp = math.floor(Core.world.throneMax * CFG.FAIL_REPAIR_RATIO)
@@ -1294,6 +1578,12 @@ local function updateWave(dt)
 				else
 					w.spawnT = 0.6
 				end
+				-- 4웨이브부터 총공세: 절반쯤 스폰되면 내부 균열이 열린다
+				if w.wave >= 4 and w.riftDone ~= w.wave and (w.waveTotal or 0) > 0
+					and ((w.waveTotal - #w.spawnQueue) >= w.waveTotal * 0.45) then
+					w.riftDone = w.wave
+					spawnRift()
+				end
 			elseif #Core.enemies == 0 then
 				-- 웨이브 클리어
 				w.waveOn = false
@@ -1309,6 +1599,8 @@ local function updateWave(dt)
 				end
 				w.countdown = 22
 				w.throneHp = math.min(w.throneMax, w.throneHp + CFG.THRONE_REPAIR)
+				-- 웨이브 클리어마다 어명 1개 (4웨이브마다는 하이리스크)
+				if Core.hooks.applyEdict then Core.hooks.applyEdict(w.wave) end
 				Core.syncAll()
 			end
 		end
@@ -1322,6 +1614,44 @@ local function updateWave(dt)
 		end
 	end
 end
+
+-- ---------------------------------------------------------------- 어명 (V3)
+-- 웨이브 클리어마다 서버 전체에 어명 1개. 4웨이브마다는 하이리스크(피의/도박의 칙령).
+local function applyEdict(wave)
+	local risk = (wave % 4 == 0)
+	local cands = {}
+	for _, ed in ipairs(Shared.EDICTS) do
+		if (ed.risk == true) == risk then table.insert(cands, ed) end
+	end
+	if #cands == 0 then cands = Shared.EDICTS end
+	local ed = cands[math.random(1, #cands)]
+	local w = Core.world
+	w.edicts[ed.id] = (w.edicts[ed.id] or 0) + 1
+	w.edictRound = (w.edictRound or 0) + 1
+	local title, desc = "어명 · " .. ed.name, ed.desc
+	if ed.id == "blood" then
+		w.throneMax = math.max(300, math.floor(w.throneMax * 0.8))
+		w.throneHp = math.min(w.throneHp, w.throneMax)
+		title = "어명 · 피의 칙령"
+		desc = "어좌 최대 HP -20% · 아군 공격력 +50%"
+	elseif ed.id == "gamble" then
+		local win = math.random() < 0.5
+		for _, p in ipairs(Players:GetPlayers()) do
+			local pd = Core.playerData[p]
+			if pd then
+				if win then pd.money = pd.money * 2 end
+				Core.notify(p, win and "🎲 도박 성공! 보유 금전 2배" or "🎲 도박 실패… 변화 없음", win and "gold" or "warn")
+			end
+		end
+		title = "어명 · 도박의 칙령 — " .. (win and "성공!" or "실패")
+		desc = win and "모두의 보유 금전 2배" or "아무 일도 일어나지 않았다"
+	end
+	Core.hooks.banner(title, desc, risk and "rift" or "rank")
+	Core.broadcast("📜 " .. title .. " — " .. desc, risk and "red" or "gold")
+	Core.syncAll()
+	return ed
+end
+Core.hooks.applyEdict = applyEdict
 
 -- ---------------------------------------------------------------- 건물 생산
 local function updateBuildings(dt)
@@ -1351,12 +1681,19 @@ local function updateBuildings(dt)
 				if mine < cap and #Core.units < CFG.UNIT_CAP then
 					local kind
 					if b.type == "barrack" then
-						kind = (b.lv >= 2 and math.random() < 0.4) and "changbyeong" or "uibyeong"
+						local r = math.random()
+						if r < 0.10 then kind = "bolt"
+						elseif b.lv >= 2 and r < 0.45 then kind = "changbyeong"
+						else kind = "uibyeong" end
 					else
 						local r = math.random()
-						if r < 0.25 then kind = "hwacha" elseif r < 0.6 then kind = "posu" else kind = "gungsu" end
+						if r < 0.20 then kind = "hwacha"
+						elseif r < 0.32 then kind = "bolt"
+						elseif r < 0.62 then kind = "posu"
+						else kind = "gungsu" end
 					end
-					spawnUnit(kind, b.x + (math.random() - 0.5) * 8, b.z + 8, { x = b.x + 7, z = b.z + 8 }, b.owner)
+					local nu = spawnUnit(kind, b.x + (math.random() - 0.5) * 8, b.z + 8, { x = b.x + 7, z = b.z + 8 }, b.owner)
+					tryLegendary(nu)
 				end
 				b.spawnT = (b.type == "barrack") and math.max(4, 9 - b.lv * 1.5) or math.max(5, 11 - b.lv * 1.5)
 			end
@@ -1396,7 +1733,9 @@ local function updateUnits(dt)
 			table.remove(Core.units, i)
 		else
 			local t = u.t
-			u.cd = u.cd - dt
+			local hpd = u.owner and Core.playerData[u.owner]
+			local haste = (hpd and (hpd.haste or 0) > 0) and 1.7 or 1
+			u.cd = u.cd - dt * haste
 			u.bob = u.bob + dt * 6
 			local range = throneHit and 4000 or 240
 			local tg = unitNearestEnemy(u, range)
@@ -1423,14 +1762,19 @@ local function updateUnits(dt)
 				elseif u.cd <= 0 then
 					u.cd = t.cd
 					local mul = Core.atkBuffMul(u.owner)
-					if t.ranged then
+					local crit = math.random() < CFG.CRIT_CHANCE
+					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
+					if t.bolt and math.random() < CFG.BOLT_CHANCE then
+						-- 번개 변종: 연쇄 감전
+						chainBolt(u, tg, t.atk * mul, u.owner)
+					elseif t.ranged then
 						local mode = u.kind == "hwacha" and "rocket" or (u.kind == "posu" and "cannon" or "arrow")
-						fireProjectile(u.x, 4.4, u.z, tg, t.atk * mul, t.aoe or (mode == "cannon" and 7 or 0),
+						fireProjectile(u.x, 4.4, u.z, tg, dmg, t.aoe or (mode == "cannon" and 7 or 0),
 							mode == "rocket" and Color3.fromRGB(255, 138, 42) or Color3.fromRGB(255, 217, 160), u.owner, mode)
 					else
 						local slashColor = Color3.fromRGB(255, 224, 160)
 						crescent(Vector3.new(u.x, 3, u.z), yaw, math.clamp(dist, 3, 9), slashColor)
-						damageEnemy(tg, t.atk * mul, u.owner)
+						damageEnemy(tg, dmg, u.owner, crit)
 						burst(tg.x, tg.y + 3, tg.z, slashColor, 5, 5)
 					end
 				end
@@ -1503,6 +1847,11 @@ local function updateEnemies(dt)
 	for i = #Core.enemies, 1, -1 do
 		local e = Core.enemies[i]
 		if e.dead then
+			if e.model then
+				if e.bar then e.bar:Destroy() end
+				e.model:Destroy()
+				e.model = nil
+			end
 			table.remove(Core.enemies, i)
 		else
 			e.cd -= dt
@@ -1518,7 +1867,10 @@ local function updateEnemies(dt)
 			local tu = enemyNearestUnit(e, t.range and (t.range + 15) or 42)
 			local b = e.kind == "bull" and barricades[e.routeIdx] or nil
 			local ox, oz = e.x, e.z
-			if updatePush(e, dt) then
+			if e.fleeT then
+				-- 황금 도깨비: 공격도 진격도 하지 않고 도망만 친다.
+				updateGoblin(e, dt)
+			elseif updatePush(e, dt) then
 				-- Knockback has priority over both attacks and route movement.
 			elseif e.kind == "boss" and bossActions(e, dt, e.atThrone or (tu and (tu.x - e.x)^2 + (tu.z - e.z)^2 <= t.roarRadius^2)) then
 				-- Hold position while roaring so the telegraph remains accurate.
@@ -1577,7 +1929,7 @@ local function updateEnemies(dt)
 
 			e.y += (targetY - e.y) * math.min(1, dt * 6)
 			local bob = t.hover and 0 or math.abs(math.sin(e.bob)) * 0.13
-			if e.x ~= ox or e.z ~= oz or e.visualY ~= e.y + bob or e.visualYaw ~= e.yaw then
+			if e.model and not e.dead and (e.x ~= ox or e.z ~= oz or e.visualY ~= e.y + bob or e.visualYaw ~= e.yaw) then
 				e.visualY, e.visualYaw = e.y + bob, e.yaw
 				e.model:PivotTo(CFrame.new(e.x, e.visualY, e.z) * CFrame.Angles(0, e.yaw, 0))
 			end
@@ -1715,12 +2067,22 @@ end)
 -- ---------------------------------------------------------------- 접속 처리
 local function onPlayerAdded(player)
 	local pd = Core.getData(player)
+	local post = Core.postFor(player)
 	Core.notify(player, "노비 " .. player.Name .. " 님, 궁궐을 지키세요! 금전 150냥·목재 16·석재 10으로 시작합니다", "gold")
+	if post then
+		Core.notify(player, "🤝 협동 자리: " .. post.name .. " 영지 — 4인이 정문 좌/우·동문·서문을 나눠 지킵니다", "info")
+	end
 	task.delay(1.5, function()
 		Core.syncPlayer(player)
 		if Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
 	end)
 	Core.syncPlayer(player)
+	-- 15초 훅: 첫 접속(또는 첫 입장) 때 정문 앞 첫 전투를 열어 준다
+	if Core.hooks.startHook then
+		task.delay(0.8, function()
+			if player.Parent then Core.hooks.startHook(player) end
+		end)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -1753,6 +2115,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if pd.gatherBuff > 0 then pd.gatherBuff = math.max(0, pd.gatherBuff - dt) end
 		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - dt) end
 		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - dt) end
+		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - dt) end
 	end
 
 	updateBuildings(dt)
@@ -1763,6 +2126,7 @@ RunService.Heartbeat:Connect(function(dt)
 	updateZones(dt)
 	updateBarricades(dt)
 	updateEffects(dt)
+	updateOrbs(dt)
 	reviveNodes(dt)
 
 	syncAcc = syncAcc + dt

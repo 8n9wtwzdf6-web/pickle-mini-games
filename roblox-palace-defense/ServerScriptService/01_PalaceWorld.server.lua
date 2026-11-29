@@ -407,11 +407,36 @@ end
 -- ---------------------------------------------------------------- 5. 뒷산 성곽 (5겹 능선 · 성벽)
 do
 	local zWall = -230
-	-- 성벽
-	P(fRidge, "BackWall", 620, 48, 16, 0, 24, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
-	P(fRidge, "BackWallCap", 624, 2, 20, 0, 49, zWall, COL.stoneDeep, {})
+	-- 성벽 (가운데는 북문을 위해 비워 둔다)
+	P(fRidge, "BackWallL", 250, 48, 16, -180, 24, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
+	P(fRidge, "BackWallR", 250, 48, 16, 180, 24, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
+	P(fRidge, "BackWallCapL", 254, 2, 20, -180, 49, zWall, COL.stoneDeep, {})
+	P(fRidge, "BackWallCapR", 254, 2, 20, 180, 49, zWall, COL.stoneDeep, {})
 	for i = 0, 14 do
-		P(fRidge, "Parapet", 26, 5, 4, -280 + i * 40, 52, zWall + 8, COL.stoneDeep, {})
+		local px = -280 + i * 40
+		if math.abs(px) >= 60 then
+			P(fRidge, "Parapet", 26, 5, 4, px, 52, zWall + 8, COL.stoneDeep, {})
+		end
+	end
+	-- 북문 (뒷산 성곽 너머 → 내전 → 어좌) — 4번째 침공 루트가 지나는 문
+	P(fRidge, "NorthGatePillarL", 18, 44, 22, -56, 22, zWall, COL.stone, { mat = Enum.Material.Slate })
+	P(fRidge, "NorthGatePillarR", 18, 44, 22, 56, 22, zWall, COL.stone, { mat = Enum.Material.Slate })
+	P(fRidge, "NorthGateLintel", 130, 9, 22, 0, 45, zWall, COL.pillarDark, { mat = Enum.Material.Wood })
+	P(fRidge, "NorthGateFloor", 96, 1.6, 30, 0, 42, zWall, COL.wood, { mat = Enum.Material.WoodPlanks })
+	pillars(fRidge, 0, 43, zWall, { -40, -14, 14, 40 }, { -10, 10 }, 10, 2.2)
+	roofZ(fRidge, 0, 52, zWall, 138, 42, 10, COL.tile, 6)
+	roofZ(fRidge, 0, 62, zWall, 92, 26, 7, COL.tileLight, 4)
+	P(fRidge, "NorthGateDoorL", 36, 20, 2, -20, 10, zWall + 9, COL.red, { mat = Enum.Material.Wood, trans = 0.25 })
+	P(fRidge, "NorthGateDoorR", 36, 20, 2, 20, 10, zWall + 9, COL.red, { mat = Enum.Material.Wood, trans = 0.25 })
+	P(fRidge, "NorthGateSign", 30, 6, 1.4, 0, 34, zWall + 10, COL.gold, { mat = Enum.Material.Neon, trans = 0.15 })
+	-- 내전 마당과 정전 뒤로 내려가는 길 (북문 루트 시각화)
+	P(fRidge, "InnerCourt", 320, 0.4, 200, 0, 0.25, -340, COL.stone, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathA", 40, 0.4, 120, 0, 0.3, -175, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathB", 40, 0.4, 120, -130, 0.3, -195, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathC", 40, 0.4, 120, -150, 0.3, -85, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathD", 140, 0.4, 34, -95, 0.3, -32, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	for _, lx in ipairs({ -96, 96, -180, 180 }) do
+		lantern(fRidge, lx, -290, 0, 1.1)
 	end
 	-- 성벽 위 누각 (동·서)
 	for _, sx in ipairs({ -190, 190 }) do

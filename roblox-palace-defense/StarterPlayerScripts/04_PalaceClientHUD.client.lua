@@ -15,12 +15,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
 local ACTION = ReplicatedStorage:WaitForChild(Shared.REMOTES.ACTION)
 local SYNC = ReplicatedStorage:WaitForChild(Shared.REMOTES.SYNC)
 local NOTICE = ReplicatedStorage:WaitForChild(Shared.REMOTES.NOTICE)
 local IMPACT = ReplicatedStorage:WaitForChild(Shared.REMOTES.IMPACT)
+local BANNER = ReplicatedStorage:WaitForChild(Shared.REMOTES.BANNER)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -299,6 +301,42 @@ local function showToast(text, kind)
 	toast.Visible = true
 	toastUntil = softClock + 3.2
 end
+
+-- ---------------------------------------------------------------- 대형 금빛 배너 (승급 · 잭팟 · 균열 · 어명)
+local banner = frame(root, "Banner", UDim2.new(0.5, -230, 0.34, 0), UDim2.new(0, 460, 0, 104), UI.bg2, 0.06)
+corner(banner, 16)
+banner.Visible = false
+local bannerStroke = Instance.new("UIStroke")
+bannerStroke.Color = UI.gold
+bannerStroke.Thickness = 2
+bannerStroke.Transparency = 0.1
+bannerStroke.Parent = banner
+local bannerTitle = label(banner, "Title", UDim2.new(0, 12, 0, 12), UDim2.new(1, -24, 0, 46), "", UI.gold, 34)
+bannerTitle.Font = Enum.Font.GothamBlack
+local bannerSub = label(banner, "Sub", UDim2.new(0, 12, 0, 58), UDim2.new(1, -24, 0, 34), "", UI.text, 18)
+bannerSub.TextWrapped = true
+local bannerUntil = 0
+
+local function showBanner(title, sub, style)
+	local accent = UI.gold
+	if style == "rift" then accent = Color3.fromRGB(255, 120, 140)
+	elseif style == "hook" then accent = Color3.fromRGB(255, 224, 160) end
+	bannerStroke.Color = accent
+	bannerTitle.TextColor3 = accent
+	bannerTitle.Text = title
+	bannerSub.Text = sub
+	banner.Visible = true
+	banner.Size = UDim2.new(0, 380, 0, 96)
+	banner.Position = UDim2.new(0.5, -190, 0.34, 0)
+	bannerUntil = softClock + 2.6
+	TweenService:Create(banner, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 460, 0, 104),
+		Position = UDim2.new(0.5, -230, 0.33, 0),
+	}):Play()
+end
+BANNER.OnClientEvent:Connect(function(title, sub, style)
+	showBanner(tostring(title or ""), tostring(sub or ""), tostring(style or "rank"))
+end)
 
 -- ---------------------------------------------------------------- 모달
 local modal = frame(root, "Modal", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 0.45)
@@ -598,6 +636,9 @@ RunService.Heartbeat:Connect(function(dt)
 	softClock = softClock + dt
 	if toast.Visible and softClock > toastUntil then
 		toast.Visible = false
+	end
+	if banner.Visible and softClock > bannerUntil then
+		banner.Visible = false
 	end
 	if skillCdShown > 0 then
 		skillCdShown = math.max(0, skillCdShown - dt)

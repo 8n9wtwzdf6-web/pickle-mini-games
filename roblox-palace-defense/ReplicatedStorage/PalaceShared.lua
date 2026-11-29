@@ -2,18 +2,18 @@
   PalaceShared  (ModuleScript)
   붙여넣는 곳 : ReplicatedStorage → ModuleScript, 이름을 정확히 "PalaceShared"
 
-  궁궐 신분상승 디펜스 v2 — 서버·클라이언트 공용 설정 한 곳.
+  궁궐 신분상승 디펜스 V3 — 서버·클라이언트 공용 설정 한 곳.
     · 신분 5단계 (노비 → 양민 → 무관 → 대신 → 왕) 와 전용 스킬
     · 건물 6종 (주점·상점·대장간·병영·사격장·망루)
-    · 아군 유닛 6종 · 적 7종
+    · 아군 유닛 7종 (번개 변종 포함) · 적 10종 (분열 귀신·황금 도깨비 포함)
     · 5개 구역(정문·대광장·연못 누각·정전·뒷산 성곽) 건설 터 45곳 · 자원 노드 24곳
-    · 적 진격로 3개(정문·동문·서문) · 어좌 좌표 · 웨이브 규칙
+    · 적 진격로 4개(정문·동문·서문·북문) · 어좌 좌표 · 웨이브 규칙 · 어명 5종 · 4인 코옵 자리
   서버와 클라이언트가 같은 이름/같은 숫자를 보게 하려고 여기만 고치면 된다.
   ============================================================ ]]
 
 local Shared = {}
 
-Shared.VERSION = "2.0"
+Shared.VERSION = "3.0"
 
 -- RemoteEvent 이름 (ServerScriptService · StarterPlayerScripts 양쪽에서 이 이름만 쓴다)
 Shared.REMOTES = {
@@ -21,6 +21,7 @@ Shared.REMOTES = {
 	SYNC = "PalaceSync",       -- 서버 → 클라이언트 (HUD 상태 스냅샷)
 	NOTICE = "PalaceNotice",   -- 서버 → 클라이언트 (토스트 알림)
 	IMPACT = "PalaceImpact",   -- 서버 → 클라이언트 (근거리 화면 진동)
+	BANNER = "PalaceBanner",   -- 서버 → 클라이언트 (화면 중앙 대형 금빛 배너: 승급·잭팟·균열)
 }
 
 Shared.CFG = {
@@ -39,6 +40,32 @@ Shared.CFG = {
 	BUILD_RADIUS = 48,
 	THRONE_REPAIR = 60,
 	FAIL_REPAIR_RATIO = 0.55,
+
+	-- V3 : 15초 훅 · 전투 RNG · 보상
+	HOOK_Z = 445,             -- 입장 직후 약화 좀비가 서는 정문 앞 z
+	HOOK_COUNT = 5,           -- 그 좀비 수
+	HOOK_WEAK = 0.55,         -- 약화 배율 (체력·공격력)
+	HOOK_AUTO_WAVE = 4,       -- 입장 몇 초 뒤 1웨이브 자동 시작
+	FRONT_WAVES = 3,          -- 1~3웨이브는 정문 한 곳으로 압축
+	CRIT_CHANCE = 0.15,       -- 치명타 확률
+	CRIT_MULT = 2.5,          -- 치명타 배율
+	BOLT_CHANCE = 0.30,       -- 번개 변종 연쇄 확률
+	BOLT_RADIUS = 30,         -- 연쇄 반경 (stud)
+	BOLT_TARGETS = 3,         -- 최대 연쇄 기수
+	BOLT_RATIO = 0.60,        -- 연쇄 피해 비율
+	ORB_CHANCE = 0.12,        -- 처치 시 필드 구음 드롭률
+	ORB_GOLD = 35,            -- 금전 구음
+	ORB_HASTE = 10,           -- 신속 구음 지속 초
+	ORB_PICK = 12,            -- 자동 획득 반경 (stud)
+	ORB_LIFE = 20,            -- 소멸까지 초
+	ORB_CAP = 20,             -- 동시 존재 상한
+	GOBLIN_CHANCE = 0.45,     -- 웨이브당 황금 도깨비 출현 확률 (2웨이브부터)
+	GOBLIN_LIFE = 13,         -- 도주까지 초
+	LEGEND_CHANCE = 0.03,     -- 소환 전설 영웅 확률
+	MERGE_JACKPOT = 0.15,     -- 3기 합성 1+1 대성공 확률
+	RIFT_MIN = 6,             -- 역병 균열 최소 스폰
+	RIFT_MAX = 10,            -- 역병 귀열 최대 스폰
+	EDICT_EVERY = 1,          -- 웨이브 클리어 때마다 어명 1개
 }
 
 -- ---------------------------------------------------------------- 5개 구역
@@ -170,6 +197,8 @@ Shared.UNITS = {
 		robe = Color3.fromRGB(90, 67, 38), dark = Color3.fromRGB(57, 42, 23), trim = Color3.fromRGB(201, 162, 74) },
 	geumwi = { name = "금위군", hp = 430, atk = 62, rng = 9, spd = 16, cd = 0.8,
 		robe = Color3.fromRGB(107, 26, 26), dark = Color3.fromRGB(61, 15, 15), trim = Color3.fromRGB(239, 201, 106) },
+	bolt = { name = "번개 무당", hp = 84, atk = 15, rng = 44, spd = 13, cd = 1.15, ranged = true, bolt = true,
+		robe = Color3.fromRGB(29, 58, 120), dark = Color3.fromRGB(18, 35, 70), trim = Color3.fromRGB(159, 232, 255) },
 }
 
 -- ---------------------------------------------------------------- 적 7종
@@ -190,6 +219,12 @@ Shared.ENEMIES = {
 	boss = { name = "창귀 대장", hp = 2150, atk = 57, spd = 9, cd = 1.6, scale = 1.95,
 		roarRadius = 29, roarCd = 12, summonCd = 19,
 		skin = Color3.fromRGB(150, 129, 106), robe = Color3.fromRGB(49, 28, 58), glow = Color3.fromRGB(255, 83, 118), gold = 320, exp = 260 },
+	split = { name = "분열 귀신", hp = 132, atk = 14, spd = 21, cd = 1.05, scale = 1.12, splits = 2,
+		skin = Color3.fromRGB(201, 168, 232), robe = Color3.fromRGB(74, 42, 106), glow = Color3.fromRGB(255, 122, 224), gold = 26, exp = 22 },
+	splitmini = { name = "분열 조각", hp = 42, atk = 7, spd = 26, cd = 0.9, scale = 0.62,
+		skin = Color3.fromRGB(216, 186, 240), robe = Color3.fromRGB(83, 48, 122), glow = Color3.fromRGB(255, 154, 232), gold = 8, exp = 6 },
+	goblin = { name = "황금 도깨비", hp = 190, atk = 0, spd = 27, cd = 3, scale = 0.98, flee = true,
+		skin = Color3.fromRGB(255, 212, 94), robe = Color3.fromRGB(138, 90, 18), glow = Color3.fromRGB(255, 224, 102), gold = 240, exp = 120 },
 }
 
 -- ---------------------------------------------------------------- 진격로
@@ -212,12 +247,37 @@ Shared.ROUTES = {
 		{ 0, 185 }, { 45, 165 }, { 45, 110 }, { 45, 45 }, { 10, 15 },
 		{ 0, -15 }, { 0, -30, 2 }, { 0, -42, 4 }, { 0, -52, 6 }, { 0, -100, 6 }, { 0, -116, 6 },
 	},
+	{ -- 북문 (뒷산 성곽 너머 → 북문 → 내전 → 정전 뒤 → 어좌) 4번째 침공 루트
+		{ 0, -420 }, { 0, -350 }, { 0, -268 }, { 0, -240 },
+		{ -40, -212 }, { -110, -195 }, { -150, -150 }, { -150, -70 },
+		{ -120, -30 }, { -60, -18 }, { 0, -15 },
+		{ 0, -30, 2 }, { 0, -42, 4 }, { 0, -52, 6 }, { 0, -100, 6 }, { 0, -116, 6 },
+	},
 }
 
 Shared.SPAWNS = {
 	{ x = 0, z = 600 },
 	{ x = 330, z = 330 },
 	{ x = -330, z = 330 },
+	{ x = 0, z = -420 },
+}
+
+-- ---------------------------------------------------------------- 4인 코옵 자리
+-- 접속 순서대로 정문 좌 → 정문 우 → 동문 → 서문 영지를 나눠 맡는다.
+Shared.COOP_POSTS = {
+	{ id = "gateL", name = "정문 좌", x = -52, z = 440 },
+	{ id = "gateR", name = "정문 우", x = 52, z = 440 },
+	{ id = "east", name = "동문", x = 300, z = 330 },
+	{ id = "west", name = "서문", x = -300, z = 330 },
+}
+
+-- ---------------------------------------------------------------- 어명(하이리스크 포함)
+Shared.EDICTS = {
+	{ id = "blood", name = "피의 칙령", risk = true, desc = "어좌 최대 HP -20% 대신 아군 전체 공격력 +50%" },
+	{ id = "gamble", name = "도박의 칙령", risk = true, desc = "50% 확률로 보유 금전 2배, 실패하면 아무 변화 없음" },
+	{ id = "interest", name = "주점 이자", risk = false, desc = "웨이브 클리어 이자 +5%p" },
+	{ id = "arsenal", name = "군기 강화", risk = false, desc = "아군 전체 공격력 +15%" },
+	{ id = "bounty", name = "현상금", risk = false, desc = "적 처치 금전 +20%" },
 }
 
 -- ---------------------------------------------------------------- 건설 터 45곳
@@ -287,35 +347,45 @@ end
 -- Each inner list is an atomic spawn beat. Late waves admit all three lanes or wait for capacity.
 function Shared.waveQueue(n, rng)
 	local batches = {}
+	local routeCount = #Shared.ROUTES
+	local front = n <= Shared.CFG.FRONT_WAVES
 	if n < 5 then
 		local kinds = { "zombie", "runner" }
 		if n >= 3 then
 			kinds = { "zombie", "runner", "armor", "caster", "armor", "caster" }
 		end
 		for i = #kinds + 1, 5 + 2 * n do
-			kinds[i] = if rng:NextInteger(1, 3) == 1 then "runner" else "zombie"
+			if rng:NextInteger(1, 3) == 1 then
+				kinds[i] = "runner"
+			else
+				kinds[i] = "zombie"
+			end
 		end
 		for i = #kinds, 2, -1 do
 			local j = rng:NextInteger(1, i)
 			kinds[i], kinds[j] = kinds[j], kinds[i]
 		end
 		for i, kind in ipairs(kinds) do
-			local route = if n <= 2 then 1 else ((i - 1) % #Shared.ROUTES) + 1
+			-- 1~3웨이브는 정문 한 곳에 전선을 압축하고, 4웨이브부터 동문·서문·북문까지 벌린다.
+			local route = 1
+			if not front then route = ((i - 1) % routeCount) + 1 end
 			batches[i] = { { kind = kind, route = route } }
 		end
 	else
-		local pool = { "zombie", "runner", "armor", "caster", "wisp", "wisp", "bull" }
-		local offset = rng:NextInteger(0, 2)
+		local pool = { "zombie", "runner", "armor", "caster", "wisp", "wisp", "bull", "split" }
+		local offset = rng:NextInteger(0, routeCount - 1)
 		for i = 1, math.min(7 + (n - 5), 28) do
 			local batch = {}
 			for slot = 1, 3 do
 				local kind = pool[rng:NextInteger(1, #pool)]
 				if i == 1 then
-					kind = ({ if n >= 7 then "boss" else "runner", "wisp", "bull" })[slot]
+					local first = { "runner", "wisp", "bull" }
+					if n >= 7 then first[1] = "boss" end
+					kind = first[slot]
 				elseif n >= 12 and i == 7 and slot == 1 then
 					kind = "boss"
 				end
-				batch[slot] = { kind = kind, route = (offset + slot + i - 2) % 3 + 1 }
+				batch[slot] = { kind = kind, route = ((offset + slot + i - 2) % routeCount) + 1 }
 			end
 			batches[i] = batch
 		end

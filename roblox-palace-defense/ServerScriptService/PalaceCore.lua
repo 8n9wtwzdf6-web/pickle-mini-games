@@ -35,6 +35,14 @@ Core.world = {
 	cleared = 0,
 	elapsed = 0,
 	lastEvent = "",
+	-- V3
+	waveTotal = 0,        -- 이번 웨이브 전체 스폰 수 (균열 트리거 계산용)
+	riftDone = 0,         -- 귀열을 연 웨이브 번호
+	goblinWave = 0,       -- 황금 도깨비가 나온 웨이브 번호
+	edicts = {},          -- 적용 중인 어명 { id = 중첩수 }
+	edictRound = 0,       -- 지금까지 내린 어명 수
+	hookDone = false,     -- 15초 훅 발동 여부
+	hookT = 0,
 }
 
 -- 등록부
@@ -64,6 +72,10 @@ Core.hooks.burst = function() end
 Core.hooks.crescent = function() end
 Core.hooks.pulse = function() end
 Core.hooks.royalDragon = function() end
+Core.hooks.spawnOrb = function() end
+Core.hooks.applyEdict = function() end
+Core.hooks.banner = function() end
+Core.hooks.chainBolt = function() end
 
 -- ---------------------------------------------------------------- RemoteEvent
 local function ensureRemote(name)
@@ -115,6 +127,10 @@ function Core.newData()
 		kills = 0,
 		built = 0,
 		skillsUsed = 0,
+		haste = 0,          -- V3 신속(공속) 남은 초
+		legends = 0,        -- 전설 영웅 소환 수
+		lateGoblins = 0,    -- 놓친 황금 도깨비
+		post = nil,         -- 4인 코옵 담당 자리 id
 	}
 end
 
@@ -183,7 +199,20 @@ function Core.nextRank(pd)
 	return Shared.RANKS[pd.rank + 2]
 end
 
--- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%)
+-- 어명 배수 (공격력·금전·이자) — 어명은 서버 전체에 적용된다
+function Core.edictMul(kind)
+	local e = Core.world.edicts or {}
+	if kind == "atk" then
+		return 1 + 0.15 * (e.arsenal or 0) + (e.blood and 0.5 or 0)
+	elseif kind == "gold" then
+		return 1 + 0.20 * (e.bounty or 0)
+	elseif kind == "interest" then
+		return 0.05 * (e.interest or 0)
+	end
+	return 1
+end
+
+-- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%) + 어명 배수
 function Core.atkBuffMul(owner)
 	local m = 1
 	for _, b in ipairs(Core.buildings) do
@@ -192,7 +221,7 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m
+	return m * Core.edictMul("atk")
 end
 
 -- ---------------------------------------------------------------- 위치 · 건설 터
@@ -226,6 +255,29 @@ function Core.nearestEmptyPad(player)
 		end
 	end
 	return best, bestD
+end
+
+-- 4인 코옵: 접속 순서대로 정문 좌/우 · 동문 · 서문 자리를 나눠 맡는다
+function Core.postFor(player)
+	if not player then return nil end
+	local pd = Core.playerData[player]
+	if pd and pd.post then return pd.post end
+	local taken = {}
+	for _, other in ipairs(game:GetService("Players"):GetPlayers()) do
+		if other ~= player then
+			local opd = Core.playerData[other]
+			if opd and opd.post then taken[opd.post] = true end
+		end
+	end
+	for _, post in ipairs(Shared.COOP_POSTS) do
+		if not taken[post.id] then
+			if pd then pd.post = post.id end
+			return post
+		end
+	end
+	local first = Shared.COOP_POSTS[1]
+	if pd then pd.post = first.id end
+	return first
 end
 
 function Core.padPos(padId)

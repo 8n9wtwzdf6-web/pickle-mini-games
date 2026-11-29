@@ -45,18 +45,18 @@
   PalaceShared  (ModuleScript)
   붙여넣는 곳 : ReplicatedStorage → ModuleScript, 이름을 정확히 "PalaceShared"
 
-  궁궐 신분상승 디펜스 v2 — 서버·클라이언트 공용 설정 한 곳.
+  궁궐 신분상승 디펜스 V3 — 서버·클라이언트 공용 설정 한 곳.
     · 신분 5단계 (노비 → 양민 → 무관 → 대신 → 왕) 와 전용 스킬
     · 건물 6종 (주점·상점·대장간·병영·사격장·망루)
-    · 아군 유닛 6종 · 적 7종
+    · 아군 유닛 7종 (번개 변종 포함) · 적 10종 (분열 귀신·황금 도깨비 포함)
     · 5개 구역(정문·대광장·연못 누각·정전·뒷산 성곽) 건설 터 45곳 · 자원 노드 24곳
-    · 적 진격로 3개(정문·동문·서문) · 어좌 좌표 · 웨이브 규칙
+    · 적 진격로 4개(정문·동문·서문·북문) · 어좌 좌표 · 웨이브 규칙 · 어명 5종 · 4인 코옵 자리
   서버와 클라이언트가 같은 이름/같은 숫자를 보게 하려고 여기만 고치면 된다.
   ============================================================ ]]
 
 local Shared = {}
 
-Shared.VERSION = "2.0"
+Shared.VERSION = "3.0"
 
 -- RemoteEvent 이름 (ServerScriptService · StarterPlayerScripts 양쪽에서 이 이름만 쓴다)
 Shared.REMOTES = {
@@ -64,6 +64,7 @@ Shared.REMOTES = {
 	SYNC = "PalaceSync",       -- 서버 → 클라이언트 (HUD 상태 스냅샷)
 	NOTICE = "PalaceNotice",   -- 서버 → 클라이언트 (토스트 알림)
 	IMPACT = "PalaceImpact",   -- 서버 → 클라이언트 (근거리 화면 진동)
+	BANNER = "PalaceBanner",   -- 서버 → 클라이언트 (화면 중앙 대형 금빛 배너: 승급·잭팟·균열)
 }
 
 Shared.CFG = {
@@ -82,6 +83,32 @@ Shared.CFG = {
 	BUILD_RADIUS = 48,
 	THRONE_REPAIR = 60,
 	FAIL_REPAIR_RATIO = 0.55,
+
+	-- V3 : 15초 훅 · 전투 RNG · 보상
+	HOOK_Z = 445,             -- 입장 직후 약화 좀비가 서는 정문 앞 z
+	HOOK_COUNT = 5,           -- 그 좀비 수
+	HOOK_WEAK = 0.55,         -- 약화 배율 (체력·공격력)
+	HOOK_AUTO_WAVE = 4,       -- 입장 몇 초 뒤 1웨이브 자동 시작
+	FRONT_WAVES = 3,          -- 1~3웨이브는 정문 한 곳으로 압축
+	CRIT_CHANCE = 0.15,       -- 치명타 확률
+	CRIT_MULT = 2.5,          -- 치명타 배율
+	BOLT_CHANCE = 0.30,       -- 번개 변종 연쇄 확률
+	BOLT_RADIUS = 30,         -- 연쇄 반경 (stud)
+	BOLT_TARGETS = 3,         -- 최대 연쇄 기수
+	BOLT_RATIO = 0.60,        -- 연쇄 피해 비율
+	ORB_CHANCE = 0.12,        -- 처치 시 필드 구음 드롭률
+	ORB_GOLD = 35,            -- 금전 구음
+	ORB_HASTE = 10,           -- 신속 구음 지속 초
+	ORB_PICK = 12,            -- 자동 획득 반경 (stud)
+	ORB_LIFE = 20,            -- 소멸까지 초
+	ORB_CAP = 20,             -- 동시 존재 상한
+	GOBLIN_CHANCE = 0.45,     -- 웨이브당 황금 도깨비 출현 확률 (2웨이브부터)
+	GOBLIN_LIFE = 13,         -- 도주까지 초
+	LEGEND_CHANCE = 0.03,     -- 소환 전설 영웅 확률
+	MERGE_JACKPOT = 0.15,     -- 3기 합성 1+1 대성공 확률
+	RIFT_MIN = 6,             -- 역병 균열 최소 스폰
+	RIFT_MAX = 10,            -- 역병 귀열 최대 스폰
+	EDICT_EVERY = 1,          -- 웨이브 클리어 때마다 어명 1개
 }
 
 -- ---------------------------------------------------------------- 5개 구역
@@ -213,6 +240,8 @@ Shared.UNITS = {
 		robe = Color3.fromRGB(90, 67, 38), dark = Color3.fromRGB(57, 42, 23), trim = Color3.fromRGB(201, 162, 74) },
 	geumwi = { name = "금위군", hp = 430, atk = 62, rng = 9, spd = 16, cd = 0.8,
 		robe = Color3.fromRGB(107, 26, 26), dark = Color3.fromRGB(61, 15, 15), trim = Color3.fromRGB(239, 201, 106) },
+	bolt = { name = "번개 무당", hp = 84, atk = 15, rng = 44, spd = 13, cd = 1.15, ranged = true, bolt = true,
+		robe = Color3.fromRGB(29, 58, 120), dark = Color3.fromRGB(18, 35, 70), trim = Color3.fromRGB(159, 232, 255) },
 }
 
 -- ---------------------------------------------------------------- 적 7종
@@ -233,6 +262,12 @@ Shared.ENEMIES = {
 	boss = { name = "창귀 대장", hp = 2150, atk = 57, spd = 9, cd = 1.6, scale = 1.95,
 		roarRadius = 29, roarCd = 12, summonCd = 19,
 		skin = Color3.fromRGB(150, 129, 106), robe = Color3.fromRGB(49, 28, 58), glow = Color3.fromRGB(255, 83, 118), gold = 320, exp = 260 },
+	split = { name = "분열 귀신", hp = 132, atk = 14, spd = 21, cd = 1.05, scale = 1.12, splits = 2,
+		skin = Color3.fromRGB(201, 168, 232), robe = Color3.fromRGB(74, 42, 106), glow = Color3.fromRGB(255, 122, 224), gold = 26, exp = 22 },
+	splitmini = { name = "분열 조각", hp = 42, atk = 7, spd = 26, cd = 0.9, scale = 0.62,
+		skin = Color3.fromRGB(216, 186, 240), robe = Color3.fromRGB(83, 48, 122), glow = Color3.fromRGB(255, 154, 232), gold = 8, exp = 6 },
+	goblin = { name = "황금 도깨비", hp = 190, atk = 0, spd = 27, cd = 3, scale = 0.98, flee = true,
+		skin = Color3.fromRGB(255, 212, 94), robe = Color3.fromRGB(138, 90, 18), glow = Color3.fromRGB(255, 224, 102), gold = 240, exp = 120 },
 }
 
 -- ---------------------------------------------------------------- 진격로
@@ -255,12 +290,37 @@ Shared.ROUTES = {
 		{ 0, 185 }, { 45, 165 }, { 45, 110 }, { 45, 45 }, { 10, 15 },
 		{ 0, -15 }, { 0, -30, 2 }, { 0, -42, 4 }, { 0, -52, 6 }, { 0, -100, 6 }, { 0, -116, 6 },
 	},
+	{ -- 북문 (뒷산 성곽 너머 → 북문 → 내전 → 정전 뒤 → 어좌) 4번째 침공 루트
+		{ 0, -420 }, { 0, -350 }, { 0, -268 }, { 0, -240 },
+		{ -40, -212 }, { -110, -195 }, { -150, -150 }, { -150, -70 },
+		{ -120, -30 }, { -60, -18 }, { 0, -15 },
+		{ 0, -30, 2 }, { 0, -42, 4 }, { 0, -52, 6 }, { 0, -100, 6 }, { 0, -116, 6 },
+	},
 }
 
 Shared.SPAWNS = {
 	{ x = 0, z = 600 },
 	{ x = 330, z = 330 },
 	{ x = -330, z = 330 },
+	{ x = 0, z = -420 },
+}
+
+-- ---------------------------------------------------------------- 4인 코옵 자리
+-- 접속 순서대로 정문 좌 → 정문 우 → 동문 → 서문 영지를 나눠 맡는다.
+Shared.COOP_POSTS = {
+	{ id = "gateL", name = "정문 좌", x = -52, z = 440 },
+	{ id = "gateR", name = "정문 우", x = 52, z = 440 },
+	{ id = "east", name = "동문", x = 300, z = 330 },
+	{ id = "west", name = "서문", x = -300, z = 330 },
+}
+
+-- ---------------------------------------------------------------- 어명(하이리스크 포함)
+Shared.EDICTS = {
+	{ id = "blood", name = "피의 칙령", risk = true, desc = "어좌 최대 HP -20% 대신 아군 전체 공격력 +50%" },
+	{ id = "gamble", name = "도박의 칙령", risk = true, desc = "50% 확률로 보유 금전 2배, 실패하면 아무 변화 없음" },
+	{ id = "interest", name = "주점 이자", risk = false, desc = "웨이브 클리어 이자 +5%p" },
+	{ id = "arsenal", name = "군기 강화", risk = false, desc = "아군 전체 공격력 +15%" },
+	{ id = "bounty", name = "현상금", risk = false, desc = "적 처치 금전 +20%" },
 }
 
 -- ---------------------------------------------------------------- 건설 터 45곳
@@ -330,35 +390,45 @@ end
 -- Each inner list is an atomic spawn beat. Late waves admit all three lanes or wait for capacity.
 function Shared.waveQueue(n, rng)
 	local batches = {}
+	local routeCount = #Shared.ROUTES
+	local front = n <= Shared.CFG.FRONT_WAVES
 	if n < 5 then
 		local kinds = { "zombie", "runner" }
 		if n >= 3 then
 			kinds = { "zombie", "runner", "armor", "caster", "armor", "caster" }
 		end
 		for i = #kinds + 1, 5 + 2 * n do
-			kinds[i] = if rng:NextInteger(1, 3) == 1 then "runner" else "zombie"
+			if rng:NextInteger(1, 3) == 1 then
+				kinds[i] = "runner"
+			else
+				kinds[i] = "zombie"
+			end
 		end
 		for i = #kinds, 2, -1 do
 			local j = rng:NextInteger(1, i)
 			kinds[i], kinds[j] = kinds[j], kinds[i]
 		end
 		for i, kind in ipairs(kinds) do
-			local route = if n <= 2 then 1 else ((i - 1) % #Shared.ROUTES) + 1
+			-- 1~3웨이브는 정문 한 곳에 전선을 압축하고, 4웨이브부터 동문·서문·북문까지 벌린다.
+			local route = 1
+			if not front then route = ((i - 1) % routeCount) + 1 end
 			batches[i] = { { kind = kind, route = route } }
 		end
 	else
-		local pool = { "zombie", "runner", "armor", "caster", "wisp", "wisp", "bull" }
-		local offset = rng:NextInteger(0, 2)
+		local pool = { "zombie", "runner", "armor", "caster", "wisp", "wisp", "bull", "split" }
+		local offset = rng:NextInteger(0, routeCount - 1)
 		for i = 1, math.min(7 + (n - 5), 28) do
 			local batch = {}
 			for slot = 1, 3 do
 				local kind = pool[rng:NextInteger(1, #pool)]
 				if i == 1 then
-					kind = ({ if n >= 7 then "boss" else "runner", "wisp", "bull" })[slot]
+					local first = { "runner", "wisp", "bull" }
+					if n >= 7 then first[1] = "boss" end
+					kind = first[slot]
 				elseif n >= 12 and i == 7 and slot == 1 then
 					kind = "boss"
 				end
-				batch[slot] = { kind = kind, route = (offset + slot + i - 2) % 3 + 1 }
+				batch[slot] = { kind = kind, route = ((offset + slot + i - 2) % routeCount) + 1 }
 			end
 			batches[i] = batch
 		end
@@ -420,6 +490,14 @@ Core.world = {
 	cleared = 0,
 	elapsed = 0,
 	lastEvent = "",
+	-- V3
+	waveTotal = 0,        -- 이번 웨이브 전체 스폰 수 (균열 트리거 계산용)
+	riftDone = 0,         -- 귀열을 연 웨이브 번호
+	goblinWave = 0,       -- 황금 도깨비가 나온 웨이브 번호
+	edicts = {},          -- 적용 중인 어명 { id = 중첩수 }
+	edictRound = 0,       -- 지금까지 내린 어명 수
+	hookDone = false,     -- 15초 훅 발동 여부
+	hookT = 0,
 }
 
 -- 등록부
@@ -449,6 +527,10 @@ Core.hooks.burst = function() end
 Core.hooks.crescent = function() end
 Core.hooks.pulse = function() end
 Core.hooks.royalDragon = function() end
+Core.hooks.spawnOrb = function() end
+Core.hooks.applyEdict = function() end
+Core.hooks.banner = function() end
+Core.hooks.chainBolt = function() end
 
 -- ---------------------------------------------------------------- RemoteEvent
 local function ensureRemote(name)
@@ -500,6 +582,10 @@ function Core.newData()
 		kills = 0,
 		built = 0,
 		skillsUsed = 0,
+		haste = 0,          -- V3 신속(공속) 남은 초
+		legends = 0,        -- 전설 영웅 소환 수
+		lateGoblins = 0,    -- 놓친 황금 도깨비
+		post = nil,         -- 4인 코옵 담당 자리 id
 	}
 end
 
@@ -568,7 +654,20 @@ function Core.nextRank(pd)
 	return Shared.RANKS[pd.rank + 2]
 end
 
--- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%)
+-- 어명 배수 (공격력·금전·이자) — 어명은 서버 전체에 적용된다
+function Core.edictMul(kind)
+	local e = Core.world.edicts or {}
+	if kind == "atk" then
+		return 1 + 0.15 * (e.arsenal or 0) + (e.blood and 0.5 or 0)
+	elseif kind == "gold" then
+		return 1 + 0.20 * (e.bounty or 0)
+	elseif kind == "interest" then
+		return 0.05 * (e.interest or 0)
+	end
+	return 1
+end
+
+-- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%) + 어명 배수
 function Core.atkBuffMul(owner)
 	local m = 1
 	for _, b in ipairs(Core.buildings) do
@@ -577,7 +676,7 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m
+	return m * Core.edictMul("atk")
 end
 
 -- ---------------------------------------------------------------- 위치 · 건설 터
@@ -611,6 +710,29 @@ function Core.nearestEmptyPad(player)
 		end
 	end
 	return best, bestD
+end
+
+-- 4인 코옵: 접속 순서대로 정문 좌/우 · 동문 · 서문 자리를 나눠 맡는다
+function Core.postFor(player)
+	if not player then return nil end
+	local pd = Core.playerData[player]
+	if pd and pd.post then return pd.post end
+	local taken = {}
+	for _, other in ipairs(game:GetService("Players"):GetPlayers()) do
+		if other ~= player then
+			local opd = Core.playerData[other]
+			if opd and opd.post then taken[opd.post] = true end
+		end
+	end
+	for _, post in ipairs(Shared.COOP_POSTS) do
+		if not taken[post.id] then
+			if pd then pd.post = post.id end
+			return post
+		end
+	end
+	local first = Shared.COOP_POSTS[1]
+	if pd then pd.post = first.id end
+	return first
 end
 
 function Core.padPos(padId)
@@ -1108,11 +1230,36 @@ end
 -- ---------------------------------------------------------------- 5. 뒷산 성곽 (5겹 능선 · 성벽)
 do
 	local zWall = -230
-	-- 성벽
-	P(fRidge, "BackWall", 620, 48, 16, 0, 24, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
-	P(fRidge, "BackWallCap", 624, 2, 20, 0, 49, zWall, COL.stoneDeep, {})
+	-- 성벽 (가운데는 북문을 위해 비워 둔다)
+	P(fRidge, "BackWallL", 250, 48, 16, -180, 24, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
+	P(fRidge, "BackWallR", 250, 48, 16, 180, 24, zWall, COL.stoneDark, { mat = Enum.Material.Slate })
+	P(fRidge, "BackWallCapL", 254, 2, 20, -180, 49, zWall, COL.stoneDeep, {})
+	P(fRidge, "BackWallCapR", 254, 2, 20, 180, 49, zWall, COL.stoneDeep, {})
 	for i = 0, 14 do
-		P(fRidge, "Parapet", 26, 5, 4, -280 + i * 40, 52, zWall + 8, COL.stoneDeep, {})
+		local px = -280 + i * 40
+		if math.abs(px) >= 60 then
+			P(fRidge, "Parapet", 26, 5, 4, px, 52, zWall + 8, COL.stoneDeep, {})
+		end
+	end
+	-- 북문 (뒷산 성곽 너머 → 내전 → 어좌) — 4번째 침공 루트가 지나는 문
+	P(fRidge, "NorthGatePillarL", 18, 44, 22, -56, 22, zWall, COL.stone, { mat = Enum.Material.Slate })
+	P(fRidge, "NorthGatePillarR", 18, 44, 22, 56, 22, zWall, COL.stone, { mat = Enum.Material.Slate })
+	P(fRidge, "NorthGateLintel", 130, 9, 22, 0, 45, zWall, COL.pillarDark, { mat = Enum.Material.Wood })
+	P(fRidge, "NorthGateFloor", 96, 1.6, 30, 0, 42, zWall, COL.wood, { mat = Enum.Material.WoodPlanks })
+	pillars(fRidge, 0, 43, zWall, { -40, -14, 14, 40 }, { -10, 10 }, 10, 2.2)
+	roofZ(fRidge, 0, 52, zWall, 138, 42, 10, COL.tile, 6)
+	roofZ(fRidge, 0, 62, zWall, 92, 26, 7, COL.tileLight, 4)
+	P(fRidge, "NorthGateDoorL", 36, 20, 2, -20, 10, zWall + 9, COL.red, { mat = Enum.Material.Wood, trans = 0.25 })
+	P(fRidge, "NorthGateDoorR", 36, 20, 2, 20, 10, zWall + 9, COL.red, { mat = Enum.Material.Wood, trans = 0.25 })
+	P(fRidge, "NorthGateSign", 30, 6, 1.4, 0, 34, zWall + 10, COL.gold, { mat = Enum.Material.Neon, trans = 0.15 })
+	-- 내전 마당과 정전 뒤로 내려가는 길 (북문 루트 시각화)
+	P(fRidge, "InnerCourt", 320, 0.4, 200, 0, 0.25, -340, COL.stone, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathA", 40, 0.4, 120, 0, 0.3, -175, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathB", 40, 0.4, 120, -130, 0.3, -195, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathC", 40, 0.4, 120, -150, 0.3, -85, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	P(fRidge, "InnerPathD", 140, 0.4, 34, -95, 0.3, -32, COL.stoneLight, { mat = Enum.Material.Cobblestone })
+	for _, lx in ipairs({ -96, 96, -180, 180 }) do
+		lantern(fRidge, lx, -290, 0, 1.1)
 	end
 	-- 성벽 위 누각 (동·서)
 	for _, sx in ipairs({ -190, 190 }) do
@@ -1345,6 +1492,9 @@ local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
 local Core = require(script.Parent:WaitForChild("PalaceCore"))
 
 local CFG = Shared.CFG
+
+-- 앞으로 정의될 함수 (분열 귀신이 처치 시 소형을 낳을 수 있도록 미리 이름을 잡아 둔다)
+local spawnEnemy
 
 -- ---------------------------------------------------------------- 색
 local COL = {
@@ -1748,6 +1898,12 @@ local function burst(x, y, z, color, count, speed)
 end
 Core.hooks.burst = burst
 
+-- 화면 중앙 대형 금빛 배너 (승급·잭팟·균열·어명) : 서버가 모든 클라이언트에 보낸다
+local bannerRemote = Core.getRemote(Shared.REMOTES.BANNER)
+Core.hooks.banner = function(title, sub, style)
+	bannerRemote:FireAllClients(tostring(title or ""), tostring(sub or ""), tostring(style or "rank"))
+end
+
 local visuals = {}
 local impactRemote = Core.getRemote(Shared.REMOTES.IMPACT)
 local function fxPart(name, pos, size, color, transparency)
@@ -1794,25 +1950,25 @@ local function crescent(pos, yaw, radius, color, delay, name)
 	end
 end
 
-local function damagePopup(x, y, z, dmg, color)
+local function damagePopup(x, y, z, dmg, color, big)
 	if #visuals >= 150 then return end
 	local anchor = fxPart("DamagePopup", Vector3.new(x + (math.random() - 0.5) * 1.3, y, z), Vector3.new(.1, .1, .1), color, 1)
 	local gui = Instance.new("BillboardGui")
 	gui.Adornee = anchor
 	gui.AlwaysOnTop = true
-	gui.MaxDistance = 130
-	gui.Size = UDim2.fromOffset(84, 24)
+	gui.MaxDistance = big and 190 or 130
+	gui.Size = UDim2.fromOffset(big and 150 or 84, big and 40 or 24)
 	gui.Parent = anchor
 	local text = Instance.new("TextLabel")
 	text.Size = UDim2.fromScale(1, 1)
-	text.Font = Enum.Font.GothamBold
-	text.TextSize = 17
+	text.Font = Enum.Font.GothamBlack
+	text.TextSize = big and 34 or 17
 	text.BackgroundTransparency = 1
-	text.TextColor3 = color
+	text.TextColor3 = big and Color3.fromRGB(255, 176, 46) or color
 	text.TextStrokeTransparency = 0.15
-	text.Text = "−" .. math.max(1, math.floor(dmg + 0.5))
+	text.Text = (big and "★" or "−") .. math.max(1, math.floor(dmg + 0.5))
 	text.Parent = gui
-	animate(anchor, 0.7, 0, 1, 2.8, text)
+	animate(anchor, big and 0.95 or 0.7, 0, big and 1.5 or 1, big and 4.2 or 2.8, text)
 end
 
 local function royalDragon(pos, yaw, color)
@@ -2188,6 +2344,41 @@ local function spawnUnit(kind, x, z, home, owner)
 end
 Core.hooks.spawnUnit = spawnUnit
 
+-- 전설 영웅 (V3): 소환 시 3% 확률로 체력·공격력 2배 + 금빛 오라
+local function makeLegendary(u)
+	if not u or u.legend then return false end
+	local base = Shared.UNITS[u.kind]
+	if not base then return false end
+	u.legend = true
+	u.maxHp = base.hp * 2
+	u.hp = u.maxHp
+	u.t = setmetatable({ atk = base.atk * 2 }, { __index = base })
+	if u.model and u.model.PrimaryPart then
+		local aura = P(u.model, "LegendAura", 0.28, 7, 7, 0, 0.35, 0, Color3.fromRGB(255, 210, 74),
+			{ mat = Enum.Material.Neon, trans = 0.55, collide = false })
+		aura.Shape = Enum.PartType.Cylinder
+		aura.CFrame = CFrame.new(u.x, 0.35, u.z) * CFrame.Angles(0, 0, math.pi / 2)
+		P(u.model, "LegendCrown", 1.8, 0.55, 1.8, 0, 8.1, 0, Color3.fromRGB(255, 224, 138),
+			{ mat = Enum.Material.Neon, collide = false })
+	end
+	if u.owner then
+		local pd = Core.playerData[u.owner]
+		if pd then pd.legends = (pd.legends or 0) + 1 end
+		Core.notify(u.owner, "✨ 전설 영웅 강림! " .. base.name .. " (체력·공격력 2배)", "gold")
+	end
+	Core.hooks.banner("전설 영웅 강림!", base.name .. " · 체력·공격력 2배", "jackpot")
+	burst(u.x, 4, u.z, Color3.fromRGB(255, 224, 138), 24, 9)
+	return true
+end
+
+local function tryLegendary(u)
+	if u and math.random() < CFG.LEGEND_CHANCE then
+		return makeLegendary(u)
+	end
+	return false
+end
+Core.hooks.legendary = makeLegendary
+
 local function unitNearestEnemy(u, range)
 	local best, bestD = nil, range * range
 	for _, e in ipairs(Core.enemies) do
@@ -2224,6 +2415,71 @@ local function addZone(kind, pos, radius, duration, dps, owner)
 	table.insert(zones, { kind = kind, pos = pos, radius = radius, life = duration, tick = 0, dps = dps, owner = owner, part = area })
 end
 
+-- ---------------------------------------------------------------- 필드 구슬 (V3)
+-- 처치 시 12% 확률로 떨어지는 보상 구슬. 20초 뒤 사라지고, 플레이어가 12stud 안에 오면 자동 획득.
+local orbFolder = Instance.new("Folder")
+orbFolder.Name = "PalaceOrbs"
+orbFolder.Parent = Workspace
+local orbs = {}
+
+local function spawnOrb(x, z, kind)
+	while #orbs >= CFG.ORB_CAP do
+		local old = table.remove(orbs, 1)
+		if old and old.part then old.part:Destroy() end
+	end
+	kind = kind or (math.random() < 0.34 and "haste" or "gold")
+	local color = kind == "haste" and Color3.fromRGB(127, 240, 255) or Color3.fromRGB(255, 210, 74)
+	local part = fxPart("Orb", Vector3.new(x, 2.6, z), Vector3.new(1.7, 1.7, 1.7), color, 0.05)
+	part.Shape = Enum.PartType.Ball
+	part.Material = Enum.Material.Neon
+	part.Parent = orbFolder
+	local halo = P(orbFolder, "OrbHalo", 0.25, 4.2, 4.2, x, 0.4, z, color, { mat = Enum.Material.Neon, trans = 0.5, collide = false })
+	halo.Shape = Enum.PartType.Cylinder
+	halo.CFrame = CFrame.new(x, 0.4, z) * CFrame.Angles(0, 0, math.pi / 2)
+	table.insert(orbs, { part = part, halo = halo, x = x, z = z, kind = kind, life = CFG.ORB_LIFE, spin = 0 })
+end
+Core.hooks.spawnOrb = spawnOrb
+
+local function updateOrbs(dt)
+	if #orbs == 0 then return end
+	for i = #orbs, 1, -1 do
+		local o = orbs[i]
+		o.life = o.life - dt
+		o.spin = o.spin + dt * 3
+		if o.part and o.part.Parent then
+			o.part.CFrame = CFrame.new(o.x, 2.6 + math.sin(o.spin) * 0.45, o.z) * CFrame.Angles(0, o.spin, 0)
+		end
+		local picked = nil
+		for _, p in ipairs(Players:GetPlayers()) do
+			local pos = Core.charPosition(p)
+			if pos and (pos.X - o.x) ^ 2 + (pos.Z - o.z) ^ 2 <= CFG.ORB_PICK ^ 2 then
+				picked = p
+				break
+			end
+		end
+		if picked then
+			local pd = Core.getData(picked)
+			if pd then
+				if o.kind == "haste" then
+					pd.haste = math.max(pd.haste or 0, CFG.ORB_HASTE)
+					Core.notify(picked, "⚡ 신속의 구슬 — " .. CFG.ORB_HASTE .. "초 공격 속도 증가", "gold")
+				else
+					Core.addMoney(pd, CFG.ORB_GOLD)
+					Core.notify(picked, "💰 구슬 +" .. CFG.ORB_GOLD .. "냥", "gold")
+				end
+				Core.syncPlayer(picked)
+			end
+			burst(o.x, 3, o.z, o.kind == "haste" and Color3.fromRGB(127, 240, 255) or Color3.fromRGB(255, 210, 74), 8, 5)
+			o.life = 0
+		end
+		if o.life <= 0 then
+			if o.part then o.part:Destroy() end
+			if o.halo then o.halo:Destroy() end
+			table.remove(orbs, i)
+		end
+	end
+end
+
 local barricades = {}
 local barricadeFolder = Instance.new("Folder")
 barricadeFolder.Name = "PalaceBarricades"
@@ -2233,7 +2489,8 @@ local function resetBarricades(active)
 	for _, b in ipairs(barricades) do b.model:Destroy() end
 	table.clear(barricades)
 	if not active then return end
-	local positions = {{0, 430, 0}, {200, 300, math.pi / 2}, {-200, 300, -math.pi / 2}}
+	-- 정문 · 동문 · 서문 · 북문 4개 진격로에 하나씩
+	local positions = {{0, 430, 0}, {200, 300, math.pi / 2}, {-200, 300, -math.pi / 2}, {0, -208, 0}}
 	for routeIdx, point in ipairs(positions) do
 		local model = newModel("Barricade_" .. routeIdx, barricadeFolder)
 		for i = -2, 2 do
@@ -2340,19 +2597,24 @@ local function enemyNearestUnit(e, range)
 	return best
 end
 
-local function damageEnemy(e, dmg, owner)
+local function damageEnemy(e, dmg, owner, crit)
 	if e.dead then return end
 	e.hp = e.hp - dmg
 	e.flash = 0.13
 	e.highlight.Enabled = true
-	damagePopup(e.x, e.y + (e.t.hover and 6 or 9 * e.scale), e.z, dmg, Color3.fromRGB(255, 230, 144))
+	damagePopup(e.x, e.y + (e.t.hover and 6 or 9 * e.scale), e.z, dmg,
+		Color3.fromRGB(255, 230, 144), crit)
+	if crit then
+		burst(e.x, e.y + 4, e.z, Color3.fromRGB(255, 176, 46), 10, 8)
+		pulse(Vector3.new(e.x, e.y + 0.4, e.z), 7, Color3.fromRGB(255, 196, 90), 0.24, 0.3)
+	end
 	if e.hp <= 0 then
 		e.dead = true
 		if e.kind == "caster" then
 			addZone("poison", Vector3.new(e.x, e.y + 0.25, e.z), e.t.poisonRadius, e.t.poisonTime,
 				e.t.poisonDps * (e.atk / e.t.atk), nil)
 		end
-		local gold = math.floor(e.t.gold * (1 + (Core.world.wave - 1) * 0.05))
+		local gold = math.floor(e.t.gold * (1 + (Core.world.wave - 1) * 0.05) * Core.edictMul("gold"))
 		local pd = owner and Core.playerData[owner]
 		if pd then
 			Core.addMoney(pd, gold)
@@ -2361,6 +2623,32 @@ local function damageEnemy(e, dmg, owner)
 		end
 		Core.world.kills = Core.world.kills + 1
 		burst(e.x, 2.4 * (e.scale or 1), e.z, COL.gold, e.kind == "boss" and 26 or 10, e.kind == "boss" and 10 or 5)
+		-- 분열 귀신: 소형 2기로 갈라진다
+		if e.t.splits and spawnEnemy then
+			for i = 1, e.t.splits do
+				local g = spawnEnemy("splitmini", e.routeIdx or 1, e, (i == 1 and -3 or 3))
+				if g then g.hp = g.maxHp end
+			end
+			pulse(Vector3.new(e.x, e.y + 0.3, e.z), 9, Color3.fromRGB(255, 122, 224), 0.32)
+		end
+		-- 황금 도깨비: 대량 전리품
+		if e.t.flee then
+			for _, p in ipairs(Players:GetPlayers()) do
+				local gpd = Core.playerData[p]
+				if gpd then
+					gpd.wood = gpd.wood + 18
+					gpd.stone = gpd.stone + 14
+					Core.notify(p, "황금 도깨비 처치! 목재 +18 · 석재 +14 · +" .. gold .. "냥", "gold")
+				end
+			end
+			burst(e.x, 3, e.z, Color3.fromRGB(255, 224, 102), 40, 12)
+			pulse(Vector3.new(e.x, 0.4, e.z), 20, Color3.fromRGB(255, 208, 90), 0.55, 0.4)
+			Core.hooks.banner("황금 도깨비 처치!", "목재 +18 · 석재 +14", "jackpot")
+		end
+		-- 필드 구슬 12%
+		if math.random() < CFG.ORB_CHANCE then
+			Core.hooks.spawnOrb(e.x + (math.random() - 0.5) * 6, e.z + (math.random() - 0.5) * 6)
+		end
 		if e.model then
 			if e.bar then e.bar:Destroy() end
 			e.model:Destroy()
@@ -2372,6 +2660,34 @@ local function damageEnemy(e, dmg, owner)
 		if e.barFill then e.barFill = nil end
 	end
 end
+
+-- 번개 변종: 30% 확률로 반경 30stud 안 최대 3기를 60% 피해로 연쇄 감전
+local function chainBolt(from, target, dmg, owner)
+	if not target or target.dead then return 0 end
+	beam("BoltArc", Vector3.new(from.x, 4.6, from.z), Vector3.new(target.x, (target.y or 0) + 4.6, target.z),
+		0.5, Color3.fromRGB(159, 232, 255), 0, 0.2)
+	damageEnemy(target, dmg, owner)
+	local used = { target }
+	for _ = 1, CFG.BOLT_TARGETS do
+		local base = used[#used]
+		local best, bestD = nil, CFG.BOLT_RADIUS * CFG.BOLT_RADIUS
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead and not table.find(used, e) then
+				local dx, dz = e.x - base.x, e.z - base.z
+				local d = dx * dx + dz * dz
+				if d < bestD then bestD = d; best = e end
+			end
+		end
+		if not best then break end
+		beam("BoltArc", Vector3.new(base.x, 4.2, base.z), Vector3.new(best.x, (best.y or 0) + 4.2, best.z),
+			0.4, Color3.fromRGB(196, 246, 255), 0, 0.18)
+		damageEnemy(best, dmg * CFG.BOLT_RATIO, owner)
+		pulse(Vector3.new(best.x, 0.4, best.z), 6, Color3.fromRGB(159, 232, 255), 0.24)
+		table.insert(used, best)
+	end
+	return #used
+end
+Core.hooks.chainBolt = chainBolt
 Core.hooks.damageEnemy = damageEnemy
 
 local function damageEnemiesInRadius(x, z, radius, dmg, owner)
@@ -2403,7 +2719,7 @@ local function damageAllEnemies(dmg, owner)
 end
 Core.hooks.damageAllEnemies = damageAllEnemies
 
-local function spawnEnemy(kind, routeIdx, summoner, offset)
+function spawnEnemy(kind, routeIdx, summoner, offset)
 	if #Core.enemies >= CFG.ENEMY_CAP then return nil end
 	local t = Shared.ENEMIES[kind]
 	local route = Shared.ROUTES[routeIdx] or Shared.ROUTES[1]
@@ -2458,6 +2774,77 @@ local function spawnEnemy(kind, routeIdx, summoner, offset)
 	table.insert(Core.enemies, e)
 	burst(e.x, e.y + 2, e.z, t.glow, 8, 5)
 	return e
+end
+
+-- ---------------------------------------------------------------- 역병 균열 · 황금 도깨비 (V3)
+-- 총공세(rush) 때 대광장·연못 바닥에 붉은 균열이 열리고 6~10기가 솟아난다
+local function spawnRift()
+	local n = math.random(CFG.RIFT_MIN, CFG.RIFT_MAX)
+	local cx = math.random(-170, 170)
+	local cz = math.random(110, 330)
+	local made = 0
+	for i = 1, n do
+		local a = math.random() * math.pi * 2
+		local r = math.random(8, 34)
+		local x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
+		local kind = (math.random() < 0.45) and "runner" or "zombie"
+		if Core.world.wave >= 7 and math.random() < 0.2 then kind = "split" end
+		local e = spawnEnemy(kind, 1)
+		if e then
+			e.x, e.z, e.rp = x, z, 3
+			e.model:PivotTo(CFrame.new(x, e.y, z))
+			burst(x, 3, z, Color3.fromRGB(141, 240, 67), 10, 6)
+			made = made + 1
+		end
+	end
+	pulse(Vector3.new(cx, 0.35, cz), 46, Color3.fromRGB(255, 59, 90), 0.62, 0.5)
+	pulse(Vector3.new(cx, 0.6, cz), 28, Color3.fromRGB(255, 176, 192), 0.5)
+	Core.hooks.banner("역병 균열 개방!", "대광장·연못에서 " .. made .. "기 솟아납니다", "rift")
+	Core.broadcast("🩸 역병 균열! 내부에서 " .. made .. "기 출현", "red")
+	return made
+end
+Core.hooks.spawnRift = spawnRift
+
+local function spawnGoblin()
+	local lane = math.random(1, #Shared.ROUTES)
+	local e = spawnEnemy("goblin", lane)
+	if not e then return nil end
+	e.fleeT = CFG.GOBLIN_LIFE
+	burst(e.x, 4, e.z, Color3.fromRGB(255, 224, 102), 22, 8)
+	Core.hooks.banner("황금 도깨비 출현!", CFG.GOBLIN_LIFE .. "초 안에 처치하면 대량 전리품", "jackpot")
+	Core.broadcast("✨ 황금 도깨비가 나타났습니다! 놓치지 마세요", "gold")
+	return e
+end
+Core.hooks.spawnGoblin = spawnGoblin
+
+-- 도망다니는 황금 도깨비: 가장 가까운 아군/플레이어 반대로 달아나며 13초 뒤 사라진다
+local function updateGoblin(e, dt)
+	e.fleeT = (e.fleeT or CFG.GOBLIN_LIFE) - dt
+	local ax, az, best = 0, 0, 1e18
+	for _, u in ipairs(Core.units) do
+		if not u.dead then
+			local d = (u.x - e.x) ^ 2 + (u.z - e.z) ^ 2
+			if d < best then best = d; ax, az = u.x, u.z end
+		end
+	end
+	for _, pl in ipairs(Players:GetPlayers()) do
+		local pos = Core.charPosition(pl)
+		if pos then
+			local d = (pos.X - e.x) ^ 2 + (pos.Z - e.z) ^ 2
+			if d < best then best = d; ax, az = pos.X, pos.Z end
+		end
+	end
+	local dx, dz = e.x - ax, e.z - az
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d < 0.01 then dx, dz, d = 1, 0, 1 end
+	e.x = math.clamp(e.x + dx / d * e.t.spd * dt, -300, 300)
+	e.z = math.clamp(e.z + dz / d * e.t.spd * dt, -300, 600)
+	e.yaw = math.atan2(dx, dz)
+	if e.fleeT <= 0 then
+		e.dead = true
+		-- 모델 정리는 updateEnemies 첫머리의 사망 처리에서 한다 (여기서 지우면 PivotTo 가 깨진다)
+		Core.broadcast("황금 도깨비를 놓쳤습니다…", "warn")
+	end
 end
 
 -- ---------------------------------------------------------------- 투사체: 유도 화살/포탄과 고정 착탄점을 갖는 화살비
@@ -2563,16 +2950,60 @@ local function startWave(player)
 	Core.world.waveOn = true
 	Core.world.retry = false
 	Core.world.spawnQueue = Shared.waveQueue(Core.world.wave, Core.rng)
+	Core.world.waveTotal = #Core.world.spawnQueue
+	Core.world.riftDone = 0
 	Core.world.spawnT = 0.5
 	Core.world.countdown = 0
 	local wave = Core.world.wave
-	resetBarricades(wave >= 5)
-	local warning = wave <= 2 and "정문에 역병 좀비와 질주 귀신 출몰" or wave < 5 and "갑옷 좀비와 독안개 술사 출몰"
-		or wave < 7 and "동문 · 서문 · 정문 동시 습격!" or "세 성문 동시 습격 · 창귀 대장 출현!"
+	resetBarricades(wave >= 4)
+	local warning = wave <= CFG.FRONT_WAVES and "정문 한 곳에 역병 좀비 집중"
+		or (wave < 5 and "동문 · 서문 · 북문까지 4방위 동시 습격!")
+		or (wave < 7 and "4방위 습격 · 갑옷 좀비와 독안개 술사")
+		or "4방위 총공세 · 창귀 대장 출현!"
 	Core.broadcast("웨이브 " .. wave .. " — " .. warning, "red")
+	Core.hooks.banner("웨이브 " .. wave, warning, wave >= 4 and "rift" or "hook")
+	-- 2웨이브부터 45% 확률로 황금 도깨비 출현
+	if wave >= 2 and Core.world.goblinWave ~= wave and math.random() < CFG.GOBLIN_CHANCE then
+		Core.world.goblinWave = wave
+		spawnGoblin()
+	end
 	Core.syncAll()
 	return true
 end
+
+-- 15초 훅: 입장 직후 정문 앞에서 무료 의병 + 약화 좀비로 첫 처치·냥·EXP를 만든다
+local function startHook(player)
+	local w = Core.world
+	if w.hookDone then return false end
+	w.hookDone = true
+	local n = math.random(1, 3)
+	for i = 1, n do
+		local ux = (i - (n + 1) / 2) * 12
+		local u = spawnUnit("uibyeong", ux, CFG.HOOK_Z + 28, { x = ux, z = CFG.HOOK_Z + 28 }, player)
+		if u then burst(u.x, 3, u.z, Color3.fromRGB(255, 224, 160), 8, 4) end
+	end
+	for i = 1, CFG.HOOK_COUNT do
+		local e = spawnEnemy("zombie", 1)
+		if e then
+			e.x = (i - (CFG.HOOK_COUNT + 1) / 2) * 14
+			e.z = CFG.HOOK_Z - 10 + math.random() * 18
+			e.hp = e.maxHp * CFG.HOOK_WEAK
+			e.maxHp = e.hp
+			e.atk = e.atk * CFG.HOOK_WEAK
+			e.rp = 2
+			e.hook = true
+			e.model:PivotTo(CFrame.new(e.x, e.y, e.z))
+			burst(e.x, 2.4, e.z, Color3.fromRGB(141, 240, 67), 8, 5)
+		end
+	end
+	Core.hooks.banner("첫 전투!", "의병 " .. n .. "기가 정문을 지킨다 · 약화 좀비 " .. CFG.HOOK_COUNT .. "기", "hook")
+	Core.broadcast("⚔️ 무료 의병 " .. n .. "기 소환 — 정문 앞 첫 전투 시작!", "gold")
+	task.delay(CFG.HOOK_AUTO_WAVE, function()
+		if Core.world.wave == 0 and not Core.world.waveOn then startWave(nil) end
+	end)
+	return true
+end
+Core.hooks.startHook = startHook
 
 local function waveFailed()
 	Core.world.throneHp = math.floor(Core.world.throneMax * CFG.FAIL_REPAIR_RATIO)
@@ -2618,6 +3049,12 @@ local function updateWave(dt)
 				else
 					w.spawnT = 0.6
 				end
+				-- 4웨이브부터 총공세: 절반쯤 스폰되면 내부 균열이 열린다
+				if w.wave >= 4 and w.riftDone ~= w.wave and (w.waveTotal or 0) > 0
+					and ((w.waveTotal - #w.spawnQueue) >= w.waveTotal * 0.45) then
+					w.riftDone = w.wave
+					spawnRift()
+				end
 			elseif #Core.enemies == 0 then
 				-- 웨이브 클리어
 				w.waveOn = false
@@ -2633,6 +3070,8 @@ local function updateWave(dt)
 				end
 				w.countdown = 22
 				w.throneHp = math.min(w.throneMax, w.throneHp + CFG.THRONE_REPAIR)
+				-- 웨이브 클리어마다 어명 1개 (4웨이브마다는 하이리스크)
+				if Core.hooks.applyEdict then Core.hooks.applyEdict(w.wave) end
 				Core.syncAll()
 			end
 		end
@@ -2646,6 +3085,44 @@ local function updateWave(dt)
 		end
 	end
 end
+
+-- ---------------------------------------------------------------- 어명 (V3)
+-- 웨이브 클리어마다 서버 전체에 어명 1개. 4웨이브마다는 하이리스크(피의/도박의 칙령).
+local function applyEdict(wave)
+	local risk = (wave % 4 == 0)
+	local cands = {}
+	for _, ed in ipairs(Shared.EDICTS) do
+		if (ed.risk == true) == risk then table.insert(cands, ed) end
+	end
+	if #cands == 0 then cands = Shared.EDICTS end
+	local ed = cands[math.random(1, #cands)]
+	local w = Core.world
+	w.edicts[ed.id] = (w.edicts[ed.id] or 0) + 1
+	w.edictRound = (w.edictRound or 0) + 1
+	local title, desc = "어명 · " .. ed.name, ed.desc
+	if ed.id == "blood" then
+		w.throneMax = math.max(300, math.floor(w.throneMax * 0.8))
+		w.throneHp = math.min(w.throneHp, w.throneMax)
+		title = "어명 · 피의 칙령"
+		desc = "어좌 최대 HP -20% · 아군 공격력 +50%"
+	elseif ed.id == "gamble" then
+		local win = math.random() < 0.5
+		for _, p in ipairs(Players:GetPlayers()) do
+			local pd = Core.playerData[p]
+			if pd then
+				if win then pd.money = pd.money * 2 end
+				Core.notify(p, win and "🎲 도박 성공! 보유 금전 2배" or "🎲 도박 실패… 변화 없음", win and "gold" or "warn")
+			end
+		end
+		title = "어명 · 도박의 칙령 — " .. (win and "성공!" or "실패")
+		desc = win and "모두의 보유 금전 2배" or "아무 일도 일어나지 않았다"
+	end
+	Core.hooks.banner(title, desc, risk and "rift" or "rank")
+	Core.broadcast("📜 " .. title .. " — " .. desc, risk and "red" or "gold")
+	Core.syncAll()
+	return ed
+end
+Core.hooks.applyEdict = applyEdict
 
 -- ---------------------------------------------------------------- 건물 생산
 local function updateBuildings(dt)
@@ -2675,12 +3152,19 @@ local function updateBuildings(dt)
 				if mine < cap and #Core.units < CFG.UNIT_CAP then
 					local kind
 					if b.type == "barrack" then
-						kind = (b.lv >= 2 and math.random() < 0.4) and "changbyeong" or "uibyeong"
+						local r = math.random()
+						if r < 0.10 then kind = "bolt"
+						elseif b.lv >= 2 and r < 0.45 then kind = "changbyeong"
+						else kind = "uibyeong" end
 					else
 						local r = math.random()
-						if r < 0.25 then kind = "hwacha" elseif r < 0.6 then kind = "posu" else kind = "gungsu" end
+						if r < 0.20 then kind = "hwacha"
+						elseif r < 0.32 then kind = "bolt"
+						elseif r < 0.62 then kind = "posu"
+						else kind = "gungsu" end
 					end
-					spawnUnit(kind, b.x + (math.random() - 0.5) * 8, b.z + 8, { x = b.x + 7, z = b.z + 8 }, b.owner)
+					local nu = spawnUnit(kind, b.x + (math.random() - 0.5) * 8, b.z + 8, { x = b.x + 7, z = b.z + 8 }, b.owner)
+					tryLegendary(nu)
 				end
 				b.spawnT = (b.type == "barrack") and math.max(4, 9 - b.lv * 1.5) or math.max(5, 11 - b.lv * 1.5)
 			end
@@ -2720,7 +3204,9 @@ local function updateUnits(dt)
 			table.remove(Core.units, i)
 		else
 			local t = u.t
-			u.cd = u.cd - dt
+			local hpd = u.owner and Core.playerData[u.owner]
+			local haste = (hpd and (hpd.haste or 0) > 0) and 1.7 or 1
+			u.cd = u.cd - dt * haste
 			u.bob = u.bob + dt * 6
 			local range = throneHit and 4000 or 240
 			local tg = unitNearestEnemy(u, range)
@@ -2747,14 +3233,19 @@ local function updateUnits(dt)
 				elseif u.cd <= 0 then
 					u.cd = t.cd
 					local mul = Core.atkBuffMul(u.owner)
-					if t.ranged then
+					local crit = math.random() < CFG.CRIT_CHANCE
+					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
+					if t.bolt and math.random() < CFG.BOLT_CHANCE then
+						-- 번개 변종: 연쇄 감전
+						chainBolt(u, tg, t.atk * mul, u.owner)
+					elseif t.ranged then
 						local mode = u.kind == "hwacha" and "rocket" or (u.kind == "posu" and "cannon" or "arrow")
-						fireProjectile(u.x, 4.4, u.z, tg, t.atk * mul, t.aoe or (mode == "cannon" and 7 or 0),
+						fireProjectile(u.x, 4.4, u.z, tg, dmg, t.aoe or (mode == "cannon" and 7 or 0),
 							mode == "rocket" and Color3.fromRGB(255, 138, 42) or Color3.fromRGB(255, 217, 160), u.owner, mode)
 					else
 						local slashColor = Color3.fromRGB(255, 224, 160)
 						crescent(Vector3.new(u.x, 3, u.z), yaw, math.clamp(dist, 3, 9), slashColor)
-						damageEnemy(tg, t.atk * mul, u.owner)
+						damageEnemy(tg, dmg, u.owner, crit)
 						burst(tg.x, tg.y + 3, tg.z, slashColor, 5, 5)
 					end
 				end
@@ -2827,6 +3318,11 @@ local function updateEnemies(dt)
 	for i = #Core.enemies, 1, -1 do
 		local e = Core.enemies[i]
 		if e.dead then
+			if e.model then
+				if e.bar then e.bar:Destroy() end
+				e.model:Destroy()
+				e.model = nil
+			end
 			table.remove(Core.enemies, i)
 		else
 			e.cd -= dt
@@ -2842,7 +3338,10 @@ local function updateEnemies(dt)
 			local tu = enemyNearestUnit(e, t.range and (t.range + 15) or 42)
 			local b = e.kind == "bull" and barricades[e.routeIdx] or nil
 			local ox, oz = e.x, e.z
-			if updatePush(e, dt) then
+			if e.fleeT then
+				-- 황금 도깨비: 공격도 진격도 하지 않고 도망만 친다.
+				updateGoblin(e, dt)
+			elseif updatePush(e, dt) then
 				-- Knockback has priority over both attacks and route movement.
 			elseif e.kind == "boss" and bossActions(e, dt, e.atThrone or (tu and (tu.x - e.x)^2 + (tu.z - e.z)^2 <= t.roarRadius^2)) then
 				-- Hold position while roaring so the telegraph remains accurate.
@@ -2901,7 +3400,7 @@ local function updateEnemies(dt)
 
 			e.y += (targetY - e.y) * math.min(1, dt * 6)
 			local bob = t.hover and 0 or math.abs(math.sin(e.bob)) * 0.13
-			if e.x ~= ox or e.z ~= oz or e.visualY ~= e.y + bob or e.visualYaw ~= e.yaw then
+			if e.model and not e.dead and (e.x ~= ox or e.z ~= oz or e.visualY ~= e.y + bob or e.visualYaw ~= e.yaw) then
 				e.visualY, e.visualYaw = e.y + bob, e.yaw
 				e.model:PivotTo(CFrame.new(e.x, e.visualY, e.z) * CFrame.Angles(0, e.yaw, 0))
 			end
@@ -3039,12 +3538,22 @@ end)
 -- ---------------------------------------------------------------- 접속 처리
 local function onPlayerAdded(player)
 	local pd = Core.getData(player)
+	local post = Core.postFor(player)
 	Core.notify(player, "노비 " .. player.Name .. " 님, 궁궐을 지키세요! 금전 150냥·목재 16·석재 10으로 시작합니다", "gold")
+	if post then
+		Core.notify(player, "🤝 협동 자리: " .. post.name .. " 영지 — 4인이 정문 좌/우·동문·서문을 나눠 지킵니다", "info")
+	end
 	task.delay(1.5, function()
 		Core.syncPlayer(player)
 		if Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
 	end)
 	Core.syncPlayer(player)
+	-- 15초 훅: 첫 접속(또는 첫 입장) 때 정문 앞 첫 전투를 열어 준다
+	if Core.hooks.startHook then
+		task.delay(0.8, function()
+			if player.Parent then Core.hooks.startHook(player) end
+		end)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -3077,6 +3586,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if pd.gatherBuff > 0 then pd.gatherBuff = math.max(0, pd.gatherBuff - dt) end
 		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - dt) end
 		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - dt) end
+		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - dt) end
 	end
 
 	updateBuildings(dt)
@@ -3087,6 +3597,7 @@ RunService.Heartbeat:Connect(function(dt)
 	updateZones(dt)
 	updateBarricades(dt)
 	updateEffects(dt)
+	updateOrbs(dt)
 	reviveNodes(dt)
 
 	syncAcc = syncAcc + dt
@@ -3288,9 +3799,19 @@ local function rankUp(player)
 	refreshLook(player)
 	local pos = Core.charPosition(player)
 	if pos then
-		Core.hooks.burst(pos.X, pos.Y + 2, pos.Z, GOLD, 26, 10)
+		Core.hooks.burst(pos.X, pos.Y + 2, pos.Z, GOLD, 40, 12)
+		Core.hooks.pulse(Vector3.new(pos.X, pos.Y + 0.4, pos.Z), 26, GOLD, 0.6)
 	end
+	-- V3: 화면 중앙 대형 금빛 배너 + 팡파르
+	Core.hooks.banner(player.Name .. " · " .. nextRank.name .. " 승급!",
+		nextRank.skill.name .. " 해금", "rank")
 	Core.notify(player, nextRank.name .. " 승급! 전용 스킬 [" .. nextRank.skill.name .. "] 사용 가능", "gold")
+	if pd.rank >= Shared.MAX_RANK - 1 then
+		-- 왕 등극: 서버 전체 공지 + 금빛 배너
+		Core.broadcast("👑 " .. player.Name .. " 님이 왕좌에 올랐습니다! 궁궐이 새 주인을 맞이합니다", "gold")
+		Core.hooks.banner("👑 왕 등극!", player.Name .. " 님이 정전 어좌의 주인이 되었습니다", "jackpot")
+		if pos then Core.hooks.royalDragon(pos, 0, GOLD) end
+	end
 	Core.syncPlayer(player)
 	return true
 end
@@ -3393,6 +3914,358 @@ print("[PalaceDefense] 03_RankAndSkills 시작 — 신분 5단계 · 스킬 5종
 ]]></ProtectedString>
 			</Properties>
 		</Item>
+		<Item class="Script" referent="RBX00000000000000000000000000000030">
+			<Properties>
+				<string name="Name">05_Persistence</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  05_Persistence  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "05_Persistence"  (01~03 뒤에 실행)
+
+  재방문 · 협동 · 첫 30초 보완
+    · 진행도 저장 (신분·금전·목재·석재·경험치·처치·최고 웨이브)  — DataStore
+    · 일일 출석 보상 (연속 7일 스트릭, 7일차 보너스)
+    · 협동 웨이브 클리어 보너스 (2인 이상 접속 시)
+    · 첫 접속 스타터 의병 3기 + 안내
+    · 순위표(leaderstats): 신분 · 처치 · 최고웨이브
+  Studio 에서는 [Game Settings → Security → Enable Studio Access to API Services] 를 켜야 저장이 된다.
+  저장 실패(오프라인 등) 시 그 판은 저장하지 않아 기존 데이터를 덮어쓰지 않는다.
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local STORE = DataStoreService:GetDataStore("PalaceDefenseV2_Save")
+local DAY = 86400
+local AUTOSAVE = 60
+local COOP_BONUS_PER_WAVE = 30   -- 웨이브 번호 × 이 값 × (접속자 수 − 1) 냥
+
+local session = {}   -- [player] = { data = table, canSave = bool }
+
+local function key(p) return "u_" .. p.UserId end
+
+local function retry(fn)
+	for i = 1, 4 do
+		local ok, res = pcall(fn)
+		if ok then return true, res end
+		task.wait(1.5 * i)
+	end
+	return false, nil
+end
+
+local function snapshot(player, pd, data)
+	return {
+		v = 1,
+		rank = pd.rank or 0,
+		money = pd.money or 0,
+		exp = pd.exp or 0,
+		wood = pd.wood or 0,
+		stone = pd.stone or 0,
+		kills = pd.kills or 0,
+		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
+		lastDay = data.lastDay,
+		streak = data.streak or 0,
+	}
+end
+
+local function save(player)
+	local s = session[player]
+	local pd = s and s.pd
+	if not s or not s.canSave or not pd then return end
+	local snap = snapshot(player, pd, s.data)
+	s.data.bestWave = snap.bestWave
+	retry(function()
+		STORE:UpdateAsync(key(player), function() return snap end)
+	end)
+end
+
+local function waitPlayerData(player)
+	for _ = 1, 100 do
+		if not player.Parent then return nil end
+		local pd = Core.playerData[player]
+		if pd then return pd end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+local function setupLeaderstats(player)
+	local f = Instance.new("Folder")
+	f.Name = "leaderstats"
+	local function iv(name)
+		local v = Instance.new("IntValue"); v.Name = name; v.Parent = f; return v
+	end
+	local rankV, killV, waveV = iv("신분"), iv("처치"), iv("최고웨이브")
+	f.Parent = player
+	task.spawn(function()
+		while player.Parent do
+			local pd, s = Core.playerData[player], session[player]
+			if pd then
+				rankV.Value = (pd.rank or 0) + 1
+				killV.Value = pd.kills or 0
+				waveV.Value = math.max(pd.bestWave or 0, s and s.data.bestWave or 0, Core.world.wave or 0)
+			end
+			task.wait(5)
+		end
+	end)
+end
+
+local function dailyReward(player, pd, data)
+	local today = os.time() // DAY
+	if data.lastDay == today then return end
+	if data.lastDay == today - 1 then
+		data.streak = (data.streak % 7) + 1
+	else
+		data.streak = 1
+	end
+	data.lastDay = today
+	local n = data.streak
+	local money, wood, stone = 100 + 40 * n, 4 * n, 2 * n
+	if n == 7 then money, wood, stone = money + 400, wood + 20, stone + 15 end
+	pd.money += money
+	pd.wood += wood
+	pd.stone += stone
+	Core.notify(player, ("출석 %d일차! +%d냥 · 목재 %d · 석재 %d%s"):format(n, money, wood, stone,
+		n == 7 and " (7일 연속 보너스!)" or " — 내일도 오면 보상이 커집니다"), "gold")
+end
+
+local function starterUnits(player)
+	if not (Core.hooks and Core.hooks.spawnUnit) then return end
+	-- 4인 코옵: 접속 순서대로 정문 좌/우·동문·서문 자리에 배치된다
+	local post = Core.postFor and Core.postFor(player)
+	local px, pz = 0, 440
+	if post then px, pz = post.x, post.z end
+	local offsets = { -10, 0, 10 }
+	for _, ox in ipairs(offsets) do
+		Core.hooks.spawnUnit("uibyeong", px + ox, pz + 8, { x = px + ox, z = pz }, player)
+	end
+	if post then
+		Core.notify(player, "의병 3명이 " .. post.name .. " 영지에 함께합니다! 4인이 자리를 나눠 어좌를 지킵니다", "info")
+	else
+		Core.notify(player, "의병 3명이 함께합니다! 위의 [웨이브 시작]을 눌러 첫 전투를 해보세요", "info")
+	end
+end
+
+local function onPlayerAdded(player)
+	local pd = waitPlayerData(player)
+	if not pd then return end
+
+	local data, canSave = nil, false
+	local ok, res = retry(function() return STORE:GetAsync(key(player)) end)
+	if ok then
+		canSave = true
+		data = res
+	end
+	local isNew = ok and data == nil
+	data = data or {}
+	session[player] = { data = data, canSave = canSave, pd = pd }
+
+	if data.v then
+		pd.rank = math.clamp(data.rank or 0, 0, (Shared.MAX_RANK or 5) - 1)
+		pd.money = data.money or pd.money
+		pd.exp = data.exp or pd.exp
+		pd.wood = data.wood or pd.wood
+		pd.stone = data.stone or pd.stone
+		pd.kills = data.kills or 0
+		pd.bestWave = data.bestWave or 0
+	end
+	if not ok then
+		Core.notify(player, "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "warn")
+	end
+
+	setupLeaderstats(player)
+	task.delay(1.6, function()
+		if not player.Parent then return end
+		if Core.hooks and Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
+		Core.syncPlayer(player)
+		if canSave then
+			if isNew then starterUnits(player) end
+			dailyReward(player, pd, data)
+			Core.syncPlayer(player)
+		end
+	end)
+end
+
+Players.PlayerAdded:Connect(function(p) task.spawn(onPlayerAdded, p) end)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
+
+Players.PlayerRemoving:Connect(function(player)
+	-- 02 의 PlayerRemoving 이 Core.playerData 를 먼저 지우므로, 로드 때 잡아 둔 session.pd 로 저장한다
+	save(player)
+	session[player] = nil
+end)
+
+game:BindToClose(function()
+	for _, p in ipairs(Players:GetPlayers()) do task.spawn(save, p) end
+	task.wait(3)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(AUTOSAVE)
+		for _, p in ipairs(Players:GetPlayers()) do task.spawn(save, p) end
+	end
+end)
+
+-- 협동 웨이브 클리어 보너스: waveOn 이 true → false 로 바뀌고 실패(retry)가 아닐 때
+task.spawn(function()
+	local was = false
+	while true do
+		task.wait(0.5)
+		local on = Core.world.waveOn and true or false
+		if was and not on and not Core.world.retry then
+			local list = Players:GetPlayers()
+			if #list >= 2 then
+				local bonus = (Core.world.wave or 1) * COOP_BONUS_PER_WAVE * (#list - 1)
+				for _, p in ipairs(list) do
+					local pd = Core.playerData[p]
+					if pd then
+						pd.money += bonus
+						Core.notify(p, ("협동 클리어 보너스 +%d냥 (%d명 참여)"):format(bonus, #list), "gold")
+					end
+				end
+			end
+		end
+		was = on
+	end
+end)
+
+print("[PalaceDefense] 05_Persistence 시작 — 저장 · 출석 · 협동 보너스")]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000000000000000000000000000031">
+			<Properties>
+				<string name="Name">07_UnitMerge</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  07_UnitMerge  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "07_UnitMerge"  (06 뒤)
+
+  자동 합성 — 같은 주인의 같은 병종·같은 ★ 등급 3기가 모이면 1기가 ★ 등급 상승
+    ★1 → ★2 : 체력·공격력 ×3.3, 크기 ×1.2
+    ★2 → ★3 : 체력·공격력 ×3.3 (누적 ×10.9), 크기 ×1.4   (최대 ★3)
+  나머지 2기는 사라져 유닛 상한(UNIT_CAP) 자리가 비므로, 상한에 걸린 뒤에도 계속 강해질 수 있다.
+  공격력은 유닛별 u.t 를 원본 테이블을 가리키는 복사본(__index)으로 바꿔 적용하므로
+  02 의 기존 전투 코드(t.atk, t.cd, t.ranged …)를 고치지 않는다.
+  합성 대상은 owner 가 있는 유닛뿐 (주인이 나간 유닛은 제외).
+  ============================================================ ]]
+
+local Shared = require(game:GetService("ReplicatedStorage"):WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local MAX_STAR = 3
+local MUL = { 1, 3.3, 10.9 }
+local SIZE = { 1, 1.2, 1.4 }
+local STAR_COLOR = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 210, 255), Color3.fromRGB(255, 214, 90) }
+
+local function tFor(kind, star, legend)
+	local base = Shared.UNITS[kind]
+	local mul = MUL[star] * (legend and 2 or 1)
+	if star <= 1 and not legend then return base end
+	return setmetatable({ atk = base.atk * mul }, { __index = base })
+end
+
+-- ScaleTo 뒤 발밑(y)이 어긋나지 않도록 월드 피벗을 원래 자리로 되돌린다.
+-- (모델 원점 Root 가 발밑에 있어도 파츠 구성·1차 피벗에 따라 y 가 틀어질 수 있다)
+local function scaleOnGround(model, factor)
+	if not model or not model.PrimaryPart then return false end
+	local pivot = model:GetPivot()
+	local ok = pcall(function() model:ScaleTo(model:GetScale() * factor) end)
+	if not ok then return false end
+	model.WorldPivot = CFrame.new(pivot.Position) * (pivot - pivot.Position)
+	model:PivotTo(pivot)
+	return true
+end
+
+local function setStarMarks(u, star)
+	local model = u.model
+	for _, ch in ipairs(model:GetChildren()) do
+		if ch.Name == "StarMark" then ch:Destroy() end
+	end
+	local sc = model:GetScale()
+	local pivot = model:GetPivot()
+	for i = 1, star do
+		local p = Instance.new("Part")
+		p.Name = "StarMark"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch, p.CanQuery = false, false
+		p.Size = Vector3.new(1, 1, 0.3) * sc
+		p.Color = STAR_COLOR[star]
+		p.Material = Enum.Material.Neon
+		p.CFrame = pivot * CFrame.new((i - (star + 1) / 2) * 1.6 * sc, 11 * sc, 0) * CFrame.Angles(0, 0, math.pi / 4)
+		p.Parent = model
+	end
+end
+
+local function merge(a, b, c)
+	local star = (a.star or 1) + 1
+	for _, x in ipairs({ b, c }) do
+		x.dead = true
+		if x.model then x.model:Destroy() end
+	end
+	local base = Shared.UNITS[a.kind]
+	a.star = star
+	a.t = tFor(a.kind, star, a.legend)
+	a.maxHp = base.hp * MUL[star] * (a.legend and 2 or 1)
+	a.hp = a.maxHp
+	scaleOnGround(a.model, SIZE[star] / SIZE[star - 1])
+	pcall(setStarMarks, a, star)
+	-- V3 잭팟: 15% 확률로 1+1 대성공 (같은 병종 1기 추가 소환)
+	if math.random() < ((Shared.CFG and Shared.CFG.MERGE_JACKPOT) or 0.15) and a.owner and Core.hooks.spawnUnit then
+		local bonus = Core.hooks.spawnUnit(a.kind, a.x + 7, a.z + 7, { x = a.x + 7, z = a.z + 7 }, a.owner)
+		if bonus then
+			bonus.star = star
+			bonus.legend = a.legend
+			bonus.t = tFor(a.kind, star, a.legend)
+			bonus.maxHp = base.hp * MUL[star] * (a.legend and 2 or 1)
+			bonus.hp = bonus.maxHp
+			scaleOnGround(bonus.model, SIZE[star])
+			if Core.hooks.banner then Core.hooks.banner("1+1 대성공!", (base.name or a.kind) .. " ★" .. star .. " 1기 추가 소환", "jackpot") end
+		end
+	end
+	if Core.hooks and Core.hooks.burst then
+		Core.hooks.burst(a.x, 4, a.z, STAR_COLOR[star], 24, 9)
+	end
+	if a.owner then
+		Core.notify(a.owner, ("%s ★%d 합성 완성! 체력·공격력 대폭 상승"):format(base.name or a.kind, star), star == MAX_STAR and "gold" or "info")
+	end
+end
+
+local function scan()
+	local groups = {}
+	for _, u in ipairs(Core.units) do
+		if not u.dead and u.owner and u.model and u.model.Parent then
+			local star = u.star or 1
+			if star < MAX_STAR then
+				local k = u.owner.UserId .. ":" .. u.kind .. ":" .. star
+				local g = groups[k]
+				if not g then g = {}; groups[k] = g end
+				table.insert(g, u)
+			end
+		end
+	end
+	for _, g in pairs(groups) do
+		while #g >= 3 do
+			local a, b, c = table.remove(g), table.remove(g), table.remove(g)
+			merge(a, b, c)
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local ok, err = pcall(scan)
+		if not ok then warn("[PalaceDefense] 07_UnitMerge 오류: " .. tostring(err)) end
+	end
+end)
+
+print("[PalaceDefense] 07_UnitMerge 시작 — 같은 병종 3기 자동 합성 (최대 ★3)")]]></ProtectedString>
+			</Properties>
+		</Item>
 	</Item>
 	<Item class="StarterGui" referent="RBX0000000000000000000000000000000D">
 		<Properties>
@@ -3442,12 +4315,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
 local ACTION = ReplicatedStorage:WaitForChild(Shared.REMOTES.ACTION)
 local SYNC = ReplicatedStorage:WaitForChild(Shared.REMOTES.SYNC)
 local NOTICE = ReplicatedStorage:WaitForChild(Shared.REMOTES.NOTICE)
 local IMPACT = ReplicatedStorage:WaitForChild(Shared.REMOTES.IMPACT)
+local BANNER = ReplicatedStorage:WaitForChild(Shared.REMOTES.BANNER)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -3726,6 +4601,42 @@ local function showToast(text, kind)
 	toast.Visible = true
 	toastUntil = softClock + 3.2
 end
+
+-- ---------------------------------------------------------------- 대형 금빛 배너 (승급 · 잭팟 · 균열 · 어명)
+local banner = frame(root, "Banner", UDim2.new(0.5, -230, 0.34, 0), UDim2.new(0, 460, 0, 104), UI.bg2, 0.06)
+corner(banner, 16)
+banner.Visible = false
+local bannerStroke = Instance.new("UIStroke")
+bannerStroke.Color = UI.gold
+bannerStroke.Thickness = 2
+bannerStroke.Transparency = 0.1
+bannerStroke.Parent = banner
+local bannerTitle = label(banner, "Title", UDim2.new(0, 12, 0, 12), UDim2.new(1, -24, 0, 46), "", UI.gold, 34)
+bannerTitle.Font = Enum.Font.GothamBlack
+local bannerSub = label(banner, "Sub", UDim2.new(0, 12, 0, 58), UDim2.new(1, -24, 0, 34), "", UI.text, 18)
+bannerSub.TextWrapped = true
+local bannerUntil = 0
+
+local function showBanner(title, sub, style)
+	local accent = UI.gold
+	if style == "rift" then accent = Color3.fromRGB(255, 120, 140)
+	elseif style == "hook" then accent = Color3.fromRGB(255, 224, 160) end
+	bannerStroke.Color = accent
+	bannerTitle.TextColor3 = accent
+	bannerTitle.Text = title
+	bannerSub.Text = sub
+	banner.Visible = true
+	banner.Size = UDim2.new(0, 380, 0, 96)
+	banner.Position = UDim2.new(0.5, -190, 0.34, 0)
+	bannerUntil = softClock + 2.6
+	TweenService:Create(banner, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 460, 0, 104),
+		Position = UDim2.new(0.5, -230, 0.33, 0),
+	}):Play()
+end
+BANNER.OnClientEvent:Connect(function(title, sub, style)
+	showBanner(tostring(title or ""), tostring(sub or ""), tostring(style or "rank"))
+end)
 
 -- ---------------------------------------------------------------- 모달
 local modal = frame(root, "Modal", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 0.45)
@@ -4025,6 +4936,9 @@ RunService.Heartbeat:Connect(function(dt)
 	softClock = softClock + dt
 	if toast.Visible and softClock > toastUntil then
 		toast.Visible = false
+	end
+	if banner.Visible and softClock > bannerUntil then
+		banner.Visible = false
 	end
 	if skillCdShown > 0 then
 		skillCdShown = math.max(0, skillCdShown - dt)

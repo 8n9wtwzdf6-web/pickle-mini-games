@@ -1,7 +1,19 @@
-# 🏯 궁궐 신분상승 디펜스 v2 — Roblox Studio 판
+# 🏯 궁궐 신분상승 디펜스 V3 — Roblox Studio 판
 
-사파리판 「궁궐 신분상승 디펜스 v2」와 같은 게임 루프를 로블록스 스튜디오에서
+사파리판 「궁궐 신분상승 디펜스 V3」와 같은 게임 루프를 로블록스 스튜디오에서
 **파일 하나 열고 Play(F5)** 만으로 실행할 수 있게 만든 패키지입니다.
+
+## V3에서 새로 생긴 것 (도파민 · 15초 훅 · 4인 코옵)
+- **15초 훅**: 입장 직후 정문 앞(z≈445)에 무료 의병 1~3기 + 약화 좀비 5기 → 10~15초 안에 첫 처치·냥·EXP, 4초 뒤 1웨이브 자동 시작
+- **전선 압축 → 4방위 확장**: 1~3웨이브는 정문 한 곳, **4웨이브부터 동문·서문·북문**(뒷산 성곽 너머 내전 → 어좌) 동시 침공
+- **역병 균열**: 총공세 때 대광장·연못에 붉은 균열이 열리고 6~10기 돌발 스폰
+- **분열 귀신**(처치 시 소형 2기) · **황금 도깨비**(도주, 처치 시 목재·석재 대량) · **필드 구슬**(냥/10초 공속, 12stud 자동 획득)
+- **전투 RNG**: 아군 15% 치명타(2.5배, 주황 큰 숫자) · **번개 무당** 30% 확률 3기 연쇄 감전
+- **잭팟**: 소환 3% 전설 영웅(스탯 2배 + 금빛 오라) · 3기 합성 15% 1+1 대성공
+- **어명**: 웨이브 클리어마다 1개(4웨이브마다 하이리스크) — 피의 칙령(어좌 HP -20% / 공격력 +50%), 도박의 칙령(50% 금전 2배)
+- **금빛 배너**: 승급 · 잭팟 · 균열 · 어명 · **왕 등극 서버 전체 공지**
+- **4인 코옵**: 접속 순서대로 정문 좌 → 정문 우 → 동문 → 서문 자리를 나눠 맡고, 의병도 그 자리에 소환
+- `.rbxlx` 에 **05_Persistence**(저장·출석·협동 보너스)와 **07_UnitMerge**(3기 합성, `ScaleTo` 후 `WorldPivot`/`PivotTo` 로 발밑 y 보정) 포함
 
 ## 여는 방법
 1. `PalaceDefense-V2.rbxlx` 를 더블클릭 (또는 Roblox Studio → File → Open)
@@ -46,9 +58,14 @@ ServerScriptService/PalaceCore.lua          서버 공유 상태 · Remote · HU
 ServerScriptService/01_PalaceWorld.server.lua    5개 구역 월드 · 건설 터 45 · 노드 24 · 조명
 ServerScriptService/02_EconomyAndDefense.server.lua  경제 · 건설 · 유닛 · 웨이브 · 어좌 · 상점
 ServerScriptService/03_RankAndSkills.server.lua       신분 승급 · 전용 스킬 · 외형
-StarterPlayerScripts/04_PalaceClientHUD.client.lua    모바일/PC 공용 HUD
-PalaceDefense-V2.rbxlx                      위 6개 스크립트가 모두 들어 있는 플레이스 파일
+ServerScriptService/05_Persistence.server.lua          저장(DataStore) · 일일 출석 · 협동 보너스 · 첫 접속 의병
+ServerScriptService/07_UnitMerge.server.lua            같은 병종 3기 자동 합성(★3) + 15% 1+1 잭팟
+StarterPlayerScripts/04_PalaceClientHUD.client.lua    모바일/PC 공용 HUD + 대형 금빛 배너
+PalaceDefense-V2.rbxlx                      위 8개 스크립트가 모두 들어 있는 플레이스 파일
+tools/luau_check.py                         런타임 없이 문법·블록·연결(Core.hooks/Shared) 검사
+tools/stub_test.py                          LuaJIT 스텁으로 합성·지면 보정·어명 로직 헤드리스 테스트
+tools/build_rbxlx.py                        .lua 원본을 .rbxlx 안으로 다시 넣는 빌드 도구
 ```
 
-RemoteEvent 이름은 `PalaceAction`(클라→서버) · `PalaceSync`(서버→클라) · `PalaceNotice` 이며
+RemoteEvent 이름은 `PalaceAction`(클라→서버) · `PalaceSync`(서버→클라) · `PalaceNotice` · `PalaceBanner` 이며
 `PalaceShared.REMOTES` 한 곳에서만 정의합니다.

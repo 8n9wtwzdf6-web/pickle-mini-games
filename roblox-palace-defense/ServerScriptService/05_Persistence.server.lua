@@ -115,11 +115,19 @@ end
 
 local function starterUnits(player)
 	if not (Core.hooks and Core.hooks.spawnUnit) then return end
+	-- 4인 코옵: 접속 순서대로 정문 좌/우·동문·서문 자리에 배치된다
+	local post = Core.postFor and Core.postFor(player)
+	local px, pz = 0, 440
+	if post then px, pz = post.x, post.z end
 	local offsets = { -10, 0, 10 }
 	for _, ox in ipairs(offsets) do
-		Core.hooks.spawnUnit("uibyeong", ox, 440, { x = ox, z = 430 }, player)
+		Core.hooks.spawnUnit("uibyeong", px + ox, pz + 8, { x = px + ox, z = pz }, player)
 	end
-	Core.notify(player, "의병 3명이 함께합니다! 위의 [웨이브 시작]을 눌러 첫 전투를 해보세요", "info")
+	if post then
+		Core.notify(player, "의병 3명이 " .. post.name .. " 영지에 함께합니다! 4인이 자리를 나눠 어좌를 지킵니다", "info")
+	else
+		Core.notify(player, "의병 3명이 함께합니다! 위의 [웨이브 시작]을 눌러 첫 전투를 해보세요", "info")
+	end
 end
 
 local function onPlayerAdded(player)

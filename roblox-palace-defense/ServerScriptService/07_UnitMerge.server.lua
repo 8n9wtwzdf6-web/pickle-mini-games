@@ -19,10 +19,23 @@ local MUL = { 1, 3.3, 10.9 }
 local SIZE = { 1, 1.2, 1.4 }
 local STAR_COLOR = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 210, 255), Color3.fromRGB(255, 214, 90) }
 
-local function tFor(kind, star)
+local function tFor(kind, star, legend)
 	local base = Shared.UNITS[kind]
-	if star <= 1 then return base end
-	return setmetatable({ atk = base.atk * MUL[star] }, { __index = base })
+	local mul = MUL[star] * (legend and 2 or 1)
+	if star <= 1 and not legend then return base end
+	return setmetatable({ atk = base.atk * mul }, { __index = base })
+end
+
+-- ScaleTo 뒤 발밑(y)이 어긋나지 않도록 월드 피벗을 원래 자리로 되돌린다.
+-- (모델 원점 Root 가 발밑에 있어도 파츠 구성·1차 피벗에 따라 y 가 틀어질 수 있다)
+local function scaleOnGround(model, factor)
+	if not model or not model.PrimaryPart then return false end
+	local pivot = model:GetPivot()
+	local ok = pcall(function() model:ScaleTo(model:GetScale() * factor) end)
+	if not ok then return false end
+	model.WorldPivot = CFrame.new(pivot.Position) * (pivot - pivot.Position)
+	model:PivotTo(pivot)
+	return true
 end
 
 local function setStarMarks(u, star)
@@ -54,11 +67,24 @@ local function merge(a, b, c)
 	end
 	local base = Shared.UNITS[a.kind]
 	a.star = star
-	a.t = tFor(a.kind, star)
-	a.maxHp = base.hp * MUL[star]
+	a.t = tFor(a.kind, star, a.legend)
+	a.maxHp = base.hp * MUL[star] * (a.legend and 2 or 1)
 	a.hp = a.maxHp
-	pcall(function() a.model:ScaleTo(a.model:GetScale() * SIZE[star] / SIZE[star - 1]) end)
+	scaleOnGround(a.model, SIZE[star] / SIZE[star - 1])
 	pcall(setStarMarks, a, star)
+	-- V3 잭팟: 15% 확률로 1+1 대성공 (같은 병종 1기 추가 소환)
+	if math.random() < ((Shared.CFG and Shared.CFG.MERGE_JACKPOT) or 0.15) and a.owner and Core.hooks.spawnUnit then
+		local bonus = Core.hooks.spawnUnit(a.kind, a.x + 7, a.z + 7, { x = a.x + 7, z = a.z + 7 }, a.owner)
+		if bonus then
+			bonus.star = star
+			bonus.legend = a.legend
+			bonus.t = tFor(a.kind, star, a.legend)
+			bonus.maxHp = base.hp * MUL[star] * (a.legend and 2 or 1)
+			bonus.hp = bonus.maxHp
+			scaleOnGround(bonus.model, SIZE[star])
+			if Core.hooks.banner then Core.hooks.banner("1+1 대성공!", (base.name or a.kind) .. " ★" .. star .. " 1기 추가 소환", "jackpot") end
+		end
+	end
 	if Core.hooks and Core.hooks.burst then
 		Core.hooks.burst(a.x, 4, a.z, STAR_COLOR[star], 24, 9)
 	end

@@ -1,0 +1,209 @@
+--[[ ============================================================
+  05_Persistence  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "05_Persistence"  (01~03 뒤에 실행)
+
+  재방문 · 협동 · 첫 30초 보완
+    · 진행도 저장 (신분·금전·목재·석재·경험치·처치·최고 웨이브)  — DataStore
+    · 일일 출석 보상 (연속 7일 스트릭, 7일차 보너스)
+    · 협동 웨이브 클리어 보너스 (2인 이상 접속 시)
+    · 첫 접속 스타터 의병 3기 + 안내
+    · 순위표(leaderstats): 신분 · 처치 · 최고웨이브
+  Studio 에서는 [Game Settings → Security → Enable Studio Access to API Services] 를 켜야 저장이 된다.
+  저장 실패(오프라인 등) 시 그 판은 저장하지 않아 기존 데이터를 덮어쓰지 않는다.
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local STORE = DataStoreService:GetDataStore("PalaceDefenseV2_Save")
+local DAY = 86400
+local AUTOSAVE = 60
+local COOP_BONUS_PER_WAVE = 30   -- 웨이브 번호 × 이 값 × (접속자 수 − 1) 냥
+
+local session = {}   -- [player] = { data = table, canSave = bool }
+
+local function key(p) return "u_" .. p.UserId end
+
+local function retry(fn)
+	for i = 1, 4 do
+		local ok, res = pcall(fn)
+		if ok then return true, res end
+		task.wait(1.5 * i)
+	end
+	return false, nil
+end
+
+local function snapshot(player, pd, data)
+	return {
+		v = 1,
+		rank = pd.rank or 0,
+		money = pd.money or 0,
+		exp = pd.exp or 0,
+		wood = pd.wood or 0,
+		stone = pd.stone or 0,
+		kills = pd.kills or 0,
+		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
+		lastDay = data.lastDay,
+		streak = data.streak or 0,
+	}
+end
+
+local function save(player)
+	local s = session[player]
+	local pd = s and s.pd
+	if not s or not s.canSave or not pd then return end
+	local snap = snapshot(player, pd, s.data)
+	s.data.bestWave = snap.bestWave
+	retry(function()
+		STORE:UpdateAsync(key(player), function() return snap end)
+	end)
+end
+
+local function waitPlayerData(player)
+	for _ = 1, 100 do
+		if not player.Parent then return nil end
+		local pd = Core.playerData[player]
+		if pd then return pd end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+local function setupLeaderstats(player)
+	local f = Instance.new("Folder")
+	f.Name = "leaderstats"
+	local function iv(name)
+		local v = Instance.new("IntValue"); v.Name = name; v.Parent = f; return v
+	end
+	local rankV, killV, waveV = iv("신분"), iv("처치"), iv("최고웨이브")
+	f.Parent = player
+	task.spawn(function()
+		while player.Parent do
+			local pd, s = Core.playerData[player], session[player]
+			if pd then
+				rankV.Value = (pd.rank or 0) + 1
+				killV.Value = pd.kills or 0
+				waveV.Value = math.max(pd.bestWave or 0, s and s.data.bestWave or 0, Core.world.wave or 0)
+			end
+			task.wait(5)
+		end
+	end)
+end
+
+local function dailyReward(player, pd, data)
+	local today = os.time() // DAY
+	if data.lastDay == today then return end
+	if data.lastDay == today - 1 then
+		data.streak = (data.streak % 7) + 1
+	else
+		data.streak = 1
+	end
+	data.lastDay = today
+	local n = data.streak
+	local money, wood, stone = 100 + 40 * n, 4 * n, 2 * n
+	if n == 7 then money, wood, stone = money + 400, wood + 20, stone + 15 end
+	pd.money += money
+	pd.wood += wood
+	pd.stone += stone
+	Core.notify(player, ("출석 %d일차! +%d냥 · 목재 %d · 석재 %d%s"):format(n, money, wood, stone,
+		n == 7 and " (7일 연속 보너스!)" or " — 내일도 오면 보상이 커집니다"), "gold")
+end
+
+local function starterUnits(player)
+	if not (Core.hooks and Core.hooks.spawnUnit) then return end
+	local offsets = { -10, 0, 10 }
+	for _, ox in ipairs(offsets) do
+		Core.hooks.spawnUnit("uibyeong", ox, 440, { x = ox, z = 430 }, player)
+	end
+	Core.notify(player, "의병 3명이 함께합니다! 위의 [웨이브 시작]을 눌러 첫 전투를 해보세요", "info")
+end
+
+local function onPlayerAdded(player)
+	local pd = waitPlayerData(player)
+	if not pd then return end
+
+	local data, canSave = nil, false
+	local ok, res = retry(function() return STORE:GetAsync(key(player)) end)
+	if ok then
+		canSave = true
+		data = res
+	end
+	local isNew = ok and data == nil
+	data = data or {}
+	session[player] = { data = data, canSave = canSave, pd = pd }
+
+	if data.v then
+		pd.rank = math.clamp(data.rank or 0, 0, (Shared.MAX_RANK or 5) - 1)
+		pd.money = data.money or pd.money
+		pd.exp = data.exp or pd.exp
+		pd.wood = data.wood or pd.wood
+		pd.stone = data.stone or pd.stone
+		pd.kills = data.kills or 0
+		pd.bestWave = data.bestWave or 0
+	end
+	if not ok then
+		Core.notify(player, "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "warn")
+	end
+
+	setupLeaderstats(player)
+	task.delay(1.6, function()
+		if not player.Parent then return end
+		if Core.hooks and Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
+		Core.syncPlayer(player)
+		if canSave then
+			if isNew then starterUnits(player) end
+			dailyReward(player, pd, data)
+			Core.syncPlayer(player)
+		end
+	end)
+end
+
+Players.PlayerAdded:Connect(function(p) task.spawn(onPlayerAdded, p) end)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
+
+Players.PlayerRemoving:Connect(function(player)
+	-- 02 의 PlayerRemoving 이 Core.playerData 를 먼저 지우므로, 로드 때 잡아 둔 session.pd 로 저장한다
+	save(player)
+	session[player] = nil
+end)
+
+game:BindToClose(function()
+	for _, p in ipairs(Players:GetPlayers()) do task.spawn(save, p) end
+	task.wait(3)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(AUTOSAVE)
+		for _, p in ipairs(Players:GetPlayers()) do task.spawn(save, p) end
+	end
+end)
+
+-- 협동 웨이브 클리어 보너스: waveOn 이 true → false 로 바뀌고 실패(retry)가 아닐 때
+task.spawn(function()
+	local was = false
+	while true do
+		task.wait(0.5)
+		local on = Core.world.waveOn and true or false
+		if was and not on and not Core.world.retry then
+			local list = Players:GetPlayers()
+			if #list >= 2 then
+				local bonus = (Core.world.wave or 1) * COOP_BONUS_PER_WAVE * (#list - 1)
+				for _, p in ipairs(list) do
+					local pd = Core.playerData[p]
+					if pd then
+						pd.money += bonus
+						Core.notify(p, ("협동 클리어 보너스 +%d냥 (%d명 참여)"):format(bonus, #list), "gold")
+					end
+				end
+			end
+		end
+		was = on
+	end
+end)
+
+print("[PalaceDefense] 05_Persistence 시작 — 저장 · 출석 · 협동 보너스")

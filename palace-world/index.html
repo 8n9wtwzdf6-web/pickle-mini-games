@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1a1410">
@@ -99,10 +100,15 @@
   #expOuter{margin-top:4px;height:5px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden;position:relative;}
   #expFill{height:100%;width:0%;background:linear-gradient(90deg,#2f6f8c,#65c6d8 60%,#b8f0ea);transition:width .2s;}
   #expTxt{position:absolute;right:2px;top:-11px;font-size:7.5px;color:#9fd7e3;font-weight:800;letter-spacing:.02em;}
+  #synRow{display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:wrap;}
+  .schip{font-size:8px;font-weight:800;color:#ffe6b3;background:rgba(130,88,34,.45);border:1px solid rgba(255,205,120,.35);border-radius:5px;padding:1.5px 5px;cursor:pointer;}
+  .schip.on{background:rgba(46,120,96,.55);border-color:rgba(140,240,210,.55);color:#d7fff2;}
+  .augCard{cursor:pointer;transition:transform .12s,border-color .15s,background .15s;}
+  .augCard:hover{border-color:rgba(255,220,140,.75);background:rgba(255,220,170,.12);}
 
   /* ---------- 좌상단: 구역 정보 ---------- */
   #topLeft{
-    position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 86px);
+    position:absolute;left:8px;top:calc(env(safe-area-inset-top) + 102px);
     width:158px;display:flex;flex-direction:column;gap:5px;z-index:7;
   }
   #zonePanel{padding:6px 9px 7px;border-color:rgba(231,189,116,.4);}
@@ -134,7 +140,7 @@
 
   /* ---------- 우상단: 미니맵 ---------- */
   #mapWrap{
-    position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 86px);
+    position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 102px);
     width:104px;height:104px;padding:4px;z-index:7;border-radius:14px;
     border-color:rgba(231,189,116,.38);
   }
@@ -146,14 +152,16 @@
 
   /* ---------- 가이드 배너 ---------- */
   #guide{
-    position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 198px);
+    position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 214px);
     z-index:8;display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:11px;
     background:linear-gradient(100deg,rgba(58,40,18,.95),rgba(34,24,14,.9));
     border:1px solid rgba(255,200,120,.5);
     box-shadow:0 10px 26px -18px #000, inset 0 1px 0 rgba(255,225,170,.16);
     transition:opacity .25s, transform .25s;
   }
-  #guide.off{opacity:0;transform:translateV(-6px);pointer-events:none;}
+  #guide.off{opacity:0;transform:translateY(-6px);pointer-events:none;}
+  #guideClose{flex:none;width:22px;height:24px;border-radius:7px;border:1px solid rgba(231,189,116,.3);background:rgba(0,0,0,.28);color:#d9c4a0;font-size:10px;font-weight:900;cursor:pointer;padding:0;}
+  #hitFlash{position:absolute;inset:0;pointer-events:none;z-index:11;opacity:0;box-shadow:inset 0 0 68px 18px rgba(210,32,20,.78);transition:opacity .08s linear;}
   #guide .gi{font-size:15px;flex:none;filter:drop-shadow(0 1px 3px #000);}
   #guide .gt{font-size:10px;line-height:1.42;color:#f6e6ca;letter-spacing:-.2px;flex:1 1 auto;}
   #guide .gt b{color:#ffd98a;}
@@ -400,10 +408,10 @@
   @media (min-width:900px){
     #hpStrip{left:16px;right:auto;width:660px;top:14px;height:34px;}
     #statStrip{left:16px;right:auto;width:660px;top:54px;}
-    #topLeft{width:196px;left:16px;top:104px;}
+    #topLeft{width:196px;left:16px;top:122px;}
     #zoneName{font-size:15.5px;}
     #mapWrap{width:150px;height:150px;right:16px;top:14px;}
-    #guide{left:16px;right:auto;width:660px;top:210px;}
+    #guide{left:16px;right:auto;width:660px;top:228px;}
     #joy{width:126px;height:126px;left:20px;bottom:24px;}
     #acts{right:18px;bottom:24px;}
     #toolbar{right:16px;bottom:186px;}
@@ -444,6 +452,7 @@
     <button id="rankBtn">승급</button>
   </div>
   <div id="expOuter"><div id="expFill"></div><span id="expTxt">0 EXP</span></div>
+  <div id="synRow"></div>
 </div>
 
 <div id="topLeft">
@@ -456,6 +465,7 @@
     <button class="lchip on" data-light="golden" title="황금빛 노을">🌅</button>
     <button class="lchip" data-light="day" title="맑은 낮">☀️</button>
     <button class="lchip" data-light="night" title="야간 초롱불">🌙</button>
+    <button class="lchip" id="bSound" title="효과음 켜기/끄기">🔊</button>
   </div>
 </div>
 
@@ -468,7 +478,10 @@
   <span class="gi" id="guideIc">🏗️</span>
   <span class="gt" id="guideTx">가까운 건설 터로 이동해 첫 주점을 세우세요!</span>
   <button id="guideBtn">안내</button>
+  <button id="guideClose" title="안내 닫기">✕</button>
 </div>
+
+<div id="hitFlash"></div>
 
 <div id="toastWrap"></div>
 
@@ -533,6 +546,19 @@
 <script>
 "use strict";
 (function(){
+function showFatalErr(msg){
+  var e = document.getElementById('err');
+  var v = document.getElementById('veil');
+  if (v) v.classList.add('hide');
+  if (e) { e.style.display = 'block'; e.textContent = msg; }
+}
+window.addEventListener('error', function(ev){
+  if (ev && ev.message && !window.__palaceReady) showFatalErr('실행 오류: ' + ev.message);
+});
+if (typeof THREE === 'undefined') {
+  showFatalErr('3D 엔진(Three.js)을 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 새로고침 해주세요.');
+  return;
+}
 /* =========================================================================
    궁궐 월드 3D — core: 렌더러 · 하늘 · 조명 · 텍스처 · 재질 · 배칭
    ========================================================================= */
@@ -2603,6 +2629,10 @@ function supportAt(x, z, feetY) {
   return best;
 }
 function movePlayer(dt) {
+  if (modalOpen) {
+    player.speed = 0; player.moving = false; jumpQueued = false;
+    return;
+  }
   var ix = 0, iz = 0;
   if (joy.active) { ix += joy.x; iz += -joy.y; }
   if (keys['KeyW'] || keys['ArrowUp']) iz += 1;
@@ -3003,10 +3033,7 @@ requestAnimationFrame(function () {
   }, 260);
 });
 
-document.getElementById('startBtn').addEventListener('click', function () {
-  document.getElementById('intro').classList.add('hide');
-  camDistTarget = 15;
-});
+window.__palaceReady = true;
 /* =========================================================================
    궁궐 신분상승 디펜스 v2 — game
    영지 건설 터 · 자원 채집 · 6종 건물 · 소환 유닛 · 좀비/요괴 웨이브 ·
@@ -3136,7 +3163,8 @@ var G = {
   kills: 0, built: 0, cleared: 0,
   skillCd: 0, gatherCd: 0,
   started: false, guideStep: 0, hudT: 0, flash: 0, firstWaveDone: false,
-  hwachaGold: 0
+  soundOn: true, guideDismissed: false, kingCelebrated: false, victory10: false,
+  playerAtkCd: 0, augs: {}, meta: { bestWave: 0, totalKills: 0, kingCount: 0 }
 };
 
 /* ---------------------------------------------------------- 2. 건설 터 */
@@ -3288,7 +3316,60 @@ function refreshNodes() {
   }
 }
 
-/* ---------------------------------------------------------- 4. 재화 */
+/* ---------------------------------------------------------- 4. 재화 · 공적 · 증강 */
+(function loadMeta(){
+  try {
+    var raw = localStorage.getItem('palace_def_meta_v2');
+    if (raw) {
+      var d = JSON.parse(raw);
+      if (d && typeof d === 'object') {
+        G.meta.bestWave = d.bestWave || 0;
+        G.meta.totalKills = d.totalKills || 0;
+        G.meta.kingCount = d.kingCount || 0;
+      }
+    }
+  } catch (e) {}
+  if (G.meta.kingCount > 0) G.money += 60 * Math.min(5, G.meta.kingCount);
+})();
+function saveMeta(){
+  try { localStorage.setItem('palace_def_meta_v2', JSON.stringify(G.meta)); } catch (e) {}
+}
+var AUGMENTS = [
+  { id: 'interest', ic: '🍶', nm: '주점 이자 증액', ds: '웨이브 클리어 시 보유 금전 이자 +5%p' },
+  { id: 'fireball', ic: '🔥', nm: '화차 화염탄', ds: '화차·포수 공격력 +35% 및 폭발 반경 증가' },
+  { id: 'barrier',  ic: '🛡️', nm: '어좌 결계', ds: '어좌 최대 HP +250 및 즉시 200 회복' },
+  { id: 'command',  ic: '⚔️', nm: '맹장 지휘', ds: '지휘 오라 반경 +8m · 오라 내 아군 공격력 +20%' },
+  { id: 'pierce',   ic: '🏹', nm: '관통 화살', ds: '궁수·망루 공격력 +35%' },
+  { id: 'worker',   ic: '🪵', nm: '억척 일꾼', ds: '채집량 +3 및 건설·업그레이드 비용 15% 할인' },
+  { id: 'talisman', ic: '⚡', nm: '벼락 부적', ds: '신분 스킬 재사용 대기시간 25% 단축' },
+  { id: 'reinforce',ic: '🏯', nm: '긴급 증원', ds: '정전 앞에 창병·포수 정예 2기 즉시 소환' }
+];
+function augLv(id) { return G.augs[id] || 0; }
+function effCost(cost) {
+  var disc = Math.max(0.55, 1 - 0.15 * augLv('worker'));
+  return [Math.round(cost[0] * disc), Math.round(cost[1] * disc), Math.round(cost[2] * disc)];
+}
+function calcSynergies() {
+  var c = { uibyeong: 0, changbyeong: 0, gungsu: 0, posu: 0, hwacha: 0, geumwi: 0 };
+  for (var i = 0; i < UNITS.length; i++) if (!UNITS[i].dead) c[UNITS[i].kind] = (c[UNITS[i].kind] || 0) + 1;
+  return {
+    archer: c.gungsu >= 3,
+    militia: c.uibyeong >= 1 && c.changbyeong >= 1,
+    royal: c.hwacha >= 1 || c.geumwi >= 1,
+    counts: c
+  };
+}
+var playerAuraRing = (function(){
+  var m = new THREE.Mesh(
+    new THREE.RingGeometry(0.92, 1.0, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  );
+  m.position.y = 0.15;
+  scene.add(m);
+  return m;
+})();
+function auraRadius() { return 20 + G.rank * 3 + augLv('command') * 8; }
+function auraAtkBonus() { return [0, 0.10, 0.20, 0.30, 0.45][G.rank] + augLv('command') * 0.20; }
 function gainMul() {
   var m = 1;
   if (G.vip > 0) m *= 2;
@@ -3305,12 +3386,14 @@ function addExp(n) {
   G.exp += n * gainMul();
 }
 function spend(cost) {
-  if (G.money < cost[0] || G.wood < cost[1] || G.stone < cost[2]) return false;
-  G.money -= cost[0]; G.wood -= cost[1]; G.stone -= cost[2];
+  var c = effCost(cost);
+  if (G.money < c[0] || G.wood < c[1] || G.stone < c[2]) return false;
+  G.money -= c[0]; G.wood -= c[1]; G.stone -= c[2];
   return true;
 }
 function canPay(cost) {
-  return G.money >= cost[0] && G.wood >= cost[1] && G.stone >= cost[2];
+  var c = effCost(cost);
+  return G.money >= c[0] && G.wood >= c[1] && G.stone >= c[2];
 }
 
 /* ---------------------------------------------------------- 5. 구조물 메시 */
@@ -3442,6 +3525,40 @@ function structGeo(type, lv) {
 }
 
 /* ---------------------------------------------------------- 6. 건물 */
+var SFX = (function(){
+  var ctx = null;
+  function ensure(){
+    if (!G.soundOn) return null;
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ctx = new AC(); } catch(e) { return null; }
+    }
+    if (ctx.state === 'suspended') ctx.resume().catch(function(){});
+    return ctx;
+  }
+  function tone(freq, dur, type, vol, slide){
+    var c = ensure(); if (!c) return;
+    var now = c.currentTime;
+    var osc = c.createOscillator();
+    var gain = c.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slide), now + dur);
+    gain.gain.setValueAtTime(vol || 0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain); gain.connect(c.destination);
+    osc.start(now); osc.stop(now + dur);
+  }
+  return {
+    unlock: ensure,
+    build: function(){ tone(280, 0.09, 'triangle', 0.09, 440); setTimeout(function(){ tone(440, 0.12, 'triangle', 0.08, 620); }, 70); },
+    gather: function(){ tone(210, 0.07, 'square', 0.05, 140); },
+    rank: function(){ tone(392, 0.14, 'triangle', 0.1, 523); setTimeout(function(){ tone(523, 0.16, 'triangle', 0.1, 784); }, 110); },
+    skill: function(){ tone(520, 0.22, 'sawtooth', 0.07, 190); },
+    wave: function(){ tone(165, 0.25, 'sawtooth', 0.08, 110); }
+  };
+})();
 var BLDS = [];
 
 function placeBuilding(pad, type) {
@@ -3456,12 +3573,18 @@ function placeBuilding(pad, type) {
   var b = {
     type: type, pad: pad, lv: lv, mesh: mesh,
     x: pad.x, z: pad.z, y: pad.y,
-    prodT: 0, unitT: 3, kills: 0, spawnCd: 0
+    prodT: 0, unitT: 3, kills: 0, spawnCd: 0, towerSpec: 'normal'
   };
   pad.bld = b;
   BLDS.push(b);
   solid(pad.x, pad.z, 9.5, 9.5, pad.y + 8, pad.y);
+  if (Math.abs(player.x - pad.x) < 5.6 && Math.abs(player.z - pad.z) < 5.6) {
+    player.z = pad.z + 6.8;
+    player.y = pad.y;
+    player.vy = 0;
+  }
   G.built++;
+  SFX.build();
   updatePadRings();
   burst(pad.x, pad.y + 1.5, pad.z, 0xffd28a, 26, 7);
   addExp(15);
@@ -3492,6 +3615,7 @@ function removeBuilding(b) {
   b.pad.bld = null;
   var idx = BLDS.indexOf(b);
   if (idx >= 0) BLDS.splice(idx, 1);
+  G.built = Math.max(0, G.built - 1);
   /* 충돌체 제거 */
   for (var i = COLL.length - 1; i >= 0; i--) {
     var c = COLL[i];
@@ -3506,6 +3630,11 @@ function atkBuffMul() {
   for (var i = 0; i < BLDS.length; i++) if (BLDS[i].type === 'smith') m += 0.25 * BLDS[i].lv;
   if (G.atkBuff > 0) m += 0.6;
   return m;
+}
+function defBuffMul() {
+  var bonus = 0;
+  for (var i = 0; i < BLDS.length; i++) if (BLDS[i].type === 'smith') bonus += 0.25 * BLDS[i].lv;
+  return 1 / (1 + bonus);
 }
 
 /* ---------------------------------------------------------- 7. 액터 지오메트리 */
@@ -3665,7 +3794,7 @@ function enemyGeo(kind) {
 var UNITS = [];
 var UNIT_CAP = 30;
 
-function spawnUnit(kind, x, z, home) {
+function spawnUnit(kind, x, z, home, ownerPadId) {
   if (UNITS.length >= UNIT_CAP) { toast('유닛이 가득 찼습니다', 'red'); return null; }
   var t = UT[kind];
   var mesh = new THREE.Mesh(unitGeo(kind), MAT_ACTOR);
@@ -3679,7 +3808,8 @@ function spawnUnit(kind, x, z, home) {
   var u = {
     kind: kind, t: t, mesh: mesh, x: x, z: z, y: 0,
     hp: t.hp, maxHp: t.hp, cd: Math.random() * 0.6, target: null,
-    home: guard, base: h0, dead: false, bob: Math.random() * 6, yaw: 0
+    home: guard, base: h0, ownerPadId: ownerPadId === undefined ? -1 : ownerPadId,
+    dead: false, bob: Math.random() * 6, yaw: 0
   };
   UNITS.push(u);
   burst(x, 1.2, z, 0x9ad8ff, 12, 4);
@@ -3699,6 +3829,8 @@ function unitNearestEnemy(u, range) {
 
 function updateUnits(dt) {
   var buff = atkBuffMul();
+  var syn = calcSynergies();
+  var aRad = auraRadius(), aBonus = auraAtkBonus();
   var throneHit = false;
   for (var q = 0; q < ENEMIES.length; q++) { if (!ENEMIES[q].dead && ENEMIES[q].atThrone) { throneHit = true; break; } }
   for (var i = UNITS.length - 1; i >= 0; i--) {
@@ -3709,7 +3841,8 @@ function updateUnits(dt) {
       continue;
     }
     var t = u.t;
-    u.cd -= dt;
+    var cdScale = syn.royal ? 0.85 : 1.0;
+    u.cd -= dt / cdScale;
     u.bob += dt * 6;
     var tg = unitNearestEnemy(u, throneHit ? 4000 : 300);
     /* 집에서 너무 멀어지면 귀환 (어좌 피격 중에는 총력 방어) */
@@ -3750,12 +3883,18 @@ function updateUnits(dt) {
         DBG.att = (DBG.att || 0) + 1;
         u.cd = t.cd;
         u.yaw = Math.atan2(dx, dz);
+        var uMul = buff * (u.elite ? 1.55 : 1);
+        if (Math.hypot(u.x - player.x, u.z - player.z) <= aRad) uMul *= (1 + aBonus);
+        if (u.kind === 'gungsu' && (syn.archer || augLv('pierce') > 0)) uMul *= (1 + (syn.archer ? 0.25 : 0) + 0.35 * augLv('pierce'));
+        if (u.kind === 'hwacha' || u.kind === 'posu') uMul *= (1 + 0.35 * augLv('fireball'));
+        var aoeR = t.aoe || 0;
+        if (aoeR > 0 && augLv('fireball') > 0) aoeR += 2 * augLv('fireball');
         if (t.ranged) {
-          fireProjectile(u.x, 1.7, u.z, tg, t.atk * buff, t.aoe || 0,
+          fireProjectile(u.x, 1.7, u.z, tg, t.atk * uMul, aoeR,
             u.kind === 'hwacha' ? 'rocket' : u.kind === 'posu' ? 'cannon' : 'arrow');
         } else {
-          damageEnemy(tg, t.atk * buff);
-          crescentFx(u.x, 1.2, u.z, u.yaw, t.rng, 0x6fffe0, 0);
+          damageEnemy(tg, t.atk * uMul);
+          crescentFx(u.x, 1.2, u.z, u.yaw, t.rng, u.elite ? 0xffd26a : 0x6fffe0, 0);
           burst(tg.x, 1.2, tg.z, 0x8fffe8, 9, 7);
         }
       }
@@ -3870,10 +4009,13 @@ function startWave() {
   if (G.waveOn) return false;
   G.wave++;
   G.waveOn = true;
+  if (G.wave > G.meta.bestWave) { G.meta.bestWave = G.wave; saveMeta(); }
+  setLight('night');
   resetBarricades();
   G.spawnQ = makeWave(G.wave);
   G.spawnT = 0.4;
   G.cd = 0;
+  SFX.wave();
   toast('웨이브 ' + G.wave + (G.wave >= 5 ? ' · 정문 · 동문 · 서문 동시 습격!' : ' · 정문 습격!'), 'red');
   if (G.guideStep < 3) setGuide(3);
   return true;
@@ -3898,7 +4040,7 @@ function spawnEnemy(kind, routeIdx, parent, offset) {
     hp: t.hp * wf, maxHp: t.hp * wf, atk: t.atk * (1 + level * 0.10),
     route: ROUTES[routeIdx], lane: routeIdx, rp: parent ? parent.rp : 1, cd: 0, dead: false,
     atThrone: parent ? parent.atThrone : false, escort: parent ? 4 : 0,
-    yaw: 0, bob: Math.random() * 6, flash: 0, scale: sc, special: 3.5, summons: 0, trail: 0
+    yaw: 0, bob: Math.random() * 6, flash: 0, slowT: 0, scale: sc, special: 3.5, summons: 0, trail: 0
   };
   if (kind === 'zombie' || kind === 'wisp' || kind === 'boss') {
     if (!AURA_MATS[kind]) AURA_MATS[kind] = glowMat(t.color, 0.49);
@@ -3935,6 +4077,7 @@ function damageEnemy(e, dmg) {
     addMoney(Math.round(g));
     addExp(e.t.exp);
     G.kills++;
+    G.meta.totalKills++;
     burst(e.x, 1.3 * e.scale, e.z, 0xffc061, e.kind === 'boss' ? 40 : 12, e.kind === 'boss' ? 9 : 5);
     if (e.kind === 'boss') { toast('창귀 대장 처치! +' + Math.round(g) + '냥', 'gold'); }
   }
@@ -3942,9 +4085,12 @@ function damageEnemy(e, dmg) {
 
 function damageUnit(u, dmg) {
   if (u.dead) return;
-  u.hp -= dmg;
+  var syn = calcSynergies();
+  var synDef = (syn.militia && (u.kind === 'uibyeong' || u.kind === 'changbyeong')) ? 0.85 : 1.0;
+  var realDmg = dmg * defBuffMul() * synDef;
+  u.hp -= realDmg;
   u.flash = 0.15;
-  combatText(u.x, 3.1, u.z, Math.round(dmg), '#ffa28d');
+  combatText(u.x, 3.1, u.z, Math.round(realDmg), '#ffa28d');
   if (u.hp <= 0) {
     u.dead = true;
     burst(u.x, 1.2, u.z, 0xff8a6a, 10, 4);
@@ -4011,6 +4157,8 @@ function updateEnemies(dt) {
     e.cd -= dt;
     e.bob += dt * 5.5;
     e.flash = Math.max(0, e.flash - dt);
+    e.slowT = Math.max(0, (e.slowT || 0) - dt);
+    var eSpd = e.t.spd * (e.slowT > 0 ? 0.58 : 1);
     e.special -= dt;
     e.escort = Math.max(0, e.escort - dt);
     var reach = e.t.range || 3.4;
@@ -4029,8 +4177,8 @@ function updateEnemies(dt) {
       var dx = target.x - e.x, dz = target.z - e.z, d = Math.hypot(dx, dz);
       if (d > 0.01) e.yaw = Math.atan2(dx, dz);
       if (d > (tu ? reach : Math.min(5, reach))) {
-        e.x += dx / d * e.t.spd * dt;
-        e.z += dz / d * e.t.spd * dt;
+        e.x += dx / d * eSpd * dt;
+        e.z += dz / d * eSpd * dt;
       } else if (e.cd <= 0) {
         e.cd = e.t.cd;
         if (!tu) hitBarricade(b, e);
@@ -4050,8 +4198,8 @@ function updateEnemies(dt) {
         if (dist < 5) {
           if (++e.rp >= e.route.length) e.atThrone = true;
         } else {
-          e.x += rx / dist * e.t.spd * dt;
-          e.z += rz / dist * e.t.spd * dt;
+          e.x += rx / dist * eSpd * dt;
+          e.z += rz / dist * eSpd * dt;
           e.yaw = Math.atan2(rx, rz);
         }
       }
@@ -4098,7 +4246,8 @@ var SHOT_TYPES = {
   arrow:  { color: 0xffe7ad, speed: 66 },
   rocket: { color: 0xff8836, speed: 55 },
   cannon: { color: 0xffce9f, speed: 76 },
-  poison: { color: 0xbcfa49, speed: 34 }
+  poison: { color: 0xbcfa49, speed: 34 },
+  ice:    { color: 0x76e5ff, speed: 70 }
 };
 
 (function initShots() {
@@ -4294,6 +4443,10 @@ function hitProjectile(p) {
     });
     impactFx(p.tx, p.tz, r * 1.55, p.color, p.kind === 'cannon' ? 0.31 : 0.38);
     if (p.kind === 'rocket') addZone('fire', p.tx, p.tz, r, 2.6, p.dmg * 0.12);
+  } else if (p.kind === 'ice' && alive) {
+    damageEnemy(t, p.dmg);
+    t.slowT = Math.max(t.slowT || 0, 3.2);
+    burst(p.tx, p.ty, p.tz, 0x76e5ff, 9, 5);
   } else if (alive) {
     damageEnemy(t, p.dmg);
     burst(p.tx, p.ty, p.tz, p.color, 6, 5);
@@ -4449,8 +4602,15 @@ function doRankUp(silent) {
   if (!silent) { G.money -= nx.m; }
   G.rank++;
   applyRankLook();
+  SFX.rank();
   burst(player.x, 2, player.z, 0xffe08a, 40, 9);
   toast(nx.ic + ' ' + nx.n + '(으)로 승급!', 'gold');
+  if (G.rank === 4 && !G.kingCelebrated) {
+    G.kingCelebrated = true;
+    G.meta.kingCount++;
+    saveMeta();
+    toast('👑 마침내 왕좌에 올랐습니다! 금룡 천뢰로 궁궐을 수호하세요!', 'gold');
+  }
   var sk = RANKS[G.rank].sk;
   document.getElementById('skillIc').textContent = sk.ic;
   document.getElementById('skillLb').textContent = sk.nm;
@@ -4624,7 +4784,8 @@ function useSkill() {
     impactFx(x, z, 25, 0xffd24a, 0.48);
     toast('금룡 천뢰! ' + swept + '기 강타 · 금위군 ' + guards + '기 · 공격력 +60%', 'gold');
   }
-  G.skillCd = sk.cd;
+  SFX.skill();
+  G.skillCd = sk.cd * Math.max(0.4, 1 - 0.25 * augLv('talisman'));
   return true;
 }
 
@@ -4646,7 +4807,19 @@ function hud() {
   el('hpTxt').textContent = Math.max(0, Math.round(G.throneHp)) + ' / ' + G.throneMax;
   el('waveTag').textContent = 'WAVE ' + Math.max(1, G.wave);
   el('foeTag').textContent = '☠ ' + ENEMIES.length;
-  el('waveBtn').textContent = G.waveOn ? ('진행 ' + ENEMIES.length + '/' + (ENEMIES.length + G.spawnQ.length)) : (G.cd > 0 ? ('▶ ' + Math.ceil(G.cd) + '초') : '▶ 시작');
+  el('waveBtn').textContent = G.waveOn ? ('진행 ' + ENEMIES.length + '/' + (ENEMIES.length + G.spawnQ.length)) : (G.wave > 0 && G.cd > 0 ? ('▶ ' + Math.ceil(G.cd) + '초') : '▶ 시작');
+  var hf = el('hitFlash'); if (hf) hf.style.opacity = G.flash > 0 ? Math.min(1, G.flash * 2.4).toFixed(2) : '0';
+  var sr = el('synRow');
+  if (sr) {
+    var syn = calcSynergies(), chips = [];
+    if (syn.archer) chips.push('<span class="schip on" data-a="synergy">🏹 백발백중</span>');
+    if (syn.militia) chips.push('<span class="schip on" data-a="synergy">🛡️ 의병진</span>');
+    if (syn.royal) chips.push('<span class="schip on" data-a="synergy">👑 왕실위엄</span>');
+    var augCount = Object.keys(G.augs).length;
+    if (augCount > 0) chips.push('<span class="schip" data-a="synergy">📜 어명 ' + augCount + '종</span>');
+    chips.push('<span class="schip" data-a="synergy">⚔️ 오라 +' + Math.round(auraAtkBonus() * 100) + '%</span>');
+    sr.innerHTML = chips.join('');
+  }
   el('moneyTxt').textContent = Math.round(G.money).toLocaleString() + '냥';
   el('resTxt').textContent = '🪵 ' + G.wood + ' · 🪨 ' + G.stone;
   var r = RANKS[G.rank];
@@ -4682,7 +4855,7 @@ function setGuide(step) {
   G.guideStep = step;
   var g = GUIDES[step];
   var box = el('guide');
-  if (!g) { box.classList.add('off'); return; }
+  if (!g || G.guideDismissed) { box.classList.add('off'); return; }
   box.classList.remove('off');
   el('guideIc').textContent = g.ic;
   el('guideTx').innerHTML = g.tx;
@@ -4710,7 +4883,8 @@ function gather() {
   if (!n) { toast('자원 노드 근처로 이동하세요', 'red'); return false; }
   if (G.gatherCd > 0) return false;
   G.gatherCd = 0.75;
-  var amt = Math.round(4 * gainMul());
+  SFX.gather();
+  var amt = Math.round((4 + augLv('worker') * 3) * gainMul());
   if (n.type === 'wood') G.wood += amt; else G.stone += amt;
   n.ch--;
   addExp(3);
@@ -4735,8 +4909,9 @@ function closeModal() {
   el('modal').innerHTML = '';
   modalOpen = false;
 }
-function costHtml(cost) {
-  var ok = canPay(cost);
+function costHtml(rawCost) {
+  var cost = effCost(rawCost);
+  var ok = canPay(rawCost);
   var parts = [];
   if (cost[0]) parts.push(cost[0] + '냥');
   if (cost[1]) parts.push('🪵' + cost[1]);
@@ -4776,22 +4951,50 @@ function buildingPanel(b) {
     '<div class="ds">초당 ' + (t.money * prodM).toFixed(1) + '냥 · EXP ' + (t.exp * prodM).toFixed(1) + '</div></div></div>';
   if (b.type === 'smith') {
     html += '<div class="card"><div class="ico">⚔️</div><div class="tx"><div class="nm">아군 강화</div>' +
-      '<div class="ds">공격력 +' + (25 * b.lv) + '% (전체 아군)</div></div></div>';
+      '<div class="ds">전체 아군 공격력·방어력 +' + (25 * b.lv) + '%</div></div></div>';
+  }
+  if (b.type === 'jumak') {
+    var intRate = Math.min(30, 5 * b.lv + 5 * augLv('interest'));
+    html += '<div class="card"><div class="ico">💰</div><div class="tx"><div class="nm">주점 이자</div>' +
+      '<div class="ds">웨이브 클리어 시 보유 금전의 ' + intRate + '% 이자 지급</div></div></div>';
+  }
+  if (b.type === 'sangjeom') {
+    html += '<div class="card"><div class="ico">🎁</div><div class="tx"><div class="nm">비단 보따리 뽑기</div>' +
+      '<div class="ds">80냥으로 금전·자원·전투 광폭화 중 하나를 무작위 획득</div></div>' +
+      '<button class="buy" data-a="relic">뽑기</button></div>';
   }
   if (b.type === 'barrack' || b.type === 'range' || b.type === 'tower') {
-    var u = b.type === 'barrack' ? 'uibyeong' : (b.type === 'range' ? 'gungsu' : 'gungsu');
+    var towerRng = 50 + (b.lv - 1) * 6;
+    var spawnLbl = b.spawnCd > 0 ? ('대기 ' + Math.ceil(b.spawnCd) + '초') : '소환';
+    var specTag = b.towerSpec === 'fire' ? ' · 🔥화염탄' : (b.towerSpec === 'ice' ? ' · ❄️빙결탄' : '');
+    var spawnDesc = b.type === 'tower'
+      ? ('반경 ' + towerRng + 'm 내 적 자동 저격 (피해 ' + Math.round(26 * b.lv * atkBuffMul()) + specTag + ')')
+      : ((b.type === 'barrack' ? '의병·창병' : '궁수·포수·화차') + ' 즉시 소환 (유닛 ' + UNITS.length + '/' + UNIT_CAP + ')');
     html += '<div class="card"><div class="ico">' + (b.type === 'tower' ? '🎯' : '🛡️') + '</div><div class="tx">' +
       '<div class="nm">' + (b.type === 'barrack' ? '병력 소환' : (b.type === 'range' ? '사격대 소환' : '자동 사격')) + '</div>' +
-      '<div class="ds">' + (b.type === 'tower' ? '반경 46m 내 적을 자동으로 저격합니다' : UT[u].nm + ' 즉시 소환 (현재 유닛 ' + UNITS.length + '/' + UNIT_CAP + ')') + '</div></div>' +
-      (b.type === 'tower' ? '' : '<button class="buy" data-a="spawn" data-v="' + b.type + '">소환</button>') + '</div>';
+      '<div class="ds">' + spawnDesc + '</div></div>' +
+      (b.type === 'tower' ? '' : '<button class="buy' + (b.spawnCd > 0 ? ' dim' : '') + '" data-a="spawn" data-v="' + b.type + '">' + spawnLbl + '</button>') + '</div>';
+    if (b.type === 'tower' && b.lv >= 2 && b.towerSpec === 'normal') {
+      html += '<div class="card"><div class="ico">🗼</div><div class="tx"><div class="nm">전술 망루 특화</div>' +
+        '<div class="ds">Lv.2 이상 망루를 화염(광역) 또는 빙결(둔화)로 특화합니다</div></div>' +
+        '<button class="buy" data-a="tspec" data-v="fire">🔥화염</button> <button class="buy alt" data-a="tspec" data-v="ice">❄️빙결</button></div>';
+    }
+    if (b.type === 'barrack' || b.type === 'range') {
+      var synC = calcSynergies().counts;
+      var canMerge = b.type === 'barrack' ? synC.uibyeong >= 3 : (synC.gungsu >= 3 || synC.posu >= 3);
+      html += '<div class="card' + (canMerge ? '' : ' locked') + '"><div class="ico">✨</div><div class="tx"><div class="nm">3기 합성 승급</div>' +
+        '<div class="ds">' + (b.type === 'barrack' ? '의병 3기 → 정예 창병 1기 (공·체 1.55배)' : '궁수 3기 → 정예 포수 / 포수 3기 → 정예 화차') + '</div></div>' +
+        '<button class="buy' + (canMerge ? '' : ' dim') + '" data-a="merge3" data-v="' + b.type + '">합성</button></div>';
+    }
   }
+  var sellGold = Math.round(BT[b.type].cost[0] * 0.5 * b.lv);
   html += '<div class="mrow">';
   if (b.lv < 3) {
-    html += '<button class="buy" data-a="up">업그레이드 ' + up[0] + '냥</button>';
+    html += '<button class="buy" data-a="up">업그레이드 ' + up[0] + '냥 · 🪵' + up[1] + (up[2] ? ' · 🪨' + up[2] : '') + '</button>';
   } else {
     html += '<button class="buy dim">최대 레벨</button>';
   }
-  html += '<button class="buy dim" data-a="sell">철거 (50% 환급)</button></div>';
+  html += '<button class="buy dim" data-a="sell">철거 (+' + sellGold + '냥)</button></div>';
   return html;
 }
 
@@ -4832,6 +5035,46 @@ function rankPanel() {
   return html;
 }
 
+function synergyPanel() {
+  var syn = calcSynergies();
+  var html = '<h3>📜 전술 시너지 · 어명</h3><p class="sub">병과 조합 시너지와 웨이브마다 선택한 어명 증강 목록입니다.</p>';
+  var list = [
+    { on: syn.archer, ic: '🏹', nm: '백발백중 (궁수 3기+)', ds: '궁수 공격력 +25%' },
+    { on: syn.militia, ic: '🛡️', nm: '의병진 (의병+창병)', ds: '근접 병력 받는 피해 15% 감소' },
+    { on: syn.royal, ic: '👑', nm: '왕실 위엄 (화차 또는 금위군)', ds: '전체 아군 공격 속도 +15%' }
+  ];
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i];
+    html += '<div class="card' + (it.on ? '' : ' locked') + '"><div class="ico">' + it.ic + '</div><div class="tx">' +
+      '<div class="nm">' + it.nm + (it.on ? ' <span style="color:#8cf0d2">활성</span>' : ' <span style="color:#9a8970">미달성</span>') + '</div>' +
+      '<div class="ds">' + it.ds + '</div></div></div>';
+  }
+  html += '<p class="sub" style="margin-top:8px"><b>적용 중인 어명</b> · 영구 공적 최고 ' + G.meta.bestWave + '웨이브 / 왕 등극 ' + G.meta.kingCount + '회</p>';
+  var any = false;
+  for (var j = 0; j < AUGMENTS.length; j++) {
+    var ag = AUGMENTS[j], lv = augLv(ag.id);
+    if (!lv) continue;
+    any = true;
+    html += '<div class="card"><div class="ico">' + ag.ic + '</div><div class="tx"><div class="nm">' + ag.nm + ' Lv.' + lv + '</div><div class="ds">' + ag.ds + '</div></div></div>';
+  }
+  if (!any) html += '<p class="note">웨이브를 클리어하면 어명 3택 증강 카드를 선택할 수 있습니다.</p>';
+  return html;
+}
+function openAugmentModal() {
+  var pool = AUGMENTS.slice();
+  for (var i = pool.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  var picks = pool.slice(0, 3);
+  var html = '<h3>📜 어명 선택</h3><p class="sub">웨이브 ' + G.wave + ' 승리를 기념해 궁궐에 내릴 칙령을 하나 선택하세요.</p>';
+  for (var k = 0; k < picks.length; k++) {
+    var a = picks[k], lv = augLv(a.id);
+    html += '<div class="card augCard" data-a="augpick" data-v="' + a.id + '"><div class="ico">' + a.ic + '</div>' +
+      '<div class="tx"><div class="nm">' + a.nm + (lv ? ' (현재 Lv.' + lv + ')' : '') + '</div><div class="ds">' + a.ds + '</div></div>' +
+      '<button class="buy" data-a="augpick" data-v="' + a.id + '">선택</button></div>';
+  }
+  openModal(html);
+}
 function confirmBuy(id) {
   var s = null;
   for (var i = 0; i < SHOP.length; i++) if (SHOP[i].id === id) s = SHOP[i];
@@ -4850,7 +5093,7 @@ function applyShop(id) {
     else { var old = G.rank; doRankUp(true); toast(RANKS[old].ic + ' → ' + RANKS[G.rank].n + ' 즉시 승급', 'gold'); }
   } else if (id === 'hwacha') {
     var sp = spawnUnit('hwacha', player.x + 6, player.z + 6, { x: player.x, z: player.z });
-    if (sp) { sp.maxHp = 900; sp.hp = 900; sp.t = UT.hwacha; toast('황금 화차 소환!', 'gold'); }
+    if (sp) { sp.maxHp = 900; sp.hp = 900; sp.t = { nm: '황금 화차', hp: 900, atk: 72, rng: 38, spd: 3.0, cd: 2.0, ranged: true, aoe: 9, big: true }; toast('황금 화차 소환!', 'gold'); }
   } else if (id === 'bolt') {
     var n = 0;
     for (var i = ENEMIES.length - 1; i >= 0; i--) {
@@ -4874,6 +5117,66 @@ function bindModal() {
 }
 function handleAction(a, v) {
   if (a === 'close') { closeModal(); return; }
+  if (a === 'augpick') {
+    G.augs[v] = (G.augs[v] || 0) + 1;
+    var aug = null; for (var i = 0; i < AUGMENTS.length; i++) if (AUGMENTS[i].id === v) aug = AUGMENTS[i];
+    if (v === 'barrier') { G.throneMax += 250; G.throneHp = Math.min(G.throneMax, G.throneHp + 200); }
+    if (v === 'reinforce') {
+      spawnUnit('changbyeong', -12, -130, { x: -12, z: -130 });
+      spawnUnit('posu', 12, -130, { x: 12, z: -130 });
+    }
+    SFX.rank();
+    if (aug) toast('📜 어명 [' + aug.nm + '] 하달!', 'gold');
+    closeModal();
+    return;
+  }
+  if (a === 'relic') {
+    if (G.money < 80) { toast('80냥이 필요합니다', 'red'); return; }
+    G.money -= 80;
+    var r = Math.random();
+    if (r < 0.45) {
+      var prize = 50 + Math.floor(Math.random() * 130);
+      G.money += prize;
+      toast('🧧 비단 보따리 대박! +' + prize + '냥', 'gold');
+    } else if (r < 0.78) {
+      G.wood += 18; G.stone += 14;
+      toast('🧧 군수 보급! 목재 +18 · 석재 +14', 'gold');
+    } else {
+      G.atkBuff = Math.max(G.atkBuff, 20);
+      toast('🧧 장군 부적! 20초간 아군 공격력 +60%', 'gold');
+    }
+    SFX.build();
+    if (curBuilding) openModal(buildingPanel(curBuilding));
+    return;
+  }
+  if (a === 'tspec' && curBuilding) {
+    curBuilding.towerSpec = v;
+    SFX.build();
+    toast(v === 'fire' ? '🔥 화염 망루로 특화!' : '❄️ 빙결 망루로 특화!', 'gold');
+    openModal(buildingPanel(curBuilding));
+    return;
+  }
+  if (a === 'merge3' && curBuilding) {
+    var fromK = null, toK = null;
+    var cnt = calcSynergies().counts;
+    if (v === 'barrack' && cnt.uibyeong >= 3) { fromK = 'uibyeong'; toK = 'changbyeong'; }
+    else if (v === 'range' && cnt.posu >= 3) { fromK = 'posu'; toK = 'hwacha'; }
+    else if (v === 'range' && cnt.gungsu >= 3) { fromK = 'gungsu'; toK = 'posu'; }
+    if (!fromK) { toast('합성할 동일 병력 3기가 부족합니다', 'red'); return; }
+    var removed = 0;
+    for (var ui = UNITS.length - 1; ui >= 0 && removed < 3; ui--) {
+      if (!UNITS[ui].dead && UNITS[ui].kind === fromK) {
+        UNITS[ui].dead = true; world.remove(UNITS[ui].mesh); UNITS.splice(ui, 1); removed++;
+      }
+    }
+    var nu = spawnUnit(toK, curBuilding.x, curBuilding.z + 7, { x: curBuilding.x, z: curBuilding.z + 7 }, curBuilding.pad.id);
+    if (nu) { nu.elite = true; nu.maxHp = Math.round(nu.maxHp * 1.55); nu.hp = nu.maxHp; }
+    SFX.rank();
+    toast('✨ 3기 합성 성공! 정예 ' + UT[toK].nm + ' 탄생!', 'gold');
+    openModal(buildingPanel(curBuilding));
+    return;
+  }
+  if (a === 'synergy') { openModal(synergyPanel()); return; }
   if (a === 'padgo') { closeModal(); gotoNearestPad(); return; }
   if (a === 'bld') {
     var pad = curTargetPad;
@@ -4903,10 +5206,10 @@ function handleAction(a, v) {
     if (curBuilding.spawnCd > 0) { toast('소환 대기 ' + Math.ceil(curBuilding.spawnCd) + '초', 'red'); return; }
     curBuilding.spawnCd = 3;
     var kind = v === 'barrack' ? 'uibyeong' : (Math.random() < 0.35 ? 'posu' : 'gungsu');
-    var u = spawnUnit(kind, curBuilding.x + (Math.random() - 0.5) * 10, curBuilding.z + 7, { x: curBuilding.x, z: curBuilding.z + 7 });
+    var u = spawnUnit(kind, curBuilding.x + (Math.random() - 0.5) * 10, curBuilding.z + 7, { x: curBuilding.x, z: curBuilding.z + 7 }, curBuilding.pad.id);
     if (u) {
       toast(UT[kind].nm + ' 소환!', 'gold');
-      if (curBuilding.type === 'range' && Math.random() < 0.3) spawnUnit('hwacha', curBuilding.x + 8, curBuilding.z + 8, { x: curBuilding.x + 8, z: curBuilding.z + 8 });
+      if (curBuilding.type === 'range' && Math.random() < 0.3) spawnUnit('hwacha', curBuilding.x + 8, curBuilding.z + 8, { x: curBuilding.x + 8, z: curBuilding.z + 8 }, curBuilding.pad.id);
     }
     openModal(buildingPanel(curBuilding));
     return;
@@ -4975,17 +5278,29 @@ function updateWave(dt) {
       G.waveOn = false;
       G.cleared++;
       var rm = 70 + 28 * G.wave, re = 90 + 50 * G.wave;
+      var jumakLv = 0;
+      for (var bi = 0; bi < BLDS.length; bi++) if (BLDS[bi].type === 'jumak') jumakLv += BLDS[bi].lv;
+      var intRate = jumakLv > 0 ? Math.min(0.30, 0.05 * jumakLv + 0.05 * augLv('interest')) : 0;
+      var intGold = Math.round(G.money * intRate);
       addMoney(rm, true);
+      G.money += intGold;
       addExp(re);
-      toast('웨이브 ' + G.wave + ' 클리어! +' + Math.round(rm * gainMul()) + '냥 +' + Math.round(re * gainMul()) + 'EXP', 'gold');
+      setLight('golden');
+      saveMeta();
+      toast('웨이브 ' + G.wave + ' 클리어! +' + Math.round(rm * gainMul()) + '냥' + (intGold > 0 ? (' (이자 +' + intGold + '냥)') : ''), 'gold');
       G.cd = 22;
       G.throneHp = Math.min(G.throneMax, G.throneHp + 60);
       if (!G.firstWaveDone) { G.firstWaveDone = true; }
       setGuide(4);
+      if (G.wave === 10 && !G.victory10) {
+        G.victory10 = true;
+        toast('🏆 10웨이브 궁궐 수호 달성! 무한 야간 방어 모드로 이어집니다!', 'gold');
+      }
+      if (G.started && !modalOpen) openAugmentModal();
     }
-  } else {
+  } else if (G.wave > 0) {
     G.cd -= dt;
-    if (G.cd <= 0) { G.cd = 0; }
+    if (G.cd <= 0) { startWave(); }
   }
 }
 
@@ -5006,13 +5321,13 @@ function updateBuildings(dt) {
     if (b.type === 'barrack' || b.type === 'range') {
       b.unitT -= dt;
       if (b.unitT <= 0) {
-        var cap = 3 + b.lv * 2;
+        var cap = 2 + b.lv * 2;
         var mine = 0;
-        for (var k = 0; k < UNITS.length; k++) if (UNITS[k].home.x === b.x + 7) mine++;
+        for (var k = 0; k < UNITS.length; k++) if (UNITS[k].ownerPadId === b.pad.id) mine++;
         if (mine < cap && UNITS.length < UNIT_CAP) {
           var kind = b.type === 'barrack' ? (b.lv >= 2 && Math.random() < 0.4 ? 'changbyeong' : 'uibyeong')
             : (Math.random() < 0.25 ? 'hwacha' : (Math.random() < 0.4 ? 'posu' : 'gungsu'));
-          spawnUnit(kind, b.x + (Math.random() - 0.5) * 8, b.z + 7, { x: b.x, z: b.z + 7 });
+          spawnUnit(kind, b.x + (Math.random() - 0.5) * 8, b.z + 7, { x: b.x, z: b.z + 7 }, b.pad.id);
         }
         b.unitT = b.type === 'barrack' ? Math.max(4, 9 - b.lv * 1.5) : Math.max(5, 11 - b.lv * 1.5);
       }
@@ -5020,7 +5335,8 @@ function updateBuildings(dt) {
     if (b.type === 'tower') {
       b.unitT -= dt;
       if (b.unitT <= 0) {
-        var tgt = null, bd = 50 * 50;
+        var towerRng = 50 + (b.lv - 1) * 6;
+        var tgt = null, bd = towerRng * towerRng;
         for (var e = 0; e < ENEMIES.length; e++) {
           var en = ENEMIES[e];
           if (en.dead) continue;
@@ -5028,7 +5344,10 @@ function updateBuildings(dt) {
           if (dd < bd) { bd = dd; tgt = en; }
         }
         if (tgt) {
-          fireProjectile(b.x, b.y + 8, b.z, tgt, 26 * b.lv * atkMul, 0, 'arrow');
+          var tdmg = 26 * b.lv * atkMul * (1 + 0.35 * augLv('pierce'));
+          if (b.towerSpec === 'fire') fireProjectile(b.x, b.y + 8, b.z, tgt, tdmg * 1.15, 6.5, 'rocket');
+          else if (b.towerSpec === 'ice') fireProjectile(b.x, b.y + 8, b.z, tgt, tdmg, 0, 'ice');
+          else fireProjectile(b.x, b.y + 8, b.z, tgt, tdmg, 0, 'arrow');
         }
         b.unitT = 1.4;
       }
@@ -5073,6 +5392,33 @@ function tick(dt) {
 
   updateWave(dt);
   updateBuildings(dt);
+  /* 지휘 오라 & 왕 어좌 회복 & 플레이어 자동 기본 공격 */
+  if (playerAuraRing) {
+    playerAuraRing.position.set(player.x, player.y + 0.16, player.z);
+    playerAuraRing.scale.setScalar(auraRadius());
+    playerAuraRing.material.opacity = 0.22 + Math.sin(sjTick * 3) * 0.08;
+  }
+  if (G.rank === 4 && player.z < -100 && G.throneHp < G.throneMax) {
+    G.throneHp = Math.min(G.throneMax, G.throneHp + 12 * dt);
+  }
+  if (G.playerAtkCd > 0) G.playerAtkCd -= dt;
+  else {
+    var pTgt = null, pBd = 15 * 15;
+    for (var pe = 0; pe < ENEMIES.length; pe++) {
+      var en = ENEMIES[pe]; if (en.dead) continue;
+      var pd = (en.x - player.x) * (en.x - player.x) + (en.z - player.z) * (en.z - player.z);
+      if (pd < pBd) { pBd = pd; pTgt = en; }
+    }
+    if (pTgt) {
+      G.playerAtkCd = Math.max(0.45, 0.95 - G.rank * 0.1);
+      var pDmg = (18 + G.rank * 22) * atkBuffMul();
+      if (G.rank >= 3) fireProjectile(player.x, player.y + 1.6, player.z, pTgt, pDmg, 0, 'arrow');
+      else {
+        damageEnemy(pTgt, pDmg);
+        crescentFx(player.x, player.y + 1.2, player.z, Math.atan2(pTgt.x - player.x, pTgt.z - player.z), 6.5, RANKS[G.rank].trim, 0);
+      }
+    }
+  }
   updateEnemies(dt);
   updateUnits(dt);
   updateProj(dt);
@@ -5114,6 +5460,7 @@ function hudSlow() {
 function bindUI() {
   el('waveBtn').addEventListener('click', function () { if (!G.waveOn) startWave(); });
   el('rankBtn').addEventListener('click', function () { openModal(rankPanel()); });
+  el('synRow').addEventListener('click', function () { openModal(synergyPanel()); });
   el('bBuild').addEventListener('click', function () {
     var pad = padAt(player.x, player.z, 16);
     openBuildAt(pad || nearestPadEmpty(player.x, player.z));
@@ -5121,6 +5468,16 @@ function bindUI() {
   el('bShop').addEventListener('click', function () { openModal(shopPanel()); });
   el('bSkill').addEventListener('click', function () { useSkill(); });
   el('bGather').addEventListener('click', function () { gather(); });
+  el('bSound').addEventListener('click', function () {
+    G.soundOn = !G.soundOn;
+    el('bSound').textContent = G.soundOn ? '🔊' : '🔇';
+    el('bSound').classList.toggle('on', !G.soundOn);
+    if (G.soundOn) SFX.unlock();
+  });
+  el('guideClose').addEventListener('click', function () {
+    G.guideDismissed = true;
+    el('guide').classList.add('off');
+  });
   el('guideBtn').addEventListener('click', function (ev) {
     var a = ev.currentTarget.getAttribute('data-act');
     if (a === 'padgo') gotoNearestPad();
@@ -5148,15 +5505,13 @@ setGuide(0);
 bindModal();
 bindUI();
 
-setTimeout(function () {
-  if (!G.started) { G.started = true; }
-}, 1200);
-
 /* 인트로 시작 버튼 후 가이드 */
 (function () {
   var sb = document.getElementById('startBtn');
   if (sb) sb.addEventListener('click', function () {
+    SFX.unlock();
     G.started = true; setGuide(0);
+    camDistTarget = 15;
     var it = document.getElementById('intro');
     it.classList.add('hide');
     setTimeout(function () { it.style.display = 'none'; }, 620);

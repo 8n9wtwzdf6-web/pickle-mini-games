@@ -2614,7 +2614,7 @@ function movePlayer(dt) {
   var run = player.run || keys['ShiftLeft'] || keys['ShiftRight'];
   var maxSpd = run ? 22 : 9.5;
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
-  var rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+  var rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
   var wx = fx * iz + rx * ix, wz = fz * iz + rz * ix;
   var targetSpd = mag > 0.05 ? maxSpd * Math.min(1, mag) : 0;
   player.speed += (targetSpd - player.speed) * Math.min(1, dt * 9);

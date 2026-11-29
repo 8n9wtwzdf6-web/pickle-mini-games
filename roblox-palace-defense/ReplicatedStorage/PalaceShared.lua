@@ -5,7 +5,7 @@
   궁궐 신분상승 디펜스 v2 — 서버·클라이언트 공용 설정 한 곳.
     · 신분 5단계 (노비 → 양민 → 무관 → 대신 → 왕) 와 전용 스킬
     · 건물 6종 (주점·상점·대장간·병영·사격장·망루)
-    · 아군 유닛 6종 · 적 4종
+    · 아군 유닛 6종 · 적 7종
     · 5개 구역(정문·대광장·연못 누각·정전·뒷산 성곽) 건설 터 45곳 · 자원 노드 24곳
     · 적 진격로 3개(정문·동문·서문) · 어좌 좌표 · 웨이브 규칙
   서버와 클라이언트가 같은 이름/같은 숫자를 보게 하려고 여기만 고치면 된다.
@@ -20,6 +20,7 @@ Shared.REMOTES = {
 	ACTION = "PalaceAction",   -- 클라이언트 → 서버 (건설·승급·스킬·채집·상점·웨이브)
 	SYNC = "PalaceSync",       -- 서버 → 클라이언트 (HUD 상태 스냅샷)
 	NOTICE = "PalaceNotice",   -- 서버 → 클라이언트 (토스트 알림)
+	IMPACT = "PalaceImpact",   -- 서버 → 클라이언트 (근거리 화면 진동)
 }
 
 Shared.CFG = {
@@ -65,25 +66,25 @@ Shared.RANKS = {
 		name = "양민", money = 400, exp = 120,
 		robe = Color3.fromRGB(47, 95, 138), trim = Color3.fromRGB(207, 199, 176),
 		hat = "gat", hatSize = 1.0,
-		skill = { id = "jackpot", name = "시전 대박", cd = 20, desc = "즉시 금전 대박 (건물 수 비례)" },
+		skill = { id = "jackpot", name = "시전 대박", cd = 20, radius = 30, heal = 45, desc = "주변 아군 45 회복 · 건물 수에 비례해 금전 획득" },
 	},
 	{
 		name = "무관", money = 1800, exp = 700,
 		robe = Color3.fromRGB(125, 42, 32), trim = Color3.fromRGB(217, 166, 60),
 		hat = "jeonrip", hatSize = 1.1,
-		skill = { id = "slash", name = "일섬 검기", cd = 22, radius = 34, dmg = 320, desc = "주변 적 광역 베기 320" },
+		skill = { id = "slash", name = "일섬 검기", cd = 22, radius = 34, dmg = 320, desc = "푸른 삼연검기 · 주변 적에게 총 320 피해" },
 	},
 	{
 		name = "대신", money = 6000, exp = 2400,
 		robe = Color3.fromRGB(58, 47, 110), trim = Color3.fromRGB(217, 166, 60),
 		hat = "samo", hatSize = 1.0,
-		skill = { id = "volley", name = "화차 일제사격", cd = 26, shots = 15, dmg = 150, aoe = 12, desc = "전방 화살비 15발 · 광역 화염" },
+		skill = { id = "volley", name = "화차 일제사격", cd = 26, shots = 15, dmg = 150, aoe = 12, range = 95, desc = "전방 화살비 15발 · 광역 화염" },
 	},
 	{
 		name = "왕", money = 15000, exp = 6000,
 		robe = Color3.fromRGB(141, 31, 24), trim = Color3.fromRGB(241, 207, 122),
 		hat = "wang", hatSize = 1.15,
-		skill = { id = "royal", name = "어명·금위군", cd = 34, count = 3, buff = 20, desc = "금위군 3기 소환 + 20초 공격력 +60%" },
+		skill = { id = "royal", name = "어명·금위군", cd = 34, count = 3, buff = 20, radius = 42, knock = 23, desc = "황금 용뢰로 주변 적 밀치기 · 금위군 3기 · 20초 공격력 +60%" },
 	},
 }
 
@@ -171,16 +172,24 @@ Shared.UNITS = {
 		robe = Color3.fromRGB(107, 26, 26), dark = Color3.fromRGB(61, 15, 15), trim = Color3.fromRGB(239, 201, 106) },
 }
 
--- ---------------------------------------------------------------- 적 4종
+-- ---------------------------------------------------------------- 적 7종
 Shared.ENEMIES = {
 	zombie = { name = "역병 좀비", hp = 68, atk = 9, spd = 16, cd = 1.3, scale = 1.0,
-		skin = Color3.fromRGB(143, 160, 106), robe = Color3.fromRGB(88, 90, 60), gold = 12, exp = 9 },
-	armor = { name = "갑옷 좀비", hp = 230, atk = 19, spd = 12, cd = 1.5, scale = 1.12,
-		skin = Color3.fromRGB(127, 143, 102), robe = Color3.fromRGB(59, 58, 53), gold = 24, exp = 20 },
-	yokai = { name = "요괴", hp = 165, atk = 24, spd = 18, cd = 1.05, scale = 1.16,
-		skin = Color3.fromRGB(176, 69, 47), robe = Color3.fromRGB(51, 32, 44), gold = 40, exp = 34 },
-	boss = { name = "창귀 대장", hp = 2600, atk = 70, spd = 9, cd = 1.35, scale = 1.95,
-		skin = Color3.fromRGB(111, 122, 85), robe = Color3.fromRGB(36, 28, 42), gold = 320, exp = 260 },
+		skin = Color3.fromRGB(143, 160, 106), robe = Color3.fromRGB(88, 90, 60), glow = Color3.fromRGB(127, 255, 74), gold = 12, exp = 9 },
+	armor = { name = "갑옷 좀비", hp = 265, atk = 19, spd = 9, cd = 1.5, scale = 1.22,
+		skin = Color3.fromRGB(127, 143, 102), robe = Color3.fromRGB(59, 58, 53), glow = Color3.fromRGB(212, 168, 107), gold = 24, exp = 20 },
+	runner = { name = "질주 귀신", hp = 47, atk = 8, spd = 28, cd = 0.95, scale = 0.91,
+		skin = Color3.fromRGB(178, 146, 229), robe = Color3.fromRGB(58, 29, 91), glow = Color3.fromRGB(194, 75, 255), gold = 15, exp = 12 },
+	caster = { name = "독안개 술사", hp = 115, atk = 18, spd = 12, cd = 2.25, scale = 1.08, range = 36,
+		poisonRadius = 13, poisonTime = 5, poisonDps = 9,
+		skin = Color3.fromRGB(184, 218, 123), robe = Color3.fromRGB(42, 66, 40), glow = Color3.fromRGB(169, 245, 73), gold = 30, exp = 27 },
+	wisp = { name = "도깨비불 요괴", hp = 150, atk = 19, spd = 22, cd = 1.1, scale = 1.0, hover = 3.8,
+		skin = Color3.fromRGB(157, 231, 255), robe = Color3.fromRGB(44, 89, 190), glow = Color3.fromRGB(87, 193, 255), gold = 38, exp = 31 },
+	bull = { name = "공성 우마왕", hp = 680, atk = 43, spd = 10, cd = 2.05, scale = 1.75, shove = 16,
+		skin = Color3.fromRGB(170, 93, 58), robe = Color3.fromRGB(79, 38, 33), glow = Color3.fromRGB(255, 155, 66), gold = 75, exp = 61 },
+	boss = { name = "창귀 대장", hp = 2150, atk = 57, spd = 9, cd = 1.6, scale = 1.95,
+		roarRadius = 29, roarCd = 12, summonCd = 19,
+		skin = Color3.fromRGB(150, 129, 106), robe = Color3.fromRGB(49, 28, 58), glow = Color3.fromRGB(255, 83, 118), gold = 320, exp = 260 },
 }
 
 -- ---------------------------------------------------------------- 진격로
@@ -275,25 +284,43 @@ for i, n in ipairs(NODE_DEFS) do
 end
 
 -- ---------------------------------------------------------------- 웨이브 규칙
+-- Each inner list is an atomic spawn beat. Late waves admit all three lanes or wait for capacity.
 function Shared.waveQueue(n, rng)
-	local q = {}
-	local base = 5 + math.floor(n * 2.0)
-	for _ = 1, base do q[#q + 1] = "zombie" end
-	for _ = 1, math.floor(n * 0.9) do q[#q + 1] = "armor" end
-	if n >= 3 then
-		for _ = 1, math.floor((n - 1) / 2) do q[#q + 1] = "yokai" end
+	local batches = {}
+	if n < 5 then
+		local kinds = { "zombie", "runner" }
+		if n >= 3 then
+			kinds = { "zombie", "runner", "armor", "caster", "armor", "caster" }
+		end
+		for i = #kinds + 1, 5 + 2 * n do
+			kinds[i] = if rng:NextInteger(1, 3) == 1 then "runner" else "zombie"
+		end
+		for i = #kinds, 2, -1 do
+			local j = rng:NextInteger(1, i)
+			kinds[i], kinds[j] = kinds[j], kinds[i]
+		end
+		for i, kind in ipairs(kinds) do
+			local route = if n <= 2 then 1 else ((i - 1) % #Shared.ROUTES) + 1
+			batches[i] = { { kind = kind, route = route } }
+		end
+	else
+		local pool = { "zombie", "runner", "armor", "caster", "wisp", "wisp", "bull" }
+		local offset = rng:NextInteger(0, 2)
+		for i = 1, math.min(7 + (n - 5), 28) do
+			local batch = {}
+			for slot = 1, 3 do
+				local kind = pool[rng:NextInteger(1, #pool)]
+				if i == 1 then
+					kind = ({ if n >= 7 then "boss" else "runner", "wisp", "bull" })[slot]
+				elseif n >= 12 and i == 7 and slot == 1 then
+					kind = "boss"
+				end
+				batch[slot] = { kind = kind, route = (offset + slot + i - 2) % 3 + 1 }
+			end
+			batches[i] = batch
+		end
 	end
-	if n % 5 == 0 then q[#q + 1] = "boss" end
-	-- 세 갈래(정문·동문·서문)로 고르게 섞기
-	local out = {}
-	for i, kind in ipairs(q) do
-		out[i] = { kind = kind, route = ((i - 1) % 3) + 1 }
-	end
-	for i = #out, 2, -1 do
-		local j = rng:NextInteger(1, i)
-		out[i], out[j] = out[j], out[i]
-	end
-	return out
+	return batches
 end
 
 function Shared.waveReward(n)

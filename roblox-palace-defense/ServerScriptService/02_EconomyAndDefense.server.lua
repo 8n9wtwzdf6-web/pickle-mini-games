@@ -265,33 +265,110 @@ local function buildUnitModel(kind)
 end
 
 -- ---------------------------------------------------------------- 적 모델
-local function buildEnemyModel(kind, scale)
+local function attachTrail(part, color, width, life)
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(-width, 0, 0), Vector3.new(width, 0, 0)
+	a0.Parent, a1.Parent = part, part
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Color = ColorSequence.new(color)
+	trail.LightEmission = 1
+	trail.Lifetime = life
+	trail.MinLength = 0.08
+	trail.FaceCamera = true
+	trail.WidthScale = NumberSequence.new(1, 0)
+	trail.Transparency = NumberSequence.new(0.1, 1)
+	trail.Parent = part
+end
+
+local function mist(part, color, rate, size)
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(color)
+	smoke.LightEmission = 0.7
+	smoke.Rate = rate
+	smoke.Lifetime = NumberRange.new(0.45, 0.95)
+	smoke.Speed = NumberRange.new(1.2, 3.4)
+	smoke.SpreadAngle = Vector2.new(70, 70)
+	smoke.Size = NumberSequence.new(size * 0.25, size)
+	smoke.Transparency = NumberSequence.new(0.25, 1)
+	smoke.Parent = part
+end
+
+local function flame(part, color, secondary, size)
+	local fire = Instance.new("Fire")
+	fire.Color, fire.SecondaryColor = color, secondary
+	fire.Size, fire.Heat = size, 3
+	fire.Parent = part
+end
+
+local function buildEnemyModel(kind, s)
 	local t = Shared.ENEMIES[kind]
-	local s = scale or 1
 	local model = newModel("Enemy_" .. kind, enemiesFolder)
-	local skin, robe = t.skin, t.robe
-	P(model, "LegL", 1.3 * s, 2.4 * s, 1.5 * s, -0.8 * s, 1.2 * s, 0, robe, {})
-	P(model, "LegR", 1.3 * s, 2.4 * s, 1.5 * s, 0.8 * s, 1.2 * s, 0, robe, {})
-	P(model, "Body", 3.1 * s, 3.2 * s, 1.9 * s, 0, 3.8 * s, 0, robe, {})
-	P(model, "Belly", 2.4 * s, 2.0 * s, 0.4 * s, 0, 3.4 * s, 1.0 * s, skin, {})
-	P(model, "ArmL", 1.0 * s, 3.0 * s, 1.0 * s, -2.1 * s, 3.9 * s, 0.3 * s, skin, {})
-	P(model, "ArmR", 1.0 * s, 3.0 * s, 1.0 * s, 2.1 * s, 3.9 * s, 0.3 * s, skin, {})
-	P(model, "Head", 1.9 * s, 1.8 * s, 1.8 * s, 0, 6.4 * s, 0.1 * s, skin, {})
-	P(model, "EyeL", 0.4 * s, 0.3 * s, 0.2 * s, -0.4 * s, 6.6 * s, 1.0 * s, Color3.fromRGB(220, 60, 40), { mat = Enum.Material.Neon })
-	P(model, "EyeR", 0.4 * s, 0.3 * s, 0.2 * s, 0.4 * s, 6.6 * s, 1.0 * s, Color3.fromRGB(220, 60, 40), { mat = Enum.Material.Neon })
-	P(model, "Jaw", 1.2 * s, 0.4 * s, 0.4 * s, 0, 5.7 * s, 1.0 * s, Color3.fromRGB(60, 30, 30), {})
-	if kind == "boss" then
-		P(model, "HornL", 0.6 * s, 2.2 * s, 0.6 * s, -1.0 * s, 8.2 * s, 0, COL.stoneDark, { rz = 0.4 })
-		P(model, "HornR", 0.6 * s, 2.2 * s, 0.6 * s, 1.0 * s, 8.2 * s, 0, COL.stoneDark, { rz = -0.4 })
-		P(model, "Cape", 3.4 * s, 4.4 * s, 0.4 * s, 0, 3.8 * s, -1.2 * s, Color3.fromRGB(80, 20, 30), {})
-		P(model, "Aura", 5.0 * s, 0.4 * s, 5.0 * s, 0, 0.3 * s, 0, Color3.fromRGB(200, 70, 60), { mat = Enum.Material.Neon, trans = 0.5, collide = false })
-	elseif kind == "armor" then
-		P(model, "Plate", 3.4 * s, 2.2 * s, 2.1 * s, 0, 4.0 * s, 0, COL.stoneDark, { mat = Enum.Material.Metal })
-		P(model, "Helm", 2.2 * s, 1.0 * s, 2.0 * s, 0, 7.4 * s, 0.1 * s, COL.stoneDark, { mat = Enum.Material.Metal })
-	elseif kind == "yokai" then
-		P(model, "HornL", 0.5 * s, 1.6 * s, 0.5 * s, -0.6 * s, 7.6 * s, 0, Color3.fromRGB(230, 210, 190), { rz = 0.3 })
-		P(model, "HornR", 0.5 * s, 1.6 * s, 0.5 * s, 0.6 * s, 7.6 * s, 0, Color3.fromRGB(230, 210, 190), { rz = -0.3 })
-		P(model, "Tail", 0.8 * s, 0.8 * s, 3.0 * s, 0, 2.6 * s, -1.6 * s, robe, {})
+	local function limb(name, w, h, d, x, y, z, color, opts)
+		opts = opts or {}
+		opts.collide = false
+		local part = P(model, name, w*s, h*s, d*s, x*s, y*s, z*s, color, opts)
+		part.CanTouch, part.CanQuery = false, false
+		return part
+	end
+	local neon = { mat = Enum.Material.Neon }
+	local metal = { mat = Enum.Material.Metal }
+	local skin, robe, glow = t.skin, t.robe, t.glow
+	if kind == "wisp" then
+		limb("BlueFlame", 3.3, 4.1, 2.8, 0, 2.3, 0, glow, { mat = Enum.Material.Neon, shape = Enum.PartType.Ball, trans = 0.3 })
+		local core = limb("FlameHeart", 1.55, 2.6, 1.45, 0, 2.8, 0.23, skin, { mat = Enum.Material.Neon, shape = Enum.PartType.Ball })
+		for _, side in ipairs({-1, 1}) do
+			limb("FlameTongue", 0.85, 2.65, 0.7, side * 1.25, 2.55, 0.25, glow, { rz = side * 0.42, mat = Enum.Material.Neon })
+			limb("Eye", 0.3, 0.37, 0.2, side * 0.44, 2.75, 1.37, robe)
+		end
+		mist(core, glow, 21, 3.2)
+		flame(core, skin, glow, 4.5)
+		attachTrail(core, glow, 1.05, 0.36)
+	else
+		local lean = kind == "runner" and 0.4 or 0
+		limb("LegL", 1.3, 2.4, 1.5, -0.8, 1.2, 0, robe, { rx = -lean })
+		limb("LegR", 1.3, 2.4, 1.5, 0.8, 1.2, 0, robe, { rx = lean })
+		limb("Body", kind == "bull" and 3.7 or 3.1, 3.2, 1.9, 0, 3.8, 0, robe, { rx = lean })
+		limb("Belly", 2.4, 2, 0.4, 0, 3.4, 1, skin)
+		limb("ArmL", 1, 3, 1, -2.1, 3.9, 0.3, skin, { rx = -lean - 0.25 })
+		limb("ArmR", 1, 3, 1, 2.1, 3.9, 0.3, skin, { rx = lean - 0.25 })
+		local head = limb("Head", 1.9, 1.8, 1.8, 0, 6.4, 0.1 + lean, skin)
+		limb("EyeL", 0.4, 0.3, 0.2, -0.4, 6.6, 1.04 + lean, glow, neon)
+		limb("EyeR", 0.4, 0.3, 0.2, 0.4, 6.6, 1.04 + lean, glow, neon)
+		limb("Jaw", 1.2, 0.4, 0.4, 0, 5.7, 1 + lean, Color3.fromRGB(60, 30, 30))
+		if kind == "zombie" then
+			local aura = limb("PlagueAura", 4.7, 0.22, 4.7, 0, 0.3, 0, glow, { rz = math.pi / 2, shape = Enum.PartType.Cylinder, mat = Enum.Material.Neon, trans = 0.58 })
+			-- Cylinder thickness runs along its local X axis.
+			aura.Size = Vector3.new(0.22*s, 4.7*s, 4.7*s)
+			mist(aura, glow, 10, 2.9)
+		elseif kind == "armor" then
+			limb("Plate", 3.4, 2.75, 2.2, 0, 4.0, 0, COL.stoneDark, metal)
+			limb("Helm", 2.2, 1, 2, 0, 7.4, 0.1, COL.stoneDark, metal)
+			limb("Shield", 1.85, 3.1, 0.42, -2.35, 3.8, 1.22, COL.woodDark, metal)
+		elseif kind == "runner" then
+			limb("Scarf", 0.55, 0.6, 2.7, 0.8, 5.55, -1.26, glow, neon)
+			attachTrail(head, glow, 1.28*s, 0.35)
+		elseif kind == "caster" then
+			limb("Hood", 2.2, 1.35, 1.9, 0, 7.25, -0.12, robe)
+			limb("Staff", 0.32, 7.8, 0.32, 2.4, 3.85, 0.83, COL.woodDark)
+			local gem = limb("PoisonOrb", 0.94, 0.94, 0.94, 2.4, 8.03, 0.83, glow, { shape = Enum.PartType.Ball, mat = Enum.Material.Neon })
+			mist(gem, glow, 11, 1.9)
+		elseif kind == "bull" then
+			for _, side in ipairs({-1, 1}) do
+				limb("Shoulder", 1.5, 1.4, 2, side * 2.1, 5.1, 0, COL.stoneDark, metal)
+				limb(side < 0 and "HornL" or "HornR", 0.74, 2.25, 0.75, side * 1.26, 7.65, 0, COL.stoneLight, { rz = -side * 0.83 })
+				limb("HornTip", 0.37, 1.32, 0.41, side * 2.2, 8.49, 0, COL.trim, { rz = -side * 0.24 })
+			end
+			limb("Muzzle", 1.72, 0.92, 0.9, 0, 6.02, 1.2, robe)
+		elseif kind == "boss" then
+			limb("Crown", 2.35, 0.45, 2.05, 0, 7.4, 0.03, COL.gold, metal)
+			limb("CrownCrest", 0.42, 1.15, 0.34, 0, 8.05, 0.5, glow, neon)
+			limb("Cape", 3.55, 4.6, 0.45, 0, 3.8, -1.2, Color3.fromRGB(98, 26, 52))
+			limb("Spear", 0.32, 8.3, 0.32, 2.48, 4.5, 0.72, COL.woodDark)
+			limb("SpearTip", 0.66, 1.8, 0.48, 2.48, 9.11, 0.72, glow, neon)
+			mist(head, glow, 13, 3.5)
+		end
 	end
 	return model
 end
@@ -302,6 +379,7 @@ local function makeBar(model, width, height, yOffset, color)
 	bg.Name = "HealthBar"
 	bg.Size = UDim2.new(0, width, 0, height)
 	bg.StudsOffset = Vector3.new(0, yOffset, 0)
+	bg.Adornee = model.PrimaryPart
 	bg.AlwaysOnTop = true
 	bg.MaxDistance = 220
 	local back = Instance.new("Frame")
@@ -321,12 +399,12 @@ end
 
 -- ---------------------------------------------------------------- 이펙트
 local function burst(x, y, z, color, count, speed)
-	if #Core.effects > 70 then return end
-	count = count or 6
+	count = math.min(count or 6, 72 - #Core.effects)
 	for i = 1, count do
 		local p = Instance.new("Part")
 		p.Anchored = true
 		p.CanCollide = false
+		p.CanTouch, p.CanQuery = false, false
 		p.Size = Vector3.new(0.6, 0.6, 0.6)
 		p.Color = color
 		p.Material = Enum.Material.Neon
@@ -346,7 +424,124 @@ local function burst(x, y, z, color, count, speed)
 end
 Core.hooks.burst = burst
 
+local visuals = {}
+local impactRemote = Core.getRemote(Shared.REMOTES.IMPACT)
+local function fxPart(name, pos, size, color, transparency)
+	local part = P(fxFolder, name, size.X, size.Y, size.Z, pos.X, pos.Y, pos.Z, color,
+		{ mat = Enum.Material.Neon, collide = false, trans = transparency })
+	part.CanTouch, part.CanQuery = false, false
+	return part
+end
+
+local function animate(part, duration, delay, scale, rise, label)
+	table.insert(visuals, { part = part, age = -(delay or 0), duration = duration, size = part.Size,
+		alpha = part.Transparency, scale = scale or 1, rise = rise or 0, cf = part.CFrame, label = label })
+	if delay and delay > 0 then part.Transparency = 1 end
+end
+
+local function beam(name, a, b, width, color, delay, life)
+	if #visuals >= 210 or (b - a).Magnitude < 0.04 then return end
+	local mid = a:Lerp(b, 0.5)
+	local piece = fxPart(name, mid, Vector3.new(width, width * 0.7, (a - b).Magnitude + 0.09), color, 0.08)
+	piece.CFrame = CFrame.lookAt(mid, b)
+	animate(piece, life or 0.34, delay)
+end
+
+local function pulse(pos, radius, color, life, shake)
+	if #visuals < 210 then
+		local disc = fxPart("Shockwave", pos, Vector3.new(0.2, radius * 0.6, radius * 0.6), color, 0.52)
+		disc.Shape = Enum.PartType.Cylinder
+		disc.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+		animate(disc, life, 0, 3.33)
+	end
+	if shake then impactRemote:FireAllClients(pos, shake) end
+end
+
+local function crescent(pos, yaw, radius, color, delay, name)
+	local previous
+	for i = 0, 12 do
+		local f = i / 12
+		local angle = yaw + (f - 0.5) * 2.75
+		local point = pos + Vector3.new(math.sin(angle) * radius, math.sin(f * math.pi) * 1.4, math.cos(angle) * radius)
+		if previous then
+			beam(name or "MeleeTrail", previous, point, 0.25 + math.sin(f * math.pi) * 0.72, color, (delay or 0) + i * 0.013, 0.27)
+		end
+		previous = point
+	end
+end
+
+local function damagePopup(x, y, z, dmg, color)
+	if #visuals >= 150 then return end
+	local anchor = fxPart("DamagePopup", Vector3.new(x + (math.random() - 0.5) * 1.3, y, z), Vector3.new(.1, .1, .1), color, 1)
+	local gui = Instance.new("BillboardGui")
+	gui.Adornee = anchor
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 130
+	gui.Size = UDim2.fromOffset(84, 24)
+	gui.Parent = anchor
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.GothamBold
+	text.TextSize = 17
+	text.BackgroundTransparency = 1
+	text.TextColor3 = color
+	text.TextStrokeTransparency = 0.15
+	text.Text = "−" .. math.max(1, math.floor(dmg + 0.5))
+	text.Parent = gui
+	animate(anchor, 0.7, 0, 1, 2.8, text)
+end
+
+local function royalDragon(pos, yaw, color)
+	local cf = CFrame.new(pos) * CFrame.Angles(0, yaw + math.pi, 0)
+	local last
+	for i = 0, 17 do
+		local a = i / 17 * math.pi * 1.75
+		local v = cf:PointToWorldSpace(Vector3.new(math.sin(a) * 10, 1 + i * 0.55, math.cos(a) * 10))
+		if last then
+			beam("GoldDragon", last, v, 0.52 + i * 0.075, color, i * 0.022, 0.56)
+			if i % 3 == 0 then
+				local fork = v + Vector3.new((i % 2 == 0 and -1 or 1) * 3, -3, 2.4)
+				beam("DragonLightning", v, fork, 0.38, color, i * 0.022, 0.4)
+				beam("DragonLightning", fork, fork + Vector3.new(-1.7, -3.4, 2.4), 0.32, color, i * 0.022 + 0.02, 0.4)
+			end
+		end
+		last = v
+	end
+	local forward, side = cf.LookVector, cf.RightVector
+	local snout = last + forward * 3
+	for _, sign in ipairs({-1, 1}) do
+		beam("DragonJaw", last + side * sign * 1.35, snout + side * sign * 0.75, 0.85, color, 0.37, 0.62)
+		beam("DragonAntler", last + side * sign * 1.05, last + side * sign * 2.6 + Vector3.new(0, 2.9, 0), 0.55, color, 0.38, 0.62)
+		beam("DragonWhisker", snout + side * sign * 0.5, snout + side * sign * 3.4 + Vector3.new(0, 1.15, 0), 0.22, color, 0.42, 0.58)
+	end
+end
+
+Core.hooks.crescent = crescent
+Core.hooks.pulse = pulse
+Core.hooks.royalDragon = royalDragon
+
 local function updateEffects(dt)
+	for i = #visuals, 1, -1 do
+		local fx = visuals[i]
+		fx.age += dt
+		if fx.age >= fx.duration then
+			fx.part:Destroy()
+			table.remove(visuals, i)
+		elseif fx.age >= 0 then
+			local f = fx.age / fx.duration
+			local e = 1 - (1 - f)^2
+			fx.part.Transparency = fx.alpha + (1 - fx.alpha) * f
+			if fx.scale ~= 1 then
+				local k = 1 + (fx.scale - 1) * e
+				fx.part.Size = Vector3.new(fx.size.X, fx.size.Y * k, fx.size.Z * k)
+			end
+			if fx.rise ~= 0 then fx.part.CFrame = fx.cf + Vector3.new(0, e * fx.rise, 0) end
+			if fx.label then
+				fx.label.TextTransparency = f^2
+				fx.label.TextStrokeTransparency = 0.15 + 0.85 * f^2
+			end
+		end
+	end
 	for i = #Core.effects, 1, -1 do
 		local e = Core.effects[i]
 		e.life = e.life - dt
@@ -682,9 +877,124 @@ local function unitNearestEnemy(u, range)
 	return best
 end
 
+local zones = {}
+local function addZone(kind, pos, radius, duration, dps, owner)
+	-- Overlapping flame puddles from one volley refresh instead of multiplying DoT.
+	for _, zone in ipairs(zones) do
+		if zone.kind == kind and zone.owner == owner and (zone.pos - pos).Magnitude < radius * 0.55 then
+			zone.life = math.max(zone.life, duration)
+			zone.dps = math.max(zone.dps, dps)
+			return
+		end
+	end
+	if #zones >= 32 then
+		local oldest = table.remove(zones, 1)
+		oldest.part:Destroy()
+	end
+	local color = kind == "poison" and Color3.fromRGB(141, 240, 67) or Color3.fromRGB(255, 109, 38)
+	local area = fxPart(kind == "poison" and "PoisonCloud" or "FireZone", pos, Vector3.new(0.17, radius * 2, radius * 2), color, 0.73)
+	area.Shape = Enum.PartType.Cylinder
+	area.CFrame *= CFrame.Angles(0, 0, math.pi / 2)
+	mist(area, color, 32, kind == "poison" and 4.8 or 2.7)
+	if kind == "fire" then flame(area, Color3.fromRGB(255, 176, 55), color, radius) end
+	table.insert(zones, { kind = kind, pos = pos, radius = radius, life = duration, tick = 0, dps = dps, owner = owner, part = area })
+end
+
+local barricades = {}
+local barricadeFolder = Instance.new("Folder")
+barricadeFolder.Name = "PalaceBarricades"
+barricadeFolder.Parent = Workspace
+
+local function resetBarricades(active)
+	for _, b in ipairs(barricades) do b.model:Destroy() end
+	table.clear(barricades)
+	if not active then return end
+	local positions = {{0, 430, 0}, {200, 300, math.pi / 2}, {-200, 300, -math.pi / 2}}
+	for routeIdx, point in ipairs(positions) do
+		local model = newModel("Barricade_" .. routeIdx, barricadeFolder)
+		for i = -2, 2 do
+			P(model, "Stake", 0.7, 4.5, 0.75, i * 1.8, 2.1, 0, COL.woodDark, { rx = -0.33, collide = false, mat = Enum.Material.Wood })
+		end
+		for _, y in ipairs({1.1, 2.75}) do
+			P(model, "Crossbar", 8.3, 0.65, 0.65, 0, y, 0, COL.wood, { collide = false, mat = Enum.Material.Wood })
+		end
+		local cf = CFrame.new(point[1], 0.5, point[2]) * CFrame.Angles(0, point[3], 0)
+		model:PivotTo(cf)
+		barricades[routeIdx] = { model = model, cf = cf, x = point[1], z = point[2] }
+	end
+end
+
+local function shoveBarricade(e, b)
+	local aim = Vector3.new(b.x - e.x, 0, b.z - e.z)
+	if aim.Magnitude < 0.1 then aim = Vector3.new(math.sin(e.yaw), 0, math.cos(e.yaw)) end
+	b.shove = aim.Unit * (e.t.shove + 2)
+	b.age = 0
+	pulse(Vector3.new(b.x, 0.55, b.z), 11, e.t.glow, 0.38, 0.48)
+	burst(b.x, 2, b.z, COL.wood, 12, 8)
+end
+
+local function updateBarricades(dt)
+	for _, b in ipairs(barricades) do
+		if b.age and b.age < 0.58 then
+			b.age = math.min(b.age + dt, 0.58)
+			local f = b.age / 0.58
+			b.model:PivotTo((b.cf + b.shove * f + Vector3.new(0, math.sin(f * math.pi) * 3 + 1.3 * f, 0)) * CFrame.Angles(f * 1.45, f * -0.34, 0))
+		end
+	end
+end
+
+local function pushAway(entity, x, z, distance, fallbackYaw)
+	local dx, dz = entity.x - x, entity.z - z
+	local d = math.sqrt(dx * dx + dz * dz)
+	if d < 0.01 then
+		dx, dz, d = math.sin(fallbackYaw or 0), math.cos(fallbackYaw or 0), 1
+	end
+	entity.pushX, entity.pushZ = dx / d * distance, dz / d * distance
+	entity.pushT = 0.42
+	if entity.atThrone then
+		entity.atThrone = false
+		entity.rp = #entity.route
+	end
+end
+
+local function updatePush(entity, dt)
+	if not entity.pushT or entity.pushT <= 0 then return false end
+	local step = math.min(dt, entity.pushT)
+	entity.pushT -= step
+	entity.x += entity.pushX * step / 0.42
+	entity.z += entity.pushZ * step / 0.42
+	return true
+end
+
+local function healAllies(x, z, radius, amount)
+	local healed = 0
+	for _, u in ipairs(Core.units) do
+		if not u.dead and u.hp < u.maxHp and (u.x - x)^2 + (u.z - z)^2 <= radius^2 then
+			u.hp = math.min(u.maxHp, u.hp + amount)
+			burst(u.x, 3.2, u.z, Color3.fromRGB(105, 255, 164), 3, 2.5)
+			healed += 1
+		end
+	end
+	return healed
+end
+Core.hooks.healAllies = healAllies
+
+local function knockEnemies(x, z, radius, amount, yaw)
+	local hits = 0
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead and (e.x - x)^2 + (e.z - z)^2 <= radius^2 then
+			pushAway(e, x, z, e.kind == "boss" and amount * 0.6 or amount, yaw)
+			hits += 1
+		end
+	end
+	return hits
+end
+Core.hooks.knockEnemies = knockEnemies
+
 local function damageUnit(u, dmg)
 	if u.dead then return end
 	u.hp = u.hp - dmg
+	damagePopup(u.x, 7, u.z, dmg, Color3.fromRGB(255, 127, 117))
 	if u.hp <= 0 then
 		u.dead = true
 		burst(u.x, 2, u.z, Color3.fromRGB(255, 140, 100), 10, 5)
@@ -709,8 +1019,15 @@ end
 local function damageEnemy(e, dmg, owner)
 	if e.dead then return end
 	e.hp = e.hp - dmg
+	e.flash = 0.13
+	e.highlight.Enabled = true
+	damagePopup(e.x, e.y + (e.t.hover and 6 or 9 * e.scale), e.z, dmg, Color3.fromRGB(255, 230, 144))
 	if e.hp <= 0 then
 		e.dead = true
+		if e.kind == "caster" then
+			addZone("poison", Vector3.new(e.x, e.y + 0.25, e.z), e.t.poisonRadius, e.t.poisonTime,
+				e.t.poisonDps * (e.atk / e.t.atk), nil)
+		end
 		local gold = math.floor(e.t.gold * (1 + (Core.world.wave - 1) * 0.05))
 		local pd = owner and Core.playerData[owner]
 		if pd then
@@ -762,28 +1079,31 @@ local function damageAllEnemies(dmg, owner)
 end
 Core.hooks.damageAllEnemies = damageAllEnemies
 
-local function spawnEnemy(kind, routeIdx)
+local function spawnEnemy(kind, routeIdx, summoner, offset)
 	if #Core.enemies >= CFG.ENEMY_CAP then return nil end
 	local t = Shared.ENEMIES[kind]
 	local route = Shared.ROUTES[routeIdx] or Shared.ROUTES[1]
 	local spawnPt = Shared.SPAWNS[routeIdx] or Shared.SPAWNS[1]
-	local waveFactor = 1 + (Core.world.wave - 1) * 0.16
-	local atkFactor = 1 + (Core.world.wave - 1) * 0.10
+	local waveFactor = 1 + math.max(0, Core.world.wave - 1) * 0.16
+	local atkFactor = 1 + math.max(0, Core.world.wave - 1) * 0.10
 	local scale = t.scale or 1
 	local model = buildEnemyModel(kind, scale)
 	local e = {
 		kind = kind,
 		t = t,
 		model = model,
-		x = spawnPt.x,
-		y = 0,
-		z = spawnPt.z,
+		x = summoner and (summoner.x + (offset or 0)) or spawnPt.x,
+		y = summoner and summoner.y or (t.hover or 0),
+		z = summoner and (summoner.z - 3) or spawnPt.z,
 		hp = t.hp * waveFactor,
 		maxHp = t.hp * waveFactor,
 		atk = t.atk * atkFactor,
 		cd = 0,
 		route = route,
-		rp = 1,
+		routeIdx = routeIdx,
+		rp = summoner and math.min(summoner.rp, #route) or 1,
+		roarT = 0,
+		summonT = 0,
 		atThrone = false,
 		dead = false,
 		yaw = 0,
@@ -791,38 +1111,55 @@ local function spawnEnemy(kind, routeIdx)
 		scale = scale,
 		flash = 0,
 	}
-	local bar, fill = makeBar(model, math.floor(52 * scale), 8, 7.4 * scale + 2.2, Color3.fromRGB(214, 68, 54))
+	local bar, fill = makeBar(model, math.floor(52 * scale), 24, t.hover and 6.5 or 8.5 * scale + 1, t.glow)
+	bar.MaxDistance = kind == "boss" and 220 or 115
+	local back = fill.Parent
+	back.Position, back.Size = UDim2.fromOffset(0, 17), UDim2.new(1, 0, 0, 7)
+	local title = Instance.new("TextLabel")
+	title.Name = "EnemyName"
+	title.BackgroundTransparency = 1
+	title.Size, title.Position = UDim2.new(0, 128, 0, 15), UDim2.new(0.5, -64, 0, 0)
+	title.Font, title.TextSize = Enum.Font.GothamBold, kind == "boss" and 15 or 12
+	title.Text, title.TextColor3, title.TextStrokeTransparency = t.name, t.glow, 0.2
+	title.Parent = bar
+	local flash = Instance.new("Highlight")
+	flash.Name, flash.Enabled, flash.Adornee = "HitFlash", false, model
+	flash.FillColor, flash.FillTransparency = Color3.fromRGB(255, 245, 222), 0.24
+	flash.OutlineTransparency, flash.DepthMode = 1, Enum.HighlightDepthMode.Occluded
+	flash.Parent = model
+	e.highlight = flash
 	e.bar = bar
 	e.barFill = fill
-	model:PivotTo(CFrame.new(e.x, 0, e.z))
+	model:PivotTo(CFrame.new(e.x, e.y, e.z))
 	table.insert(Core.enemies, e)
-	burst(e.x, 2, e.z, Color3.fromRGB(160, 230, 140), 8, 5)
+	burst(e.x, e.y + 2, e.z, t.glow, 8, 5)
 	return e
 end
 
--- ---------------------------------------------------------------- 투사체
-local function fireProjectile(x, y, z, target, dmg, aoe, color, owner)
-	local part = Instance.new("Part")
-	part.Name = "Arrow"
-	part.Anchored = true
-	part.CanCollide = false
-	part.Size = aoe and Vector3.new(1.6, 1.6, 2.4) or Vector3.new(0.7, 0.7, 2.0)
-	part.Color = color or Color3.fromRGB(255, 217, 160)
-	part.Material = Enum.Material.Neon
-	part.Transparency = 0.05
-	part.CFrame = CFrame.new(x, y, z)
-	part.Parent = fxFolder
-	table.insert(Core.projectiles, {
-		part = part,
-		x = x, y = y, z = z,
-		target = target,
-		dmg = dmg,
-		aoe = aoe or 0,
-		owner = owner,
-		speed = 95,
-		life = 1.8,
-		color = color or Color3.fromRGB(255, 217, 160),
-	})
+-- ---------------------------------------------------------------- 투사체: 유도 화살/포탄과 고정 착탄점을 갖는 화살비
+local function fireProjectile(x, y, z, target, dmg, aoe, color, owner, kind, targetPos, delay)
+	if not target and not targetPos then return false end
+	kind = kind or "arrow"
+	color = color or Color3.fromRGB(255, 217, 160)
+	local pos = Vector3.new(x, y, z)
+	local aim = targetPos or Vector3.new(target.x, (target.y or 0) + (target.t.hover and 2.5 or 3.5), target.z)
+	local model = newModel("Projectile_" .. kind, nil)
+	local root = model.PrimaryPart
+	root.CanTouch, root.CanQuery = false, false
+	local cannon = kind == "cannon" or kind == "poison"
+	local shaft = P(model, cannon and "Orb" or "Shaft", cannon and 1.22 or 0.23, cannon and 1.22 or 0.23, cannon and 1.22 or 2.45,
+		0, 0, 0, color, { mat = Enum.Material.Neon, collide = false, shape = cannon and Enum.PartType.Ball or nil })
+	shaft.CanTouch, shaft.CanQuery = false, false
+	if not cannon then
+		local tip = P(model, "Arrowhead", 0.54, 0.53, 0.7, 0, 0, -1.19, Color3.fromRGB(255, 235, 181), { mat = Enum.Material.Neon, collide = false })
+		tip.CanTouch, tip.CanQuery = false, false
+	end
+	attachTrail(shaft, color, kind == "arrow" and 0.25 or 0.58, kind == "arrow" and 0.19 or 0.32)
+	model:PivotTo(CFrame.new(pos))
+	if not delay or delay <= 0 then model.Parent = fxFolder end
+	table.insert(Core.projectiles, { model = model, pos = pos, target = target, aim = aim, dmg = dmg, aoe = aoe or 0,
+		owner = owner, kind = kind, delay = delay or 0, speed = kind == "rain" and 147 or kind == "poison" and 58 or 110,
+		life = math.max(2, (aim - pos).Magnitude / 68 + 1), color = color })
 	return true
 end
 Core.hooks.fireProjectile = fireProjectile
@@ -830,33 +1167,67 @@ Core.hooks.fireProjectile = fireProjectile
 local function updateProjectiles(dt)
 	for i = #Core.projectiles, 1, -1 do
 		local pr = Core.projectiles[i]
-		pr.life = pr.life - dt
-		local tx, ty, tz = pr.x, pr.y, pr.z
-		if pr.target and not pr.target.dead then
-			tx, ty, tz = pr.target.x, (pr.target.y or 0) + 3, pr.target.z
-		elseif pr.targetPos then
-			tx, ty, tz = pr.targetPos.x, pr.targetPos.y, pr.targetPos.z
+		pr.delay -= dt
+		if pr.delay <= 0 then
+			if not pr.model.Parent then pr.model.Parent = fxFolder end
+			pr.life -= dt
+			local target = pr.target
+			if target and not target.dead then
+				pr.aim = Vector3.new(target.x, (target.y or 0) + (target.t.hover and 2.5 or 3.5), target.z)
+			end
+			local delta = pr.aim - pr.pos
+			local step = pr.speed * dt
+			local dist = delta.Magnitude
+			if dist <= math.max(step, 0.4) or pr.life <= 0 then
+				local impact = pr.aim
+				if dist <= math.max(step, 0.4) then
+					if pr.kind == "poison" then
+						if target and not target.dead then damageUnit(target, pr.dmg) end
+					else
+						if target and not target.dead then damageEnemy(target, pr.dmg, pr.owner) end
+						if pr.aoe > 0 then damageEnemiesInRadius(impact.X, impact.Z, pr.aoe, pr.dmg * (pr.kind == "rain" and not target and 0.32 or 0.45), pr.owner) end
+						if pr.kind == "rocket" or pr.kind == "rain" or pr.kind == "cannon" then
+							local ground = impact - Vector3.new(0, target and (target.t.hover and target.t.hover + 2.25 or 3.25) or 0, 0)
+							local shake = pr.kind == "rocket" and 0.36 or pr.kind == "cannon" and 0.28 or nil
+							pulse(ground, math.max(pr.aoe, 7), pr.color, 0.44, shake)
+							if pr.kind ~= "cannon" then addZone("fire", ground, math.max(5, pr.aoe * 0.65), 3.2, pr.dmg * 0.12, pr.owner) end
+						end
+					end
+					burst(impact.X, impact.Y, impact.Z, pr.color, pr.kind == "arrow" and 4 or 7, 6)
+				end
+				pr.model:Destroy()
+				table.remove(Core.projectiles, i)
+			else
+				pr.pos += delta * (step / dist)
+				local up = math.abs(delta.Y / dist) > 0.97 and Vector3.xAxis or Vector3.yAxis
+				pr.model:PivotTo(CFrame.lookAt(pr.pos, pr.aim, up))
+			end
 		end
-		local dx, dy, dz = tx - pr.x, ty - pr.y, tz - pr.z
-		local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-		local step = pr.speed * dt
-		if dist <= math.max(step, 3.0) or pr.life <= 0 then
-			-- 명중
-			if pr.target and not pr.target.dead then
-				damageEnemy(pr.target, pr.dmg, pr.owner)
+	end
+end
+
+local function updateZones(dt)
+	if #zones == 0 then return end
+	for _, zone in ipairs(table.clone(zones)) do
+		if not zone.part.Parent then continue end
+		zone.tick += math.min(dt, zone.life)
+		zone.life -= dt
+		if zone.tick >= 0.5 or zone.life <= 0 then
+			local damage = zone.dps * zone.tick
+			zone.tick = 0
+			local x, z = zone.pos.X, zone.pos.Z
+			if zone.kind == "fire" then
+				damageEnemiesInRadius(x, z, zone.radius, damage, zone.owner)
+			else
+				for _, u in ipairs(Core.units) do
+					if not u.dead and (u.x - x)^2 + (u.z - z)^2 <= zone.radius^2 then damageUnit(u, damage) end
+				end
 			end
-			if pr.aoe and pr.aoe > 0 then
-				damageEnemiesInRadius(tx, tz, pr.aoe, pr.dmg * 0.45, pr.owner)
-			end
-			burst(tx, ty, tz, pr.color, 6, 6)
-			pr.part:Destroy()
-			table.remove(Core.projectiles, i)
-		else
-			local k = step / dist
-			pr.x = pr.x + dx * k
-			pr.y = pr.y + dy * k
-			pr.z = pr.z + dz * k
-			pr.part.CFrame = CFrame.lookAt(Vector3.new(pr.x, pr.y, pr.z), Vector3.new(tx, ty, tz))
+		end
+		if zone.life <= 0 then
+			local index = table.find(zones, zone)
+			if index then table.remove(zones, index) end
+			zone.part:Destroy()
 		end
 	end
 end
@@ -866,10 +1237,15 @@ local function startWave(player)
 	if Core.world.waveOn then return false, "이미 웨이브가 진행 중입니다" end
 	Core.world.wave = Core.world.wave + 1
 	Core.world.waveOn = true
+	Core.world.retry = false
 	Core.world.spawnQueue = Shared.waveQueue(Core.world.wave, Core.rng)
 	Core.world.spawnT = 0.5
 	Core.world.countdown = 0
-	Core.broadcast("웨이브 " .. Core.world.wave .. " 시작! 적이 세 성문으로 진격합니다", "red")
+	local wave = Core.world.wave
+	resetBarricades(wave >= 5)
+	local warning = wave <= 2 and "정문에 역병 좀비와 질주 귀신 출몰" or wave < 5 and "갑옷 좀비와 독안개 술사 출몰"
+		or wave < 7 and "동문 · 서문 · 정문 동시 습격!" or "세 성문 동시 습격 · 창귀 대장 출현!"
+	Core.broadcast("웨이브 " .. wave .. " — " .. warning, "red")
 	Core.syncAll()
 	return true
 end
@@ -879,12 +1255,19 @@ local function waveFailed()
 	Core.world.waveOn = false
 	Core.world.spawnQueue = {}
 	Core.world.countdown = 14
-	Core.world.wave = math.max(1, Core.world.wave - 1)
+	Core.world.wave = Core.world.wave - 1
+	Core.world.retry = true
 	for _, e in ipairs(Core.enemies) do
+		e.dead = true
 		if e.model then e.model:Destroy() end
 		if e.bar then e.bar:Destroy() end
 	end
 	Core.enemies = {}
+	for _, pr in ipairs(Core.projectiles) do pr.model:Destroy() end
+	table.clear(Core.projectiles)
+	for _, zone in ipairs(zones) do zone.part:Destroy() end
+	table.clear(zones)
+	resetBarricades(false)
 	Core.broadcast("어좌가 함락되었습니다… 진지를 재정비하세요", "red")
 	Core.syncAll()
 end
@@ -903,10 +1286,11 @@ local function updateWave(dt)
 		w.spawnT = w.spawnT - dt
 		if w.spawnT <= 0 then
 			if #w.spawnQueue > 0 then
-				if #Core.enemies < CFG.ENEMY_CAP then
-					local item = table.remove(w.spawnQueue, 1)
-					spawnEnemy(item.kind, item.route)
-					w.spawnT = math.max(0.28, 0.85 - w.wave * 0.03)
+				local batch = w.spawnQueue[1]
+				if #Core.enemies + #batch <= CFG.ENEMY_CAP then
+					table.remove(w.spawnQueue, 1)
+					for _, item in ipairs(batch) do spawnEnemy(item.kind, item.route) end
+					w.spawnT = w.wave >= 5 and math.max(0.65, 1.62 - w.wave * 0.055) or 0.85 - w.wave * 0.03
 				else
 					w.spawnT = 0.6
 				end
@@ -929,7 +1313,7 @@ local function updateWave(dt)
 			end
 		end
 	else
-		if w.wave > 0 then
+		if w.wave > 0 or w.retry then
 			w.countdown = w.countdown - dt
 			if w.countdown <= 0 then
 				w.countdown = 0
@@ -1023,11 +1407,14 @@ local function updateUnits(dt)
 			end
 
 			local yaw = u.yaw
-			if tg then
+			if updatePush(u, dt) then
+				-- Staggered units cannot chase or attack until they land.
+			elseif tg then
 				local dx = tg.x - u.x
 				local dz = tg.z - u.z
 				local dist = math.sqrt(dx * dx + dz * dz)
 				local want = t.rng * 0.72
+				if dist > 0.01 then yaw = math.atan2(dx, dz) end
 				if dist > want then
 					local sp = t.spd * ((dist > 60) and 1.9 or 1)
 					u.x = u.x + dx / dist * sp * dt
@@ -1037,11 +1424,14 @@ local function updateUnits(dt)
 					u.cd = t.cd
 					local mul = Core.atkBuffMul(u.owner)
 					if t.ranged then
-						fireProjectile(u.x, 4.4, u.z, tg, t.atk * mul, t.aoe or 0,
-							(u.kind == "hwacha") and Color3.fromRGB(255, 138, 42) or Color3.fromRGB(255, 217, 160), u.owner)
+						local mode = u.kind == "hwacha" and "rocket" or (u.kind == "posu" and "cannon" or "arrow")
+						fireProjectile(u.x, 4.4, u.z, tg, t.atk * mul, t.aoe or (mode == "cannon" and 7 or 0),
+							mode == "rocket" and Color3.fromRGB(255, 138, 42) or Color3.fromRGB(255, 217, 160), u.owner, mode)
 					else
+						local slashColor = Color3.fromRGB(255, 224, 160)
+						crescent(Vector3.new(u.x, 3, u.z), yaw, math.clamp(dist, 3, 9), slashColor)
 						damageEnemy(tg, t.atk * mul, u.owner)
-						burst(tg.x, 3, tg.z, Color3.fromRGB(255, 224, 160), 4, 3)
+						burst(tg.x, tg.y + 3, tg.z, slashColor, 5, 5)
 					end
 				end
 			else
@@ -1054,7 +1444,8 @@ local function updateUnits(dt)
 				end
 			end
 			u.yaw = yaw
-			local bob = math.abs(math.sin(u.bob)) * 0.12
+			local airborne = u.pushT and math.sin(math.pi * u.pushT / 0.42) * 2.4 or 0
+			local bob = math.abs(math.sin(u.bob)) * 0.12 + airborne
 			u.model:PivotTo(CFrame.new(u.x, bob, u.z) * CFrame.Angles(0, yaw, 0))
 			if u.model then
 				local bar = u.model:FindFirstChild("HealthBar")
@@ -1071,6 +1462,42 @@ local function updateUnits(dt)
 end
 
 -- ---------------------------------------------------------------- 적 갱신
+local function bossActions(e, dt, engaged)
+	e.roarT -= dt
+	e.summonT -= dt
+	if e.roarWindup then
+		e.roarWindup -= dt
+		if e.roarWindup <= 0 then
+			e.roarWindup = nil
+			e.roarT = e.t.roarCd
+			pulse(Vector3.new(e.x, e.y + 0.45, e.z), e.t.roarRadius, e.t.glow, 0.55, 0.78)
+			for _, u in ipairs(Core.units) do
+				if not u.dead and (u.x - e.x)^2 + (u.z - e.z)^2 <= e.t.roarRadius^2 then
+					damageUnit(u, e.atk * 0.62)
+					if not u.dead then pushAway(u, e.x, e.z, 8, e.yaw) end
+				end
+			end
+		end
+		return true
+	end
+	if engaged and e.summonT <= 0 then
+		local summoned = 0
+		for i, kind in ipairs({"zombie", "runner", "armor"}) do
+			if spawnEnemy(kind, e.routeIdx, e, (i - 2) * 5) then summoned += 1 end
+		end
+		e.summonT = summoned > 0 and e.t.summonCd or 1.5
+		if summoned > 0 then
+			burst(e.x, e.y + 3, e.z, e.t.glow, 18, 7)
+		end
+	end
+	if engaged and e.roarT <= 0 then
+		e.roarWindup = 0.6
+		pulse(Vector3.new(e.x, e.y + 0.27, e.z), e.t.roarRadius, Color3.fromRGB(255, 167, 108), 0.6)
+		return true
+	end
+	return false
+end
+
 local function updateEnemies(dt)
 	local w = Core.world
 	for i = #Core.enemies, 1, -1 do
@@ -1078,67 +1505,83 @@ local function updateEnemies(dt)
 		if e.dead then
 			table.remove(Core.enemies, i)
 		else
-			e.cd = e.cd - dt
-			e.bob = e.bob + dt * 5.5
-			if e.flash > 0 then e.flash = e.flash - dt end
-
-			local tu = enemyNearestUnit(e, 42)
-			local targetY = 0
-			if tu then
-				local dx = tu.x - e.x
-				local dz = tu.z - e.z
-				local d = math.sqrt(dx * dx + dz * dz)
-				if d > 6.2 then
-					e.x = e.x + dx / d * e.t.spd * dt
-					e.z = e.z + dz / d * e.t.spd * dt
-				elseif e.cd <= 0 then
-					e.cd = e.t.cd
-					damageUnit(tu, e.atk)
-					burst(tu.x, 3, tu.z, Color3.fromRGB(255, 122, 90), 4, 3)
+			e.cd -= dt
+			e.bob += dt * 5.5
+			if e.flash > 0 then
+				e.flash -= dt
+				if e.flash <= 0 then e.highlight.Enabled = false end
+			end
+			local t = e.t
+			local hover = t.hover and (t.hover + math.sin(e.bob) * 0.52) or 0
+			local wp = e.route[e.rp]
+			local targetY = (wp and (wp[3] or 0) or Shared.THRONE.y) + hover
+			local tu = enemyNearestUnit(e, t.range and (t.range + 15) or 42)
+			local b = e.kind == "bull" and barricades[e.routeIdx] or nil
+			local ox, oz = e.x, e.z
+			if updatePush(e, dt) then
+				-- Knockback has priority over both attacks and route movement.
+			elseif e.kind == "boss" and bossActions(e, dt, e.atThrone or (tu and (tu.x - e.x)^2 + (tu.z - e.z)^2 <= t.roarRadius^2)) then
+				-- Hold position while roaring so the telegraph remains accurate.
+			elseif b and not b.age and (b.x - e.x)^2 + (b.z - e.z)^2 <= 11^2 then
+				if e.cd <= 0 then
+					shoveBarricade(e, b)
+					e.cd = t.cd
 				end
-				e.yaw = math.atan2(dx, dz)
-			elseif not e.atThrone then
-				local wp = e.route[e.rp]
-				if not wp then
-					e.atThrone = true
-					targetY = Shared.THRONE.y
-				else
-					local dx = wp[1] - e.x
-					local dz = wp[2] - e.z
-					local dist = math.sqrt(dx * dx + dz * dz)
-					targetY = wp[3] or 0
-					if dist < 6 then
-						e.rp = e.rp + 1
-						if e.rp > #e.route then e.atThrone = true end
+			elseif tu then
+				local dx, dz = tu.x - e.x, tu.z - e.z
+				local d = math.sqrt(dx * dx + dz * dz)
+				local range = t.range or (e.kind == "bull" and 10.5 or e.kind == "boss" and 9 or 6.2)
+				if d > 0.01 then e.yaw = math.atan2(dx, dz) end
+				if d > range then
+					local step = math.min(t.spd * dt, d - range + 0.1)
+					e.x += dx / d * step
+					e.z += dz / d * step
+				elseif e.cd <= 0 then
+					e.cd = t.cd
+					if t.range then
+						fireProjectile(e.x, e.y + 6, e.z, tu, e.atk, 0, t.glow, nil, "poison")
+					elseif e.kind == "bull" then
+						pulse(Vector3.new(e.x, e.y + 0.35, e.z), 12, t.glow, 0.4, 0.38)
+						for _, u in ipairs(Core.units) do
+							if not u.dead and (u == tu or (not u.ranged and (u.x - e.x)^2 + (u.z - e.z)^2 <= 12^2)) then
+								damageUnit(u, e.atk * (u == tu and 1 or 0.65))
+								if not u.dead and not u.ranged then pushAway(u, e.x, e.z, t.shove, e.yaw) end
+							end
+						end
 					else
-						e.x = e.x + dx / dist * e.t.spd * dt
-						e.z = e.z + dz / dist * e.t.spd * dt
-						e.yaw = math.atan2(dx, dz)
+						damageUnit(tu, e.atk)
+						burst(tu.x, 3, tu.z, Color3.fromRGB(255, 122, 90), 4, 3)
 					end
 				end
-			else
-				targetY = Shared.THRONE.y
-				if e.cd <= 0 then
-					e.cd = e.t.cd
-					damageThrone(e.atk)
-					burst(Shared.THRONE.x, Shared.THRONE.y + 4, Shared.THRONE.z, Color3.fromRGB(255, 90, 60), 6, 4)
-					if w.throneHp <= 0 then return end
+			elseif not e.atThrone then
+				local dx, dz = wp[1] - e.x, wp[2] - e.z
+				local dist = math.sqrt(dx * dx + dz * dz)
+				if dist < 4 then
+					e.rp += 1
+					e.atThrone = e.rp > #e.route
+				else
+					local step = math.min(dt * t.spd, dist)
+					e.x += dx / dist * step
+					e.z += dz / dist * step
+					e.yaw = math.atan2(dx, dz)
 				end
+			elseif (e.x - Shared.THRONE.x)^2 + (e.z - Shared.THRONE.z)^2 > 10^2 then
+				e.atThrone = false
+				e.rp = #e.route
+			elseif e.cd <= 0 then
+				e.cd = t.cd
+				damageThrone(e.atk)
+				burst(Shared.THRONE.x, Shared.THRONE.y + 4, Shared.THRONE.z, Color3.fromRGB(255, 90, 60), 6, 4)
+				if not w.waveOn then return end -- Failure removed the enemies and their models.
 			end
 
-			e.y = e.y + (targetY - e.y) * math.min(1, dt * 5)
-			local bob = math.abs(math.sin(e.bob)) * 0.1
-			e.model:PivotTo(CFrame.new(e.x, e.y + bob, e.z) * CFrame.Angles(0, e.yaw, 0))
-			if e.barFill then
-				e.barFill.Size = UDim2.new(math.clamp(e.hp / e.maxHp, 0, 1), 0, 1, 0)
+			e.y += (targetY - e.y) * math.min(1, dt * 6)
+			local bob = t.hover and 0 or math.abs(math.sin(e.bob)) * 0.13
+			if e.x ~= ox or e.z ~= oz or e.visualY ~= e.y + bob or e.visualYaw ~= e.yaw then
+				e.visualY, e.visualYaw = e.y + bob, e.yaw
+				e.model:PivotTo(CFrame.new(e.x, e.visualY, e.z) * CFrame.Angles(0, e.yaw, 0))
 			end
-			if e.model then
-				local scale = math.clamp(e.hp / e.maxHp, 0, 1)
-				if scale < 1 then
-					local col = Color3.fromRGB(math.floor(150 + 105 * (1 - scale)), math.floor(60 + 90 * scale), 60)
-					if e.barFill then e.barFill.BackgroundColor3 = col end
-				end
-			end
+			if e.barFill then e.barFill.Size = UDim2.fromScale(math.clamp(e.hp / e.maxHp, 0, 1), 1) end
 		end
 	end
 end
@@ -1317,6 +1760,8 @@ RunService.Heartbeat:Connect(function(dt)
 	updateUnits(dt)
 	updateEnemies(dt)
 	updateProjectiles(dt)
+	updateZones(dt)
+	updateBarricades(dt)
 	updateEffects(dt)
 	reviveNodes(dt)
 

@@ -192,6 +192,31 @@ end
 Core.hooks.rankUp = rankUp
 
 -- ---------------------------------------------------------------- 스킬
+local function castArrowRain(pos, heading, sk, player)
+	local candidates = {}
+	local side = Vector3.new(heading.Z, 0, -heading.X)
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead then
+			local delta = Vector3.new(e.x - pos.X, 0, e.z - pos.Z)
+			if delta.Magnitude <= sk.range and delta:Dot(heading) >= -4 then
+				table.insert(candidates, { enemy = e, distance = delta.Magnitude })
+			end
+		end
+	end
+	table.sort(candidates, function(a, b) return a.distance < b.distance end)
+	local color = Color3.fromRGB(255, 145, 52)
+	local ground = pos.Y - 2.7
+	for i = 1, sk.shots do
+		local entry = candidates[i]
+		local target = entry and entry.enemy or nil
+		local aim = target and Vector3.new(target.x, target.y + 3.5, target.z)
+			or (Vector3.new(pos.X, ground, pos.Z) + heading * (14 + ((i - 1) % 5) * 6) + side * ((math.floor((i - 1) / 5) - 1) * 9))
+		local origin = aim + Vector3.new(0, 35 + i % 4 * 3, 0) - heading * 12
+		Core.hooks.fireProjectile(origin.X, origin.Y, origin.Z, target, sk.dmg, sk.aoe, color, player,
+			"rain", not target and aim or nil, (i - 1) * 0.048)
+	end
+end
+
 local function useSkill(player)
 	local pd = Core.getData(player)
 	if not pd then return false end
@@ -203,6 +228,13 @@ local function useSkill(player)
 		return false
 	end
 	local pos = Core.charPosition(player)
+	if not pos and sk.id ~= "gather" then return false end
+	local char = player.Character
+	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso"))
+	local view = root and root.CFrame.LookVector or Vector3.new(0, 0, -1)
+	local flat = Vector3.new(view.X, 0, view.Z)
+	local heading = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+	local yaw = math.atan2(heading.X, heading.Z)
 	local x = pos and pos.X or 0
 	local y = pos and pos.Y or 0
 	local z = pos and pos.Z or 0
@@ -212,35 +244,38 @@ local function useSkill(player)
 		Core.notify(player, "억척 채집! " .. sk.dur .. "초간 획득 2배", "gold")
 		Core.hooks.burst(x, y + 1.5, z, Color3.fromRGB(158, 240, 138), 22, 8)
 	elseif sk.id == "jackpot" then
-		local bonus = 120 + pd.built * 45
-		local got = Core.addMoney(pd, bonus)
-		Core.notify(player, "시전 대박! +" .. math.floor(got) .. "냥", "gold")
-		Core.hooks.burst(x, y + 2, z, Color3.fromRGB(255, 210, 74), 30, 10)
+		local got = Core.addMoney(pd, 120 + pd.built * 45)
+		local healed = Core.hooks.healAllies(x, z, sk.radius, sk.heal)
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + sk.heal) end
+		Core.hooks.pulse(pos - Vector3.new(0, 2.35, 0), sk.radius, Color3.fromRGB(109, 255, 161), 0.72)
+		Core.notify(player, "시전 대박! +" .. math.floor(got) .. "냥 · 아군 " .. healed .. "기 회복", "gold")
 	elseif sk.id == "slash" then
+		local blue = Color3.fromRGB(75, 171, 255)
+		for i = 0, 2 do
+			Core.hooks.crescent(pos + Vector3.new(0, i * 0.7 - 0.8, 0), yaw + i * 2 * math.pi / 3,
+				sk.radius * (0.58 + i * 0.16), blue, i * 0.12, "BlueCrescent")
+		end
 		local n = Core.hooks.damageEnemiesInRadius(x, z, sk.radius, sk.dmg, player)
 		Core.notify(player, "일섬 검기! " .. n .. "기 베기", "gold")
-		Core.hooks.burst(x, y + 1.2, z, Color3.fromRGB(255, 233, 176), 26, 14)
+		Core.hooks.burst(x, y + 1.2, z, blue, 22, 13)
 	elseif sk.id == "volley" then
-		local fired = 0
-		for _, e in ipairs(Core.enemies) do
-			if not e.dead and fired < sk.shots then
-				Core.hooks.fireProjectile(x, y + 4, z, e, sk.dmg, sk.aoe, Color3.fromRGB(255, 138, 42), player)
-				fired = fired + 1
-			end
-		end
-		if fired == 0 then
-			Core.hooks.fireProjectile(x, y + 4, z, nil, sk.dmg, sk.aoe, Color3.fromRGB(255, 138, 42), player)
-		end
-		Core.notify(player, "화차 일제사격! " .. math.max(fired, 1) .. "발", "gold")
+		castArrowRain(pos, heading, sk, player)
+		Core.notify(player, "화차 일제사격! " .. sk.shots .. "발", "gold")
 		Core.hooks.burst(x, y + 3, z, Color3.fromRGB(255, 138, 42), 22, 9)
 	elseif sk.id == "royal" then
+		local summoned = 0
 		for i = 1, sk.count do
 			local a = (i - 1) * math.pi * 2 / sk.count
-			Core.hooks.spawnUnit("geumwi", x + math.cos(a) * 6, z + math.sin(a) * 6, { x = x, z = z }, player)
+			if Core.hooks.spawnUnit("geumwi", x + math.cos(a) * 6, z + math.sin(a) * 6, { x = x, z = z }, player) then
+				summoned += 1
+			end
 		end
 		pd.atkBuff = sk.buff
-		Core.notify(player, "어명! 금위군 " .. sk.count .. "기 출동 · " .. sk.buff .. "초 공격력 +60%", "gold")
-		Core.hooks.burst(x, y + 2, z, GOLD, 30, 11)
+		local displaced = Core.hooks.knockEnemies(x, z, sk.radius, sk.knock, yaw)
+		Core.hooks.royalDragon(pos, yaw, GOLD)
+		Core.hooks.pulse(pos - Vector3.new(0, 2.35, 0), sk.radius, GOLD, 0.8, 0.65)
+		Core.notify(player, "어명! 적 " .. displaced .. "기 밀치기 · 금위군 " .. summoned .. "기 · 공격력 +60%", "gold")
 	end
 
 	pd.skillCd = sk.cd

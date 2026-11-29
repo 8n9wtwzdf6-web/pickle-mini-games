@@ -13,15 +13,41 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 
 local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
 local ACTION = ReplicatedStorage:WaitForChild(Shared.REMOTES.ACTION)
 local SYNC = ReplicatedStorage:WaitForChild(Shared.REMOTES.SYNC)
 local NOTICE = ReplicatedStorage:WaitForChild(Shared.REMOTES.NOTICE)
+local IMPACT = ReplicatedStorage:WaitForChild(Shared.REMOTES.IMPACT)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
+
+-- Restore our last additive offset before the Roblox camera takes its next step.
+local shakeEnergy, shakeClock = 0, 0
+local shakenCamera, shakenCFrame, unshakenCFrame
+IMPACT.OnClientEvent:Connect(function(position, strength)
+	local camera = Workspace.CurrentCamera
+	if not camera then return end
+	local distance = (camera.CFrame.Position - position).Magnitude
+	shakeEnergy = math.min(0.85, shakeEnergy + strength * math.clamp(1 - distance / 145, 0, 1))
+end)
+RunService:BindToRenderStep("PalaceShakeRestore", Enum.RenderPriority.Camera.Value - 1, function()
+	if shakenCamera and shakenCamera.CFrame == shakenCFrame then shakenCamera.CFrame = unshakenCFrame end
+	shakenCamera = nil
+end)
+RunService:BindToRenderStep("PalaceShakeApply", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	local camera = Workspace.CurrentCamera
+	shakeEnergy *= math.exp(-9 * dt)
+	if not camera or shakeEnergy < 0.015 then return end
+	shakeClock += dt
+	unshakenCFrame = camera.CFrame
+	local dx, dy = math.noise(shakeClock * 35, 3.4) * shakeEnergy, math.noise(shakeClock * 37, 9.8) * shakeEnergy
+	camera.CFrame = unshakenCFrame * CFrame.new(dx * 1.2, dy * 1.2, 0) * CFrame.Angles(dy * 0.034, dx * 0.026, 0)
+	shakenCamera, shakenCFrame = camera, camera.CFrame
+end)
 
 -- ---------------------------------------------------------------- 색
 local UI = {

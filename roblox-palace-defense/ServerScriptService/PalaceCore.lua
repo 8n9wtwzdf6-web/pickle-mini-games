@@ -25,6 +25,7 @@ Core.playerData = {}
 Core.world = {
 	wave = 0,
 	waveOn = false,
+	retry = false,
 	countdown = Shared.CFG.WAVE_CD,
 	spawnQueue = {},
 	spawnT = 0,
@@ -53,10 +54,16 @@ Core.rng = Random.new((os.time() % 100000) + 7)
 Core.hooks.rankUp = function() return false end
 Core.hooks.useSkill = function() return false end
 Core.hooks.refreshLook = function() end
-Core.hooks.damageEnemiesInRadius = function() end
+Core.hooks.damageEnemiesInRadius = function() return 0 end
 Core.hooks.spawnUnit = function() end
 Core.hooks.fireProjectile = function() end
-Core.hooks.damageAllEnemies = function() end
+Core.hooks.damageAllEnemies = function() return 0 end
+Core.hooks.healAllies = function() return 0 end
+Core.hooks.knockEnemies = function() return 0 end
+Core.hooks.burst = function() end
+Core.hooks.crescent = function() end
+Core.hooks.pulse = function() end
+Core.hooks.royalDragon = function() end
 
 -- ---------------------------------------------------------------- RemoteEvent
 local function ensureRemote(name)

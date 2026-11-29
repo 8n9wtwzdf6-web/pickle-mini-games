@@ -1590,6 +1590,9 @@ var WALL_X = 720, WALL_Z_N = -780, WALL_Z_S = 880, WALL_H = 16, WALL_T = 12;
   /* 중간 망루 */
   addTower(-WALL_X, 300, 24, 16, 7);
   addTower(WALL_X, 300, 24, 16, 7);
+  /* 동문 · 서문 (웨이브가 밀고 들어오는 성문 누각) */
+  addTower(-WALL_X, 640, 30, 17, 8);
+  addTower(WALL_X, 640, 30, 17, 8);
   addTower(-WALL_X, -300, 24, 16, 7);
   addTower(WALL_X, -300, 24, 16, 7);
   addTower(-260, WALL_Z_N, 24, 16, 7);
@@ -1736,6 +1739,23 @@ var WALL_X = 720, WALL_Z_N = -780, WALL_Z_S = 880, WALL_H = 16, WALL_T = 12;
   for (var gt = 0; gt < 14; gt++) {
     addBroadTree(-545, 470 + gt * 28, 0.95 + (gt % 3) * 0.16, gt * 1.3, gt % 3 === 0);
     addBroadTree(545, 484 + gt * 28, 0.95 + (gt % 3) * 0.16, gt * 1.7, gt % 3 === 1);
+  }
+  /* 광장 안쪽 소나무·석등 밀도 보강 */
+  for (var pz2 = 0; pz2 < 16; pz2++) {
+    addPine(-508 - (pz2 % 3) * 22, 466 + pz2 * 26, 0.95 + (pz2 % 3) * 0.18, pz2 * 1.7);
+    addPine(508 + (pz2 % 3) * 22, 480 + pz2 * 26, 0.95 + (pz2 % 2) * 0.22, pz2 * 2.3);
+  }
+  for (var lz = 0; lz < 6; lz++) {
+    addStoneLantern(-214, 486 + lz * 62, 1.1);
+    addStoneLantern(214, 502 + lz * 62, 1.1);
+  }
+  /* 광장 안쪽 깃발·석조 장식 */
+  addFlag(-286, 826, 15, 'cloth');
+  addFlag(286, 826, 15, 'clothBlue');
+  addFlag(-286, 452, 13, 'clothBlue');
+  addFlag(286, 452, 13, 'cloth');
+  for (var rk = 0; rk < 6; rk++) {
+    addRock(-300 + rk * 120, 872, 1.5 + (rk % 3) * 0.6, rk * 1.9, rk % 2 ? 'rock' : 'rockDark');
   }
   /* 성벽 안쪽 수림대 */
   for (var tb = 0; tb < 34; tb++) {
@@ -2170,6 +2190,21 @@ var THRONE = { x: 0, y: 6.5, z: -236 };
   for (var i = 0; i < 16; i++) {
     var aa = i / 16 * Math.PI * 2;
     addRock(Math.cos(aa) * 260, -1000 + Math.sin(aa) * 120, 16 + (i % 5) * 9, i, i % 2 ? 'rock' : 'rockDark');
+  }
+  /* 뒷산 다층 능선 (근경 → 원경 3겹) */
+  var ridgeLayers = [
+    { z: -1420, w: 840, h: 130, c: 'leafMid', x: -40 },
+    { z: -1620, w: 1060, h: 180, c: 'leafDark', x: 120 },
+    { z: -1880, w: 1320, h: 230, c: 'leafMid', x: -140 },
+    { z: -2160, w: 1620, h: 290, c: 'leafDark', x: 90 },
+    { z: -2470, w: 1980, h: 350, c: 'leafDark', x: -60 }
+  ];
+  for (var rl = 0; rl < ridgeLayers.length; rl++) {
+    var R = ridgeLayers[rl];
+    var cone = new THREE.ConeGeometry(R.w * 0.5, R.h, 11, 1);
+    addGeo(R.c, cone, R.x, R.h * 0.30, R.z, rl * 0.31);
+    var cap = new THREE.ConeGeometry(R.w * 0.22, R.h * 0.55, 9, 1);
+    addGeo(rl % 2 ? 'rockDark' : 'rock', cap, R.x + 70, R.h * 0.60, R.z + 30, rl * 0.5 + 0.4);
   }
   /* 원경 산맥 */
   var peaks = [

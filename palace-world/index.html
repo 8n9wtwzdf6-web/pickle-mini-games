@@ -5848,7 +5848,13 @@ function startHook() {
   for (var i = 0; i < n; i++) {
     var ux = (i - (n - 1) / 2) * 9;
     var u = spawnUnit('uibyeong', ux, 470, { x: ux, z: 470 });
-    if (u) burst(u.x, 1.5, u.z, 0xffe0a0, 16, 5);
+    if (u) {
+      /* 훅 전용 정예: 15초 동안 버티며 첫 처치를 만들어 낸다 */
+      u.elite = true;
+      u.maxHp = Math.round(u.maxHp * 1.4);
+      u.hp = u.maxHp;
+      burst(u.x, 1.5, u.z, 0xffe0a0, 16, 5);
+    }
   }
   /* 약한 역병 좀비 5기 (z 420~462, 정문 앞 전선) */
   for (var j = 0; j < 5; j++) {

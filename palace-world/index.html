@@ -1478,7 +1478,9 @@ var WALL_X = 720, WALL_Z_N = -780, WALL_Z_S = 880, WALL_H = 16, WALL_T = 12;
 /* ------------------------------------------------------- 대광장 */
 (function plaza() {
   /* 박석 광장 */
-  addBox('pave', 900, 0.16, 430, 0, 0.08, 646, 0, 7);
+  addBox('pave', 640, 0.16, 430, 0, 0.08, 646, 0, 7);
+  addBox('pave', 120, 0.15, 430, 380, 0.07, 646, 0, 7);
+  addBox('pave', 120, 0.15, 430, -380, 0.07, 646, 0, 7);
   /* 중앙 어도 */
   addBox('paveDark', 34, 0.22, 430, 0, 0.11, 646, 0, 7);
   /* 품계석 */
@@ -1822,7 +1824,7 @@ var THRONE = { x: 0, y: 6.5, z: -236 };
   addBox('glass', 0.5, 0.9, 0.5, cx + 8, ty + 4.0, cz - 18, 0, 2);
 
   /* 정전 앞 광장 */
-  addBox('pave', 880, 0.16, 210, 0, 0.08, -45, 0, 7);
+  addBox('pave', 700, 0.16, 210, 0, 0.08, -45, 0, 7);
   addBox('paveDark', 36, 0.22, 210, 0, 0.11, -45, 0, 7);
   for (var q = 0; q < 8; q++) {
     addRankStone(-52, 20 - q * 22);
@@ -1932,9 +1934,9 @@ var THRONE = { x: 0, y: 6.5, z: -236 };
 (function mountains() {
   /* 궁 뒤편 산 (북악산) */
   var peakGeo = new THREE.ConeGeometry(1, 1, 9, 3);
-  addGeo('leafDark', peakGeo, -60, 105, -1260, 0.2, 400, 300, 380);
-  addGeo('leafDark', peakGeo, 130, 75, -1150, 1.1, 300, 210, 300);
-  addGeo('rock', peakGeo, -70, 205, -1270, 0.5, 200, 150, 190);
+  addGeo('leafDark', peakGeo, -60, 90, -1300, 0.2, 520, 260, 470);
+  addGeo('leafDark', peakGeo, 190, 70, -1180, 1.1, 380, 200, 360);
+  addGeo('rock', peakGeo, -70, 175, -1310, 0.5, 240, 130, 220);
   addGeo('leafDark', peakGeo, -450, 60, -1140, 2.2, 260, 160, 260);
   addGeo('leafDark', peakGeo, 420, 55, -1190, 3.4, 280, 150, 260);
   for (var i = 0; i < 16; i++) {
@@ -1943,10 +1945,10 @@ var THRONE = { x: 0, y: 6.5, z: -236 };
   }
   /* 원경 산맥 */
   var peaks = [
-    [-3600, -4200, 1300, 780], [-1800, -4700, 1500, 900], [400, -5000, 1700, 1000],
-    [2500, -4600, 1400, 840], [4000, -3600, 1150, 700], [5100, -1600, 1000, 600],
-    [5300, 800, 950, 560], [-4800, -2200, 1100, 660], [-5300, 400, 950, 580],
-    [3600, 3200, 950, 560], [-3800, 3300, 1000, 600]
+    [-3600, -4200, 1900, 620], [-1800, -4700, 2200, 700], [400, -5000, 2400, 760],
+    [2500, -4600, 2000, 660], [4000, -3600, 1700, 560], [5100, -1600, 1500, 480],
+    [5300, 800, 1400, 450], [-4800, -2200, 1600, 520], [-5300, 400, 1400, 460],
+    [3600, 3200, 1400, 450], [-3800, 3300, 1500, 480]
   ];
   for (var p = 0; p < peaks.length; p++) {
     var pk = peaks[p];
@@ -2112,8 +2114,8 @@ var FREECAM = false;
 var PRESETS = {
   golden: {
     top: 0x3d7ab6, bottom: 0xffe9ca, haze: 0xffd3a2, sun: 0xffdcb8, sunI: 3.7,
-    dir: [-0.60, 0.36, 0.56],
-    hemiSky: 0xd2e4ff, hemiGround: 0x585140, hemiI: 0.78, amb: 0.12,
+    dir: [-0.58, 0.46, 0.54],
+    hemiSky: 0xd2e4ff, hemiGround: 0x5c5542, hemiI: 0.82, amb: 0.16,
     fog: 0xecd6b8, fogD: 0.0001, exposure: 1.12, stars: 0, cloud: 0.52,
     wDeep: 0x0d2f38, wShallow: 0x236a72, wSky: 0x7fa6b0, lantern: 0, paper: 0
   },
@@ -2139,7 +2141,7 @@ var cur = {
   haze: new THREE.Color(PRESETS.golden.haze), sun: new THREE.Color(PRESETS.golden.sun),
   hemiSky: new THREE.Color(PRESETS.golden.hemiSky), hemiGround: new THREE.Color(PRESETS.golden.hemiGround),
   fog: new THREE.Color(PRESETS.golden.fog),
-  dir: new THREE.Vector3(-0.60, 0.36, 0.56).normalize(),
+  dir: new THREE.Vector3(-0.58, 0.46, 0.54).normalize(),
   sunI: 3.8, hemiI: 0.62, amb: 0.10, fogD: 0.00013, exposure: 1.04, stars: 0, cloud: 0.52,
   wDeep: new THREE.Color(PRESETS.golden.wDeep), wShallow: new THREE.Color(PRESETS.golden.wShallow),
   wSky: new THREE.Color(PRESETS.golden.wSky), lantern: 0, paper: 0
@@ -2685,7 +2687,7 @@ window.PALACE = {
   state: function () {
     return {
       x: +player.x.toFixed(1), y: +player.y.toFixed(2), z: +player.z.toFixed(1),
-      yaw: +player.yaw.toFixed(2), zone: curZone, light: current.name, fp: fpMode, pitch: +camPitch.toFixed(3), dist: +camDist.toFixed(1), camY: +camera.position.y.toFixed(2),
+      yaw: +player.yaw.toFixed(2), cyaw: +camYaw.toFixed(2), zone: curZone, light: current.name, fp: fpMode, pitch: +camPitch.toFixed(3), dist: +camDist.toFixed(1), camY: +camera.position.y.toFixed(2),
       colliders: COLL.length,
       meshes: (function () { var n = 0; scene.traverse(function (o) { if (o.isMesh || o.isInstancedMesh) n++; }); return n; })(),
       tris: renderer.info.render.triangles, calls: renderer.info.render.calls
@@ -2705,19 +2707,7 @@ window.PALACE = {
     camera.position.set(x, y, z);
     camera.lookAt(tx || 0, ty || 0, tz || 0);
   },
-  unfree: function () { FREECAM = false; },
-  dbg: function () {
-    var out = [];
-    scene.traverse(function (o) {
-      if (o.isMesh && o.material === waterMat) out.push([Math.round(o.position.x), o.position.y, Math.round(o.position.z), o.geometry.parameters.width, o.geometry.parameters.height, o.visible, o.material.side]);
-    });
-    return { waters: out, cam: [Math.round(camera.position.x), +camera.position.y.toFixed(1), Math.round(camera.position.z)], col: player.x };
-  },
-  waterBasic: function () {
-    var m = new THREE.MeshBasicMaterial({ color: 0xff00ff, side: THREE.DoubleSide });
-    scene.traverse(function (o) { if (o.isMesh && o.material === waterMat) o.material = m; });
-  },
-  waterColor: function (r, g, b) { waterMat.uniforms.cSky.value.setRGB(r, g, b); waterMat.uniforms.cDeep.value.setRGB(r * 0.4, g * 0.4, b * 0.4); }
+  unfree: function () { FREECAM = false; }
 };
 
 teleport('gate');

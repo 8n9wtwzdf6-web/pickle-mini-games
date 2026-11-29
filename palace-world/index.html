@@ -333,7 +333,7 @@
       linear-gradient(180deg,rgba(14,10,7,.93),rgba(10,8,6,.97));
     transition:opacity .55s ease, visibility .55s;
   }
-  #intro.hide{opacity:0;visibility:hidden;}
+  #intro.hide{opacity:0;visibility:hidden;pointer-events:none;}
   #introInner{
     width:100%;max-width:392px;text-align:center;
     border:1px solid rgba(231,189,116,.4);border-radius:22px;padding:20px 18px 16px;
@@ -2990,7 +2990,15 @@ requestAnimationFrame(function () {
   animate();
   setTimeout(function () {
     document.getElementById('veil').classList.add('hide');
-    document.getElementById('intro').classList.remove('hide');
+    /* 이미 입장한 뒤라면 인트로를 다시 띄우지 않는다 (느린 로딩 경쟁 방지) */
+    var auto = /[?&]skip=1/.test(location.search || '');
+    var started = !!(window.GAME && window.GAME.state && window.GAME.state().started);
+    if (auto && window.GAME) {
+      window.GAME.autoStart();
+      document.getElementById('intro').style.display = 'none';
+    } else if (!started) {
+      document.getElementById('intro').classList.remove('hide');
+    }
   }, 260);
 });
 
@@ -4762,7 +4770,12 @@ setTimeout(function () {
 /* 인트로 시작 버튼 후 가이드 */
 (function () {
   var sb = document.getElementById('startBtn');
-  if (sb) sb.addEventListener('click', function () { G.started = true; setGuide(0); });
+  if (sb) sb.addEventListener('click', function () {
+    G.started = true; setGuide(0);
+    var it = document.getElementById('intro');
+    it.classList.add('hide');
+    setTimeout(function () { it.style.display = 'none'; }, 620);
+  });
 })();
 
 window.GAME = {
@@ -4802,6 +4815,7 @@ window.GAME = {
   openShop: function () { openModal(shopPanel()); },
   openRank: function () { openModal(rankPanel()); },
   close: closeModal,
+  autoStart: function () { G.started = true; setGuide(0); },
   moveTo: function (x, z) { player.x = x; player.z = z; player.y = 0; player.vy = 0; camTarget.set(x, 1.75, z); camera.position.set(x - Math.sin(camYaw) * 15, 4.2, z - Math.cos(camYaw) * 15); },
   view: function (x, y, z, tx, ty, tz, fov) {
     FREECAM = true;

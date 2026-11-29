@@ -775,6 +775,7 @@ var MATS = {
   rockDark:   stdMat({ color: 0x6d6a62, roughness: 1.0, flatShading: true }),
   clay:       stdMat({ color: 0x8a6a4e, roughness: 1.0 }),
   cloth:      stdMat({ color: 0xa42b22, roughness: 0.95, side: THREE.DoubleSide }),
+  carpet:     stdMat({ color: 0x6f1a13, roughness: 1.0 }),
   clothBlue:  stdMat({ color: 0x264d70, roughness: 0.95, side: THREE.DoubleSide }),
   black:      stdMat({ color: 0x191512, roughness: 0.7 }),
   glass:      stdMat({ color: 0xffd9a0, roughness: 0.25, metalness: 0.0, transparent: true, opacity: 0.85, emissive: 0xffb051, emissiveIntensity: 0.0 }),
@@ -1758,7 +1759,9 @@ var THRONE = { x: 0, y: 6.5, z: -236 };
   addBox('lattice', bw - 3, wh * 0.6, 0.6, cx, wy + wh * 0.16, cz - bd / 2 + 1.5);
   addBox('lattice', 0.6, wh * 0.6, bd - 3, cx - bw / 2 + 1.5, wy + wh * 0.16, cz);
   addBox('lattice', 0.6, wh * 0.6, bd - 3, cx + bw / 2 - 1.5, wy + wh * 0.16, cz);
-  addBox('plaster', bw - 4, wallH * 0.28, bd - 4, cx, fy + 0.7 + wallH * 0.14, cz);
+  addBox('plaster', bw - 4, wallH * 0.30, 1.0, cx, fy + 0.7 + wallH * 0.15, cz - bd / 2 + 1.9);
+  addBox('plaster', 1.0, wallH * 0.30, bd - 4, cx - bw / 2 + 1.9, fy + 0.7 + wallH * 0.15, cz);
+  addBox('plaster', 1.0, wallH * 0.30, bd - 4, cx + bw / 2 - 1.9, fy + 0.7 + wallH * 0.15, cz);
   solid(cx, cz - bd / 2 + 1.5, bw, 1.6, fy + 0.7 + wallH, fy);
   solid(cx - bw / 2 + 1.5, cz, 1.6, bd, fy + 0.7 + wallH, fy);
   solid(cx + bw / 2 - 1.5, cz, 1.6, bd, fy + 0.7 + wallH, fy);
@@ -1792,6 +1795,10 @@ var THRONE = { x: 0, y: 6.5, z: -236 };
   /* 내부 바닥 */
   addBox('woodBrown', bw - 4, 0.6, bd - 4, cx, fy + 0.5, cz);
   solid(cx, cz, bw - 6, bd - 6, fy + 0.8, fy + 0.3);
+  /* 어좌까지 붉은 융단 */
+  addBox('carpet', 5.5, 0.07, 32, cx, fy + 0.86, cz - 2, 0, 2);
+  addBox('goldDim', 5.9, 0.06, 0.4, cx, fy + 0.87, cz - 18, 0, 2);
+  addBox('goldDim', 5.9, 0.06, 0.4, cx, fy + 0.87, cz + 14, 0, 2);
   /* 어좌 단 */
   addBox('granite', 26, 0.7, 18, cx, fy + 1.15, cz - 22);
   addBox('granite', 21, 0.7, 14, cx, fy + 1.8, cz - 22);
@@ -2146,9 +2153,12 @@ var cur = {
   wDeep: new THREE.Color(PRESETS.golden.wDeep), wShallow: new THREE.Color(PRESETS.golden.wShallow),
   wSky: new THREE.Color(PRESETS.golden.wSky), lantern: 0, paper: 0
 };
-var interiorLight = new THREE.PointLight(0xffd2a0, 700, 260, 1.7);
-interiorLight.position.set(0, 12, -206);
+var interiorLight = new THREE.PointLight(0xffe4cc, 210, 300, 1.7);
+interiorLight.position.set(0, 11.5, -212);
 scene.add(interiorLight);
+var hallLight2 = new THREE.PointLight(0xffe0c8, 110, 240, 1.7);
+hallLight2.position.set(0, 10, -186);
+scene.add(hallLight2);
 
 function setLight(name) {
   if (!PRESETS[name]) return;
@@ -2210,7 +2220,8 @@ function tweenLight(dt) {
   MATS.lattice.emissiveIntensity = cur.paper * 1.15;
   MATS.glass.emissiveIntensity = cur.paper * 2.2;
   for (var i = 0; i < lanternLights.length; i++) lanternLights[i].intensity = cur.lantern * 2.4;
-  interiorLight.intensity = 900 + cur.lantern * 900;
+  interiorLight.intensity = 210 + cur.lantern * 400;
+  hallLight2.intensity = 110 + cur.lantern * 240;
   for (var c = 0; c < clouds.length; c++) clouds[c].s.material.opacity = (0.25 + (c % 4) * 0.06) * (cur.cloud / 0.55);
 }
 
@@ -2585,7 +2596,7 @@ var SPOTS = {
   gate: { x: 0, z: 1014, y: 0.75, yaw: Math.PI, pitch: 0.05 },
   plaza: { x: 0, z: 700, y: 0, yaw: Math.PI, pitch: 0.10 },
   pond: { x: -180, z: 250, y: 0, yaw: Math.PI * 0.5, pitch: 0.17 },
-  throne: { x: 0, z: -196, y: 6.8, yaw: Math.PI, pitch: 0.03 },
+  throne: { x: 0, z: -202, y: 6.8, yaw: Math.PI, pitch: 0.09 },
   ridge: { x: -46, z: -756, y: 20.05, yaw: 0, pitch: 0.02 }
 };
 function teleport(name) {

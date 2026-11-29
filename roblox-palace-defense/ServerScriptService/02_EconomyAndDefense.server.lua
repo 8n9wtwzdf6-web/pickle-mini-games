@@ -365,8 +365,18 @@ local function updateEffects(dt)
 end
 
 -- ---------------------------------------------------------------- 등록부 채우기
+-- 01_PalaceWorld 가 먼저 끝났는지 확인 (스크립트 실행 순서는 보장되지 않는다)
 local worldFolder = Workspace:FindFirstChild("PalaceWorld")
 if not worldFolder then
+	worldFolder = Workspace:WaitForChild("PalaceWorld", 10)
+end
+if worldFolder then
+	local tries = 0
+	while worldFolder:GetAttribute("ZoneCount") ~= 5 and tries < 60 do
+		tries = tries + 1
+		task.wait(0.1)
+	end
+else
 	warn("[PalaceDefense] PalaceWorld 가 없습니다 — 01_PalaceWorld 를 먼저 실행하세요.")
 end
 

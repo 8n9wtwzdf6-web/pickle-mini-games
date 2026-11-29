@@ -261,8 +261,7 @@ local toastText = label(toast, "Text", UDim2.new(0, 10, 0, 0), UDim2.new(1, -20,
 toastText.TextWrapped = true
 
 local toastUntil = 0
-local toastQueue = {}
-local clock = 0
+local softClock = 0
 
 local function showToast(text, kind)
 	local color = UI.text
@@ -272,7 +271,7 @@ local function showToast(text, kind)
 	toastText.TextColor3 = color
 	toastText.Text = text
 	toast.Visible = true
-	toastUntil = clock + 3.2
+	toastUntil = softClock + 3.2
 end
 
 -- ---------------------------------------------------------------- 모달
@@ -445,7 +444,6 @@ end
 -- ---------------------------------------------------------------- HUD 갱신
 local state = {}
 local skillCdShown = 0
-local softClock = 0
 
 local function fmt(n)
 	n = tonumber(n) or 0

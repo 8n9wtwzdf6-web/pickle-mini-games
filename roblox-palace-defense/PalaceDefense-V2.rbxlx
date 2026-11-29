@@ -4,8 +4,8 @@
 	<External>nil</External>
 	<Item class="Workspace" referent="RBX00000000000000000000000000000001">
 		<Properties>
-			<boolean name="FilteringEnabled">true</boolean>
 			<string name="Name">Workspace</string>
+			<float name="Gravity">196.2</float>
 		</Properties>
 	</Item>
 	<Item class="Players" referent="RBX00000000000000000000000000000002">
@@ -1621,8 +1621,18 @@ local function updateEffects(dt)
 end
 
 -- ---------------------------------------------------------------- 등록부 채우기
+-- 01_PalaceWorld 가 먼저 끝났는지 확인 (스크립트 실행 순서는 보장되지 않는다)
 local worldFolder = Workspace:FindFirstChild("PalaceWorld")
 if not worldFolder then
+	worldFolder = Workspace:WaitForChild("PalaceWorld", 10)
+end
+if worldFolder then
+	local tries = 0
+	while worldFolder:GetAttribute("ZoneCount") ~= 5 and tries < 60 do
+		tries = tries + 1
+		task.wait(0.1)
+	end
+else
 	warn("[PalaceDefense] PalaceWorld 가 없습니다 — 01_PalaceWorld 를 먼저 실행하세요.")
 end
 
@@ -2849,7 +2859,6 @@ print("[PalaceDefense] 03_RankAndSkills 시작 — 신분 5단계 · 스킬 5종
 	<Item class="SoundService" referent="RBX0000000000000000000000000000000F">
 		<Properties>
 			<string name="Name">SoundService</string>
-			<token name="RespectFilteringEnabled">1</token>
 		</Properties>
 	</Item>
 	<Item class="TestService" referent="RBX00000000000000000000000000000010">
@@ -3131,8 +3140,7 @@ local toastText = label(toast, "Text", UDim2.new(0, 10, 0, 0), UDim2.new(1, -20,
 toastText.TextWrapped = true
 
 local toastUntil = 0
-local toastQueue = {}
-local clock = 0
+local softClock = 0
 
 local function showToast(text, kind)
 	local color = UI.text
@@ -3142,7 +3150,7 @@ local function showToast(text, kind)
 	toastText.TextColor3 = color
 	toastText.Text = text
 	toast.Visible = true
-	toastUntil = clock + 3.2
+	toastUntil = softClock + 3.2
 end
 
 -- ---------------------------------------------------------------- 모달
@@ -3315,7 +3323,6 @@ end
 -- ---------------------------------------------------------------- HUD 갱신
 local state = {}
 local skillCdShown = 0
-local softClock = 0
 
 local function fmt(n)
 	n = tonumber(n) or 0

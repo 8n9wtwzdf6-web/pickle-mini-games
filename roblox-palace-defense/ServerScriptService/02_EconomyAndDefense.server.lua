@@ -1256,6 +1256,18 @@ local function damageEnemy(e, dmg, owner, crit)
 		if e.kind == "boss" then
 			if owner then Core.notify(owner, "창귀 대장 처치! +" .. gold .. "냥", "gold") end
 			Core.broadcast("창귀 대장이 쓰러졌습니다!", "gold")
+			-- V6: 보스 처치 장비 드롭 (전설 · 가끔 신화)
+			if owner and math.random() < 0.85 then
+				local pd = Core.playerData[owner]
+				local rarity = math.random() < 0.25 and "mythic" or "legendary"
+				local pool = Shared.gearPoolOf(rarity)
+				local gpick = pool[math.random(1, math.max(1, #pool))]
+				if pd and gpick then
+					local res = Core.grantGear(pd, gpick.id, true)
+					Core.notify(owner, (res and res.dup) and ("중복 장비 · 옥패 +" .. tostring(res.jade or 0))
+						or ("장비 획득! " .. gpick.ko), "gold")
+				end
+			end
 		end
 		if e.barFill then e.barFill = nil end
 	end
@@ -1318,6 +1330,101 @@ local function damageAllEnemies(dmg, owner)
 	return n
 end
 Core.hooks.damageAllEnemies = damageAllEnemies
+
+-- ---------------------------------------------------------------- V6 위인 스킬 (서버)
+-- 배치된 위인 유닛이 cd 마다 자동으로 쓰고, HUD [위인 스킬] 버튼으로 일제 발동한다.
+local function enemyNearestTo(x, z, radius)
+	local best, bestD = nil, radius * radius
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead then
+			local dx, dz = e.x - x, e.z - z
+			local d = dx * dx + dz * dz
+			if d < bestD then bestD = d; best = e end
+		end
+	end
+	return best
+end
+
+function Core.castHeroSkill(u)
+	local sk = u and u.skill
+	if not sk then return false end
+	local owner = u.owner
+	local mul = Core.atkBuffMul(owner)
+	local tg = (u.target and not u.target.dead) and u.target or enemyNearestTo(u.x, u.z, 70)
+	Core.world.skillCasts = (Core.world.skillCasts or 0) + 1
+
+	if sk.id == "crane" then
+		local cx = tg and tg.x or (u.x + math.sin(u.yaw or 0) * 14)
+		local cz = tg and tg.z or (u.z + math.cos(u.yaw or 0) * 14)
+		damageEnemiesInRadius(cx, cz, 26, 110 * mul, owner)
+		addZone("fire", Vector3.new(cx, 0.3, cz), 18, 5, 22 * mul, owner)
+		pulse(Vector3.new(cx, 0.6, cz), 26, Color3.fromRGB(255, 138, 43), 0.6, 0.5)
+		burst(cx, 3, cz, Color3.fromRGB(255, 179, 71), 34, 14)
+	elseif sk.id == "salsu" then
+		local n = 0
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead then
+				local dx, dz = e.x - u.x, e.z - u.z
+				if dx * dx + dz * dz <= 34 * 34 then
+					damageEnemy(e, 85 * mul, owner)
+					e.slowT = math.max(e.slowT or 0, 3)
+					n = n + 1
+				end
+			end
+		end
+		pulse(Vector3.new(u.x, 0.4, u.z), 16, Color3.fromRGB(111, 228, 255), 0.7, 0.3)
+		pulse(Vector3.new(u.x, 0.4, u.z), 34, Color3.fromRGB(63, 184, 255), 0.9, 0.45)
+		burst(u.x, 1.6, u.z, Color3.fromRGB(159, 232, 255), 36, 14)
+	elseif sk.id == "gwijoo" then
+		local hits = 0
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead and hits < 5 then
+				local dx, dz = e.x - u.x, e.z - u.z
+				if dx * dx + dz * dz <= 46 * 46 then
+					beam("BoltArc", Vector3.new(u.x, 4.6, u.z), Vector3.new(e.x, (e.y or 0) + 4.6, e.z),
+						0.6, Color3.fromRGB(216, 251, 255), 0, 0.22)
+					damageEnemy(e, 70 * mul, owner)
+					if hits == 0 then chainBolt(u, e, 55 * mul, owner) end
+					hits = hits + 1
+				end
+			end
+		end
+		pulse(Vector3.new(u.x, 3.2, u.z), 12, Color3.fromRGB(168, 240, 255), 0.55, 0.35)
+	elseif sk.id == "elixir" then
+		local w = Core.world
+		w.throneHp = math.min(w.throneMax, w.throneHp + 60)
+		healAllies(u.x, u.z, 30, math.max(20, (u.maxHp or 100) * 0.22))
+		local pd = owner and Core.playerData[owner]
+		if pd then pd.haste = math.max(pd.haste or 0, 6) end
+		pulse(Vector3.new(u.x, 0.5, u.z), 30, Color3.fromRGB(123, 255, 176), 0.9, 0.35)
+		burst(u.x, 2, u.z, Color3.fromRGB(157, 255, 196), 28, 9)
+	elseif sk.id == "hwangsan" then
+		if not tg then return false end
+		local yaw = math.atan2(tg.x - u.x, tg.z - u.z)
+		damageEnemy(tg, 240 * mul, owner, true)
+		crescent(Vector3.new(u.x, 3, u.z), yaw, 14, Color3.fromRGB(255, 61, 99), 0, "황산벌 결사")
+		burst(tg.x, 3, tg.z, Color3.fromRGB(255, 61, 99), 26, 11)
+	end
+	return true
+end
+Core.hooks.castHeroSkill = Core.castHeroSkill
+
+-- HUD 버튼: 접속한 플레이어의 위인 유닛 전원 스킬 일제 발동
+function Core.heroBurst(player)
+	local now = os.clock()
+	if (Core.world.heroBurstCd or 0) > now then return 0, math.ceil(Core.world.heroBurstCd - now) end
+	local n = 0
+	for _, u in ipairs(Core.units) do
+		if not u.dead and u.skill and (not player or u.owner == player) then
+			if Core.castHeroSkill(u) then
+				n = n + 1
+				u.skillCd = u.skill.cd
+			end
+		end
+	end
+	if n > 0 then Core.world.heroBurstCd = now + 25 end
+	return n, 0
+end
 
 function spawnEnemy(kind, routeIdx, summoner, offset)
 	if #Core.enemies >= CFG.ENEMY_CAP then return nil end
@@ -1685,6 +1792,24 @@ local function updateWave(dt)
 						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. rm .. "냥 · +" .. re .. "EXP", "gold")
 					end
 				end
+				-- V6: 5웨이브마다 장비 드롭 (웨이브가 높을수록 높은 등급)
+				if w.wave % 5 == 0 then
+					local rarity = w.wave >= 15 and (math.random() < 0.3 and "mythic" or "legendary")
+						or (w.wave >= 10 and "legendary" or "epic")
+					local pool = Shared.gearPoolOf(rarity)
+					local gpick = pool[math.random(1, math.max(1, #pool))]
+					if gpick then
+						for _, player in ipairs(Players:GetPlayers()) do
+							local gpd = Core.getData(player)
+							if gpd then
+								local res = Core.grantGear(gpd, gpick.id, true)
+								Core.notify(player, (res and res.dup) and ("중복 장비 · 옥패 +" .. tostring(res.jade or 0))
+									or ("장비 획득! " .. gpick.ko), "gold")
+							end
+						end
+						Core.hooks.banner("장비 획득!", Shared.gearName(gpick.id, "ko"), "wave")
+					end
+				end
 				w.countdown = 22
 				w.throneHp = math.min(w.throneMax, w.throneHp + CFG.THRONE_REPAIR)
 				-- 웨이브 클리어마다 어명 1개 (4웨이브마다는 하이리스크)
@@ -1826,9 +1951,20 @@ local function updateUnits(dt)
 			local ox, oz = u.x, u.z
 			local hpd = u.owner and Core.playerData[u.owner]
 			local haste = (hpd and (hpd.haste or 0) > 0) and 1.7 or 1
-			u.cd = u.cd - dt * haste
+			-- V6 장비: 공속(쿨)·사거리·치명타
+			local gearSpd = Core.gearMul(u.owner, "spd")
+			local gearRng = Core.gearMul(u.owner, "rng")
+			u.cd = u.cd - dt * haste * gearSpd
 			u.bob = u.bob + dt * 6
-			local range = throneHit and 4000 or 240
+			-- V6 위인 스킬: cd 마다 자동 발동
+			if u.skill then
+				u.skillCd = (u.skillCd or 0) - dt
+				if u.skillCd <= 0 and (u.skill.id == "elixir" or #Core.enemies > 0) then
+					u.skillCd = u.skill.cd
+					if Core.castHeroSkill then Core.castHeroSkill(u) end
+				end
+			end
+			local range = throneHit and 4000 or 240 * gearRng
 			local tg = unitNearestEnemy(u, range)
 			if tg and not throneHit and not Core.world.waveOn then
 				local hdx = u.x - u.home.x
@@ -1843,7 +1979,7 @@ local function updateUnits(dt)
 				local dx = tg.x - u.x
 				local dz = tg.z - u.z
 				local dist = math.sqrt(dx * dx + dz * dz)
-				local want = t.rng * 0.72
+				local want = t.rng * 0.72 * gearRng
 				if dist > 0.01 then yaw = math.atan2(dx, dz) end
 				if dist > want then
 					local sp = t.spd * ((dist > 60) and 1.9 or 1)
@@ -1851,10 +1987,10 @@ local function updateUnits(dt)
 					u.z = u.z + dz / dist * sp * dt
 					yaw = math.atan2(dx, dz)
 				elseif u.cd <= 0 then
-					u.cd = t.cd
+					u.cd = t.cd / gearSpd
 					u.swing = 0.3
 					local mul = Core.atkBuffMul(u.owner)
-					local crit = math.random() < CFG.CRIT_CHANCE
+					local crit = math.random() < (CFG.CRIT_CHANCE + Core.gearCrit(u.owner))
 					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
 					if t.bolt and math.random() < CFG.BOLT_CHANCE then
 						-- 번개 변종: 연쇄 감전
@@ -1949,6 +2085,7 @@ local function updateEnemies(dt)
 		else
 			e.cd -= dt
 			e.bob += dt * 5.5
+			if e.slowT and e.slowT > 0 then e.slowT = math.max(0, e.slowT - dt) end
 			if e.flash > 0 then
 				e.flash -= dt
 				if e.flash <= 0 then e.highlight.Enabled = false end
@@ -1979,7 +2116,8 @@ local function updateEnemies(dt)
 				local range = t.range or (e.kind == "bull" and 10.5 or e.kind == "boss" and 9 or 6.2)
 				if d > 0.01 then e.yaw = math.atan2(dx, dz) end
 				if d > range then
-					local step = math.min(t.spd * dt, d - range + 0.1)
+					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local step = math.min(t.spd * slowMul * dt, d - range + 0.1)
 					e.x += dx / d * step
 					e.z += dz / d * step
 				elseif e.cd <= 0 then
@@ -2007,7 +2145,8 @@ local function updateEnemies(dt)
 					e.rp += 1
 					e.atThrone = e.rp > #e.route
 				else
-					local step = math.min(dt * t.spd, dist)
+					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local step = math.min(dt * t.spd * slowMul, dist)
 					e.x += dx / dist * step
 					e.z += dz / dist * step
 					e.yaw = math.atan2(dx, dz)

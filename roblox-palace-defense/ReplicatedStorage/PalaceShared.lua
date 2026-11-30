@@ -436,7 +436,11 @@ Shared.DEV_PRODUCTS = {
 	ThroneRevive = { id = 0, icon = "🏯", name = "어좌 복원", nameEn = "Throne Restore",
 		desc = "어좌 HP 50% 회복 · 최대 HP +150", descEn = "Heal throne 50% · +150 max HP" },
 }
-Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive" }
+Shared.DEV_PRODUCTS.GearChest = {
+	id = 0, icon = "🎁", name = "장비 상자", nameEn = "Gear Chest",
+	desc = "영웅~전설 등급 장비 1종", descEn = "One Epic–Legendary gear piece", gearBox = true,
+}
+Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive", "GearChest" }
 
 -- ---------------------------------------------------------------- 옥패 소환 (가챠)
 Shared.GACHA = {
@@ -1040,5 +1044,221 @@ kv("speed.on", "전투 2배속 켜짐", "Battle 2x speed ON")
 kv("speed.off", "보통 속도", "Normal speed")
 kv("auto.on", "웨이브 자동 시작", "Auto wave ON")
 kv("auto.off", "웨이브 수동", "Auto wave OFF")
+
+-- ================================================================ V6 : 트렌디 HUD · 4칸 장비 · 위인 소환
+-- 사파리판(palace-world/index.html)의 GEAR / HERO_SKILLS 와 같은 표를 쓴다.
+Shared.VERSION = "6.0"
+
+-- ---------------------------------------------------------------- 장비 4칸
+Shared.GEAR_SLOTS = { "weapon", "hat", "cape", "aura" }
+Shared.GEAR_SLOT_NAMES = {
+	weapon = { ko = "무기", en = "Weapon", icon = "⚔" },
+	hat = { ko = "모자", en = "Hat", icon = "👑" },
+	cape = { ko = "망토", en = "Back Cape", icon = "🧣" },
+	aura = { ko = "오라", en = "Accessory", icon = "💠" },
+}
+Shared.GEAR_RARITY_ORDER = { "common", "rare", "epic", "legendary", "mythic" }
+Shared.GEAR_RARITY = {
+	common = { ko = "일반", en = "Common", p = 0, r = 195, g = 203, b = 220 },
+	rare = { ko = "희귀", en = "Rare", p = 1, r = 124, g = 192, b = 255 },
+	epic = { ko = "영웅", en = "Epic", p = 2, r = 208, g = 162, b = 255 },
+	legendary = { ko = "전설", en = "Legendary", p = 3, r = 255, g = 214, b = 106 },
+	mythic = { ko = "신화", en = "Mythic", p = 4, r = 255, g = 134, b = 214 },
+}
+
+-- 장비 15종 (atk·rng·spd·crit 는 퍼센트)
+Shared.GEAR = {
+	{ id = "iron_sword", slot = "weapon", rarity = "common", icon = "⚔️", model = "sword", atk = 12, ko = "조선 철검", en = "Iron Sword" },
+	{ id = "jade_bow", slot = "weapon", rarity = "rare", icon = "🏹", model = "bow", atk = 18, rng = 8, ko = "옥 궁", en = "Jade Bow" },
+	{ id = "lightning_spear", slot = "weapon", rarity = "epic", icon = "⚡", model = "spear", atk = 34, spd = 6, ko = "뇌전 창", en = "Lightning Spear" },
+	{ id = "dragon_flame_sword", slot = "weapon", rarity = "mythic", icon = "🔥", model = "blade", atk = 85, crit = 10, ko = "용염검", en = "Dragon Flame Sword" },
+	{ id = "bamboo_hat", slot = "hat", rarity = "common", icon = "🎋", model = "bamboo", rng = 6, ko = "죽립", en = "Bamboo Hat" },
+	{ id = "warrior_helm", slot = "hat", rarity = "rare", icon = "🪖", model = "helm", atk = 8, rng = 8, ko = "무사 투구", en = "Warrior Helm" },
+	{ id = "winged_royal_cap", slot = "hat", rarity = "epic", icon = "🪶", model = "wingcap", rng = 18, spd = 4, ko = "익선관", en = "Winged Royal Cap" },
+	{ id = "gwangmu_crown", slot = "hat", rarity = "legendary", icon = "👑", model = "crown", rng = 45, ko = "광무관", en = "Gwangmu Crown" },
+	{ id = "crimson_cape", slot = "cape", rarity = "rare", icon = "🧣", model = "cape", atk = 10, ko = "진홍 망토", en = "Crimson Cape" },
+	{ id = "silk_robe", slot = "cape", rarity = "epic", icon = "🥻", model = "robe", spd = 12, ko = "비단 도포", en = "Silk Robe" },
+	{ id = "neon_dragon_cape", slot = "cape", rarity = "mythic", icon = "🐉", model = "dragoncape", rng = 25, atk = 20, ko = "네온 용 망토", en = "Neon Dragon Cape" },
+	{ id = "jade_charm", slot = "aura", rarity = "rare", icon = "🔮", model = "charm", crit = 8, ko = "옥 부적", en = "Jade Charm" },
+	{ id = "white_tiger_aura", slot = "aura", rarity = "epic", icon = "🐯", model = "tigeraura", atk = 15, crit = 6, ko = "백호 오라", en = "White Tiger Aura" },
+	{ id = "jade_dragon_aura", slot = "aura", rarity = "legendary", icon = "💠", model = "jadeaura", spd = 30, ko = "청룡 오라", en = "Jade Dragon Aura" },
+	{ id = "storm_spirit_aura", slot = "aura", rarity = "mythic", icon = "🌩️", model = "stormaura", atk = 10, spd = 18, crit = 12, ko = "뇌신 오라", en = "Storm Spirit Aura" },
+}
+Shared.GEAR_BY_ID = {}
+for _, item in ipairs(Shared.GEAR) do Shared.GEAR_BY_ID[item.id] = item end
+Shared.STARTER_GEAR = { "iron_sword", "bamboo_hat" }
+
+function Shared.gearName(id, lang)
+	local item = Shared.GEAR_BY_ID[id]
+	if not item then return tostring(id) end
+	return (lang == "en" and item.en) or item.ko
+end
+
+function Shared.gearRarityName(rarity, lang)
+	local r = Shared.GEAR_RARITY[rarity]
+	if not r then return tostring(rarity) end
+	return (lang == "en" and r.en) or r.ko
+end
+
+function Shared.gearPoolOf(rarity)
+	local out = {}
+	for _, item in ipairs(Shared.GEAR) do
+		if item.rarity == rarity then out[#out + 1] = item end
+	end
+	return out
+end
+
+function Shared.gearSlotPool(slot)
+	local out = {}
+	for _, item in ipairs(Shared.GEAR) do
+		if item.slot == slot then out[#out + 1] = item end
+	end
+	return out
+end
+
+-- 장비 한 벌의 점수 (최적 장착용)
+function Shared.gearScore(item)
+	if not item then return -1 end
+	local r = Shared.GEAR_RARITY[item.rarity] or Shared.GEAR_RARITY.common
+	return (item.atk or 0) + (item.rng or 0) * 0.9 + (item.spd or 0) * 0.8 + (item.crit or 0) * 1.2 + r.p * 6
+end
+
+-- equipped = { weapon = "id", hat = "id", ... } → 합산 능력치(%)
+function Shared.gearStatTotals(equipped)
+	local out = { atk = 0, rng = 0, spd = 0, crit = 0 }
+	if type(equipped) ~= "table" then return out end
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		local item = Shared.GEAR_BY_ID[equipped[slot]]
+		if item then
+			out.atk = out.atk + (item.atk or 0)
+			out.rng = out.rng + (item.rng or 0)
+			out.spd = out.spd + (item.spd or 0)
+			out.crit = out.crit + (item.crit or 0)
+		end
+	end
+	return out
+end
+
+-- 능력치 배율: atk·rng·spd 는 1 + %/100, crit 은 가산 확률
+function Shared.gearMul(equipped, key)
+	local totals = Shared.gearStatTotals(equipped)
+	return 1 + (totals[key] or 0) / 100
+end
+
+-- 보유 장비 중 그 칸의 최강 장비
+function Shared.gearBest(owned, slot)
+	local best, bestScore = nil, -1
+	for _, item in ipairs(Shared.GEAR) do
+		if item.slot == slot and owned and owned[item.id] then
+			local score = Shared.gearScore(item)
+			if score > bestScore then best, bestScore = item, score end
+		end
+	end
+	return best
+end
+
+-- ---------------------------------------------------------------- 위인 전용 스킬 (거상식 위인 소환)
+Shared.HERO_SKILLS = {
+	crane = { id = "crane", cd = 14, icon = "💥", ko = "학익진 포격", en = "Crane Wing Bombardment",
+		descKo = "넓은 범위 포격 + 화상 지대", descEn = "Wide cannon blast + burning ground" },
+	salsu = { id = "salsu", cd = 13, icon = "🌊", ko = "살수 수공", en = "Salsu Flood",
+		descKo = "파도 광역 피해 + 둔화", descEn = "Tidal AoE damage + slow" },
+	gwijoo = { id = "gwijoo", cd = 12, icon = "⚡", ko = "귀주 천뢰", en = "Gwijoo Thunder",
+		descKo = "다중 연쇄 번개", descEn = "Multi-target chain lightning" },
+	elixir = { id = "elixir", cd = 15, icon = "🌿", ko = "동의보감 비술", en = "Royal Elixir",
+		descKo = "어좌 회복 + 아군 공속 증가", descEn = "Heal throne + ally attack speed" },
+	hwangsan = { id = "hwangsan", cd = 11, icon = "🩸", ko = "황산벌 결사", en = "Final Charge",
+		descKo = "단일 강타 치명타", descEn = "Massive critical cleave" },
+}
+
+-- 위인 5인 — 덱에 넣으면 전장에서 전용 스킬을 자동으로 쓴다
+local GREAT_FIGURES = {
+	{ id = "h_yisunsin", tier = "legendary", unitKind = "geumwi", icon = "⚓", mul = 1.80, skill = "crane", ko = "이순신", en = "Admiral Yi Sun-sin" },
+	{ id = "h_gangamchan", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.74, skill = "gwijoo", ko = "강감찬", en = "Gen. Gang Gam-chan" },
+	{ id = "h_eulji", tier = "epic", unitKind = "changbyeong", icon = "🌊", mul = 1.40, skill = "salsu", ko = "을지문덕", en = "Gen. Eulji Mundeok" },
+	{ id = "h_heojun", tier = "epic", unitKind = "uibyeong", icon = "🌿", mul = 1.34, skill = "elixir", ko = "허준", en = "Royal Physician Heo Jun" },
+	{ id = "h_gyebaek", tier = "rare", unitKind = "changbyeong", icon = "🩸", mul = 1.30, skill = "hwangsan", ko = "계백", en = "Gen. Gyebaek" },
+}
+for _, hero in ipairs(GREAT_FIGURES) do
+	if not Shared.HERO_BY_ID[hero.id] then
+		table.insert(Shared.HEROES, hero)
+		Shared.HERO_BY_ID[hero.id] = hero
+	end
+end
+Shared.GREAT_FIGURES = GREAT_FIGURES
+
+function Shared.heroSkillOf(heroId)
+	local hero = Shared.HERO_BY_ID[heroId]
+	if not hero or not hero.skill then return nil end
+	return Shared.HERO_SKILLS[hero.skill]
+end
+
+function Shared.heroSkillName(heroId, lang)
+	local sk = Shared.heroSkillOf(heroId)
+	if not sk then return "" end
+	return (lang == "en" and sk.en) or sk.ko
+end
+
+function Shared.heroSkillDesc(heroId, lang)
+	local sk = Shared.heroSkillOf(heroId)
+	if not sk then return "" end
+	return (lang == "en" and sk.descEn) or sk.descKo
+end
+
+-- 장비 코드: GEAR2026 (장비 3종 + 옥패·금전)
+Shared.CODES.GEAR2026 = { jade = 100, gold = 500, gear = { "jade_bow", "crimson_cape", "jade_charm" },
+	ko = "장비 하사품", en = "Gear Grant" }
+Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING", "GEAR2026" }
+
+-- V6 HUD 문구
+kv("lobby.tabGear", "장비", "Gear")
+kv("gear.title", "장비 · 4칸", "Gear Loadout")
+kv("gear.sub", "4칸 장비를 장착하면 캐릭터에 실제로 붙고 공격력·사거리·속도·치명타가 오릅니다",
+	"Equip 4 slots — gear attaches to your character and raises ATK, RNG, SPD and CRIT")
+kv("gear.stats", "능력치 보너스", "Stat boosts")
+kv("gear.equip", "장착", "Equip")
+kv("gear.unequip", "해제", "Unequip")
+kv("gear.equipBest", "최적 장착", "Equip best")
+kv("gear.unequipAll", "전체 해제", "Unequip all")
+kv("gear.ownedCount", "보유 %d/%d", "collection %d/%d")
+kv("gear.empty", "이 칸 장비가 없습니다 — 소환·상점·보스에서 얻습니다", "No gear for this slot yet")
+kv("gear.equipped", "장착 중", "EQUIPPED")
+kv("gear.dup", "중복 장비 → 옥패 %d", "Duplicate → %d jade")
+kv("gear.got", "장비 획득! %s", "Gear obtained! %s")
+kv("gear.bestDone", "최적 장착 완료 · %d칸 교체", "Equip best · %d slots set")
+kv("gear.bestNone", "이미 최적 장비를 쓰고 있습니다", "Already using your best gear")
+kv("gear.allOff", "장비를 모두 해제했습니다", "All gear unequipped")
+kv("gear.noneOn", "장착한 장비가 없습니다", "No gear equipped")
+kv("hero.tabTitle", "위인 소환", "Great Figures")
+kv("hero.burst", "위인 스킬", "Hero skills")
+kv("hero.burstCool", "위인 스킬 대기 %d초", "Hero skills cooling %ds")
+kv("hero.noUnit", "위인 유닛이 없습니다 — 덱에 위인을 넣으세요", "No great-figure unit deployed — add one to your deck")
+kv("hero.burstBanner", "위인 스킬!", "HERO SKILLS!")
+kv("hero.cd", "쿨 %d초", "cd %ds")
+
+-- V6: 서버가 보내는 한국어 문장 → 영어 (장비·위인)
+local V6_PHRASES = {
+	{ "학익진 포격", "Crane Wing Bombardment" },
+	{ "살수 수공", "Salsu Flood" },
+	{ "귀주 천뢰", "Gwijoo Thunder" },
+	{ "동의보감 비술", "Royal Elixir" },
+	{ "황산벌 결사", "Final Charge" },
+	{ "위인 스킬!", "HERO SKILLS!" },
+	{ "장비 획득!", "Gear drop!" },
+	{ "최적 장착 완료", "Equip best" },
+	{ "이순신", "Admiral Yi Sun-sin" },
+	{ "강감찬", "Gen. Gang Gam-chan" },
+	{ "을지문덕", "Gen. Eulji Mundeok" },
+	{ "허준", "Royal Physician Heo Jun" },
+	{ "계백", "Gen. Gyebaek" },
+	{ "조선 철검", "Iron Sword" }, { "옥 궁", "Jade Bow" }, { "뇌전 창", "Lightning Spear" },
+	{ "용염검", "Dragon Flame Sword" }, { "죽립", "Bamboo Hat" }, { "무사 투구", "Warrior Helm" },
+	{ "익선관", "Winged Royal Cap" }, { "광무관", "Gwangmu Crown" }, { "진홍 망토", "Crimson Cape" },
+	{ "비단 도포", "Silk Robe" }, { "네온 용 망토", "Neon Dragon Cape" }, { "옥 부적", "Jade Charm" },
+	{ "백호 오라", "White Tiger Aura" }, { "청룡 오라", "Jade Dragon Aura" }, { "뇌신 오라", "Storm Spirit Aura" },
+}
+for _, pair in ipairs(V6_PHRASES) do
+	table.insert(Shared.PHRASES, pair)
+end
 
 return Shared

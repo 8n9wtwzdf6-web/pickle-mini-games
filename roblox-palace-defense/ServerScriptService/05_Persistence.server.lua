@@ -59,6 +59,10 @@ local function snapshot(player, pd, data)
 		missions = pd.missions or nil,
 		stage = pd.stage or "normal",
 		bestStage = pd.bestStage or {},
+		-- V6 4칸 장비 (보유 · 장착)
+		gearOwned = (Core.gearOf(pd).owned),
+		gearEquipped = (Core.gearOf(pd).equipped),
+		gearVersion = 6,
 	}
 end
 
@@ -178,11 +182,28 @@ local function onPlayerAdded(player)
 		if type(data.missions) == "table" then pd.missions = data.missions end
 		if type(data.bestStage) == "table" then pd.bestStage = data.bestStage end
 		if type(data.stage) == "string" and Shared.STAGES[data.stage] then pd.stage = data.stage end
+		-- V6 장비 복원 (없던 계정은 아래에서 기본 장비를 받는다)
+		local g = Core.gearOf(pd)
+		if type(data.gearOwned) == "table" then
+			for id, v in pairs(data.gearOwned) do
+				if Shared.GEAR_BY_ID[id] and v then g.owned[id] = true end
+			end
+		end
+		if type(data.gearEquipped) == "table" then
+			for _, slot in ipairs(Shared.GEAR_SLOTS) do
+				local id = data.gearEquipped[slot]
+				if id and Shared.GEAR_BY_ID[id] and g.owned[id] then g.equipped[slot] = id end
+			end
+		end
 	end
-	-- 새 계정에는 첫 영웅 카드 1장 (덱 1/4 자동 장착)
+	-- 새 계정에는 첫 영웅 카드 1장 (덱 1/4 자동 장착) + 기본 장비 2종(철검·죽립)
 	if isNew then
 		pd.cards = { h_militia = { n = 1, g = false } }
 		pd.deck = { "h_militia" }
+	end
+	local gear = Core.gearOf(pd)
+	if next(gear.owned) == nil then
+		for _, gid in ipairs(Shared.STARTER_GEAR) do Core.grantGear(pd, gid, true) end
 	end
 	if not ok then
 		Core.notify(player, "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "warn")

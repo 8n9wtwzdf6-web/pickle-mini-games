@@ -479,7 +479,11 @@ Shared.DEV_PRODUCTS = {
 	ThroneRevive = { id = 0, icon = "🏯", name = "어좌 복원", nameEn = "Throne Restore",
 		desc = "어좌 HP 50% 회복 · 최대 HP +150", descEn = "Heal throne 50% · +150 max HP" },
 }
-Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive" }
+Shared.DEV_PRODUCTS.GearChest = {
+	id = 0, icon = "🎁", name = "장비 상자", nameEn = "Gear Chest",
+	desc = "영웅~전설 등급 장비 1종", descEn = "One Epic–Legendary gear piece", gearBox = true,
+}
+Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive", "GearChest" }
 
 -- ---------------------------------------------------------------- 옥패 소환 (가챠)
 Shared.GACHA = {
@@ -1084,6 +1088,222 @@ kv("speed.off", "보통 속도", "Normal speed")
 kv("auto.on", "웨이브 자동 시작", "Auto wave ON")
 kv("auto.off", "웨이브 수동", "Auto wave OFF")
 
+-- ================================================================ V6 : 트렌디 HUD · 4칸 장비 · 위인 소환
+-- 사파리판(palace-world/index.html)의 GEAR / HERO_SKILLS 와 같은 표를 쓴다.
+Shared.VERSION = "6.0"
+
+-- ---------------------------------------------------------------- 장비 4칸
+Shared.GEAR_SLOTS = { "weapon", "hat", "cape", "aura" }
+Shared.GEAR_SLOT_NAMES = {
+	weapon = { ko = "무기", en = "Weapon", icon = "⚔" },
+	hat = { ko = "모자", en = "Hat", icon = "👑" },
+	cape = { ko = "망토", en = "Back Cape", icon = "🧣" },
+	aura = { ko = "오라", en = "Accessory", icon = "💠" },
+}
+Shared.GEAR_RARITY_ORDER = { "common", "rare", "epic", "legendary", "mythic" }
+Shared.GEAR_RARITY = {
+	common = { ko = "일반", en = "Common", p = 0, r = 195, g = 203, b = 220 },
+	rare = { ko = "희귀", en = "Rare", p = 1, r = 124, g = 192, b = 255 },
+	epic = { ko = "영웅", en = "Epic", p = 2, r = 208, g = 162, b = 255 },
+	legendary = { ko = "전설", en = "Legendary", p = 3, r = 255, g = 214, b = 106 },
+	mythic = { ko = "신화", en = "Mythic", p = 4, r = 255, g = 134, b = 214 },
+}
+
+-- 장비 15종 (atk·rng·spd·crit 는 퍼센트)
+Shared.GEAR = {
+	{ id = "iron_sword", slot = "weapon", rarity = "common", icon = "⚔️", model = "sword", atk = 12, ko = "조선 철검", en = "Iron Sword" },
+	{ id = "jade_bow", slot = "weapon", rarity = "rare", icon = "🏹", model = "bow", atk = 18, rng = 8, ko = "옥 궁", en = "Jade Bow" },
+	{ id = "lightning_spear", slot = "weapon", rarity = "epic", icon = "⚡", model = "spear", atk = 34, spd = 6, ko = "뇌전 창", en = "Lightning Spear" },
+	{ id = "dragon_flame_sword", slot = "weapon", rarity = "mythic", icon = "🔥", model = "blade", atk = 85, crit = 10, ko = "용염검", en = "Dragon Flame Sword" },
+	{ id = "bamboo_hat", slot = "hat", rarity = "common", icon = "🎋", model = "bamboo", rng = 6, ko = "죽립", en = "Bamboo Hat" },
+	{ id = "warrior_helm", slot = "hat", rarity = "rare", icon = "🪖", model = "helm", atk = 8, rng = 8, ko = "무사 투구", en = "Warrior Helm" },
+	{ id = "winged_royal_cap", slot = "hat", rarity = "epic", icon = "🪶", model = "wingcap", rng = 18, spd = 4, ko = "익선관", en = "Winged Royal Cap" },
+	{ id = "gwangmu_crown", slot = "hat", rarity = "legendary", icon = "👑", model = "crown", rng = 45, ko = "광무관", en = "Gwangmu Crown" },
+	{ id = "crimson_cape", slot = "cape", rarity = "rare", icon = "🧣", model = "cape", atk = 10, ko = "진홍 망토", en = "Crimson Cape" },
+	{ id = "silk_robe", slot = "cape", rarity = "epic", icon = "🥻", model = "robe", spd = 12, ko = "비단 도포", en = "Silk Robe" },
+	{ id = "neon_dragon_cape", slot = "cape", rarity = "mythic", icon = "🐉", model = "dragoncape", rng = 25, atk = 20, ko = "네온 용 망토", en = "Neon Dragon Cape" },
+	{ id = "jade_charm", slot = "aura", rarity = "rare", icon = "🔮", model = "charm", crit = 8, ko = "옥 부적", en = "Jade Charm" },
+	{ id = "white_tiger_aura", slot = "aura", rarity = "epic", icon = "🐯", model = "tigeraura", atk = 15, crit = 6, ko = "백호 오라", en = "White Tiger Aura" },
+	{ id = "jade_dragon_aura", slot = "aura", rarity = "legendary", icon = "💠", model = "jadeaura", spd = 30, ko = "청룡 오라", en = "Jade Dragon Aura" },
+	{ id = "storm_spirit_aura", slot = "aura", rarity = "mythic", icon = "🌩️", model = "stormaura", atk = 10, spd = 18, crit = 12, ko = "뇌신 오라", en = "Storm Spirit Aura" },
+}
+Shared.GEAR_BY_ID = {}
+for _, item in ipairs(Shared.GEAR) do Shared.GEAR_BY_ID[item.id] = item end
+Shared.STARTER_GEAR = { "iron_sword", "bamboo_hat" }
+
+function Shared.gearName(id, lang)
+	local item = Shared.GEAR_BY_ID[id]
+	if not item then return tostring(id) end
+	return (lang == "en" and item.en) or item.ko
+end
+
+function Shared.gearRarityName(rarity, lang)
+	local r = Shared.GEAR_RARITY[rarity]
+	if not r then return tostring(rarity) end
+	return (lang == "en" and r.en) or r.ko
+end
+
+function Shared.gearPoolOf(rarity)
+	local out = {}
+	for _, item in ipairs(Shared.GEAR) do
+		if item.rarity == rarity then out[#out + 1] = item end
+	end
+	return out
+end
+
+function Shared.gearSlotPool(slot)
+	local out = {}
+	for _, item in ipairs(Shared.GEAR) do
+		if item.slot == slot then out[#out + 1] = item end
+	end
+	return out
+end
+
+-- 장비 한 벌의 점수 (최적 장착용)
+function Shared.gearScore(item)
+	if not item then return -1 end
+	local r = Shared.GEAR_RARITY[item.rarity] or Shared.GEAR_RARITY.common
+	return (item.atk or 0) + (item.rng or 0) * 0.9 + (item.spd or 0) * 0.8 + (item.crit or 0) * 1.2 + r.p * 6
+end
+
+-- equipped = { weapon = "id", hat = "id", ... } → 합산 능력치(%)
+function Shared.gearStatTotals(equipped)
+	local out = { atk = 0, rng = 0, spd = 0, crit = 0 }
+	if type(equipped) ~= "table" then return out end
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		local item = Shared.GEAR_BY_ID[equipped[slot]]
+		if item then
+			out.atk = out.atk + (item.atk or 0)
+			out.rng = out.rng + (item.rng or 0)
+			out.spd = out.spd + (item.spd or 0)
+			out.crit = out.crit + (item.crit or 0)
+		end
+	end
+	return out
+end
+
+-- 능력치 배율: atk·rng·spd 는 1 + %/100, crit 은 가산 확률
+function Shared.gearMul(equipped, key)
+	local totals = Shared.gearStatTotals(equipped)
+	return 1 + (totals[key] or 0) / 100
+end
+
+-- 보유 장비 중 그 칸의 최강 장비
+function Shared.gearBest(owned, slot)
+	local best, bestScore = nil, -1
+	for _, item in ipairs(Shared.GEAR) do
+		if item.slot == slot and owned and owned[item.id] then
+			local score = Shared.gearScore(item)
+			if score > bestScore then best, bestScore = item, score end
+		end
+	end
+	return best
+end
+
+-- ---------------------------------------------------------------- 위인 전용 스킬 (거상식 위인 소환)
+Shared.HERO_SKILLS = {
+	crane = { id = "crane", cd = 14, icon = "💥", ko = "학익진 포격", en = "Crane Wing Bombardment",
+		descKo = "넓은 범위 포격 + 화상 지대", descEn = "Wide cannon blast + burning ground" },
+	salsu = { id = "salsu", cd = 13, icon = "🌊", ko = "살수 수공", en = "Salsu Flood",
+		descKo = "파도 광역 피해 + 둔화", descEn = "Tidal AoE damage + slow" },
+	gwijoo = { id = "gwijoo", cd = 12, icon = "⚡", ko = "귀주 천뢰", en = "Gwijoo Thunder",
+		descKo = "다중 연쇄 번개", descEn = "Multi-target chain lightning" },
+	elixir = { id = "elixir", cd = 15, icon = "🌿", ko = "동의보감 비술", en = "Royal Elixir",
+		descKo = "어좌 회복 + 아군 공속 증가", descEn = "Heal throne + ally attack speed" },
+	hwangsan = { id = "hwangsan", cd = 11, icon = "🩸", ko = "황산벌 결사", en = "Final Charge",
+		descKo = "단일 강타 치명타", descEn = "Massive critical cleave" },
+}
+
+-- 위인 5인 — 덱에 넣으면 전장에서 전용 스킬을 자동으로 쓴다
+local GREAT_FIGURES = {
+	{ id = "h_yisunsin", tier = "legendary", unitKind = "geumwi", icon = "⚓", mul = 1.80, skill = "crane", ko = "이순신", en = "Admiral Yi Sun-sin" },
+	{ id = "h_gangamchan", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.74, skill = "gwijoo", ko = "강감찬", en = "Gen. Gang Gam-chan" },
+	{ id = "h_eulji", tier = "epic", unitKind = "changbyeong", icon = "🌊", mul = 1.40, skill = "salsu", ko = "을지문덕", en = "Gen. Eulji Mundeok" },
+	{ id = "h_heojun", tier = "epic", unitKind = "uibyeong", icon = "🌿", mul = 1.34, skill = "elixir", ko = "허준", en = "Royal Physician Heo Jun" },
+	{ id = "h_gyebaek", tier = "rare", unitKind = "changbyeong", icon = "🩸", mul = 1.30, skill = "hwangsan", ko = "계백", en = "Gen. Gyebaek" },
+}
+for _, hero in ipairs(GREAT_FIGURES) do
+	if not Shared.HERO_BY_ID[hero.id] then
+		table.insert(Shared.HEROES, hero)
+		Shared.HERO_BY_ID[hero.id] = hero
+	end
+end
+Shared.GREAT_FIGURES = GREAT_FIGURES
+
+function Shared.heroSkillOf(heroId)
+	local hero = Shared.HERO_BY_ID[heroId]
+	if not hero or not hero.skill then return nil end
+	return Shared.HERO_SKILLS[hero.skill]
+end
+
+function Shared.heroSkillName(heroId, lang)
+	local sk = Shared.heroSkillOf(heroId)
+	if not sk then return "" end
+	return (lang == "en" and sk.en) or sk.ko
+end
+
+function Shared.heroSkillDesc(heroId, lang)
+	local sk = Shared.heroSkillOf(heroId)
+	if not sk then return "" end
+	return (lang == "en" and sk.descEn) or sk.descKo
+end
+
+-- 장비 코드: GEAR2026 (장비 3종 + 옥패·금전)
+Shared.CODES.GEAR2026 = { jade = 100, gold = 500, gear = { "jade_bow", "crimson_cape", "jade_charm" },
+	ko = "장비 하사품", en = "Gear Grant" }
+Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING", "GEAR2026" }
+
+-- V6 HUD 문구
+kv("lobby.tabGear", "장비", "Gear")
+kv("gear.title", "장비 · 4칸", "Gear Loadout")
+kv("gear.sub", "4칸 장비를 장착하면 캐릭터에 실제로 붙고 공격력·사거리·속도·치명타가 오릅니다",
+	"Equip 4 slots — gear attaches to your character and raises ATK, RNG, SPD and CRIT")
+kv("gear.stats", "능력치 보너스", "Stat boosts")
+kv("gear.equip", "장착", "Equip")
+kv("gear.unequip", "해제", "Unequip")
+kv("gear.equipBest", "최적 장착", "Equip best")
+kv("gear.unequipAll", "전체 해제", "Unequip all")
+kv("gear.ownedCount", "보유 %d/%d", "collection %d/%d")
+kv("gear.empty", "이 칸 장비가 없습니다 — 소환·상점·보스에서 얻습니다", "No gear for this slot yet")
+kv("gear.equipped", "장착 중", "EQUIPPED")
+kv("gear.dup", "중복 장비 → 옥패 %d", "Duplicate → %d jade")
+kv("gear.got", "장비 획득! %s", "Gear obtained! %s")
+kv("gear.bestDone", "최적 장착 완료 · %d칸 교체", "Equip best · %d slots set")
+kv("gear.bestNone", "이미 최적 장비를 쓰고 있습니다", "Already using your best gear")
+kv("gear.allOff", "장비를 모두 해제했습니다", "All gear unequipped")
+kv("gear.noneOn", "장착한 장비가 없습니다", "No gear equipped")
+kv("hero.tabTitle", "위인 소환", "Great Figures")
+kv("hero.burst", "위인 스킬", "Hero skills")
+kv("hero.burstCool", "위인 스킬 대기 %d초", "Hero skills cooling %ds")
+kv("hero.noUnit", "위인 유닛이 없습니다 — 덱에 위인을 넣으세요", "No great-figure unit deployed — add one to your deck")
+kv("hero.burstBanner", "위인 스킬!", "HERO SKILLS!")
+kv("hero.cd", "쿨 %d초", "cd %ds")
+
+-- V6: 서버가 보내는 한국어 문장 → 영어 (장비·위인)
+local V6_PHRASES = {
+	{ "학익진 포격", "Crane Wing Bombardment" },
+	{ "살수 수공", "Salsu Flood" },
+	{ "귀주 천뢰", "Gwijoo Thunder" },
+	{ "동의보감 비술", "Royal Elixir" },
+	{ "황산벌 결사", "Final Charge" },
+	{ "위인 스킬!", "HERO SKILLS!" },
+	{ "장비 획득!", "Gear drop!" },
+	{ "최적 장착 완료", "Equip best" },
+	{ "이순신", "Admiral Yi Sun-sin" },
+	{ "강감찬", "Gen. Gang Gam-chan" },
+	{ "을지문덕", "Gen. Eulji Mundeok" },
+	{ "허준", "Royal Physician Heo Jun" },
+	{ "계백", "Gen. Gyebaek" },
+	{ "조선 철검", "Iron Sword" }, { "옥 궁", "Jade Bow" }, { "뇌전 창", "Lightning Spear" },
+	{ "용염검", "Dragon Flame Sword" }, { "죽립", "Bamboo Hat" }, { "무사 투구", "Warrior Helm" },
+	{ "익선관", "Winged Royal Cap" }, { "광무관", "Gwangmu Crown" }, { "진홍 망토", "Crimson Cape" },
+	{ "비단 도포", "Silk Robe" }, { "네온 용 망토", "Neon Dragon Cape" }, { "옥 부적", "Jade Charm" },
+	{ "백호 오라", "White Tiger Aura" }, { "청룡 오라", "Jade Dragon Aura" }, { "뇌신 오라", "Storm Spirit Aura" },
+}
+for _, pair in ipairs(V6_PHRASES) do
+	table.insert(Shared.PHRASES, pair)
+end
+
 return Shared
 ]]></ProtectedString>
 			</Properties>
@@ -1249,6 +1469,8 @@ function Core.newData()
 		missions = { date = nil, prog = {}, claimed = {} },
 		stage = "normal",
 		bestStage = {},     -- [stageId] = 최고 웨이브
+		-- V6 4칸 장비
+		gear = { owned = {}, equipped = {} },   -- owned[id]=true · equipped[slot]=id
 	}
 end
 
@@ -1331,7 +1553,7 @@ function Core.edictMul(kind)
 	return 1
 end
 
--- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%) + 어명 배수
+-- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%) + 어명 배수 + V6 장비 공격력
 function Core.atkBuffMul(owner)
 	local m = 1
 	for _, b in ipairs(Core.buildings) do
@@ -1340,7 +1562,92 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m * Core.edictMul("atk")
+	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk")
+end
+
+-- ---------------------------------------------------------------- V6 장비
+-- 서버는 장비를 pd.gear = { owned = {}, equipped = {} } 에 보관한다.
+function Core.gearOf(pd)
+	if not pd then return { owned = {}, equipped = {} } end
+	pd.gear = pd.gear or { owned = {}, equipped = {} }
+	pd.gear.owned = pd.gear.owned or {}
+	pd.gear.equipped = pd.gear.equipped or {}
+	return pd.gear
+end
+
+function Core.gearTotals(owner)
+	local pd = owner and Core.playerData[owner]
+	if not pd then return Shared.gearStatTotals(nil) end
+	return Shared.gearStatTotals(Core.gearOf(pd).equipped)
+end
+
+function Core.gearMul(owner, key)
+	local pd = owner and Core.playerData[owner]
+	if not pd then return 1 end
+	local totals = Shared.gearStatTotals(Core.gearOf(pd).equipped)
+	return 1 + (totals[key] or 0) / 100
+end
+
+function Core.gearCrit(owner)
+	local pd = owner and Core.playerData[owner]
+	if not pd then return 0 end
+	return (Shared.gearStatTotals(Core.gearOf(pd).equipped).crit or 0) / 100
+end
+
+-- 장비 지급 — 중복은 영웅~신화 등급만 옥패로 환급한다
+function Core.grantGear(pd, id, silent)
+	local item = Shared.GEAR_BY_ID[id]
+	if not pd or not item then return nil end
+	local g = Core.gearOf(pd)
+	if g.owned[id] then
+		local p = (Shared.GEAR_RARITY[item.rarity] or Shared.GEAR_RARITY.common).p
+		local back = p >= 4 and 60 or (p == 3 and 40 or (p == 2 and 20 or 0))
+		if back > 0 then pd.jade = (pd.jade or 0) + back end
+		return { item = item, dup = true, jade = back }
+	end
+	g.owned[id] = true
+	if not g.equipped[item.slot] then g.equipped[item.slot] = id end
+	return { item = item, dup = false, jade = 0 }
+end
+
+function Core.equipGear(pd, id)
+	local item = Shared.GEAR_BY_ID[id]
+	if not pd or not item then return false, "unknown" end
+	local g = Core.gearOf(pd)
+	if not g.owned[id] then return false, "locked" end
+	g.equipped[item.slot] = id
+	return true
+end
+
+function Core.unequipGear(pd, slotOrId)
+	local g = Core.gearOf(pd)
+	local slot = slotOrId
+	if Shared.GEAR_BY_ID[slotOrId] then slot = Shared.GEAR_BY_ID[slotOrId].slot end
+	if not g.equipped[slot] then return false end
+	g.equipped[slot] = nil
+	return true
+end
+
+function Core.equipBestGear(pd)
+	local g = Core.gearOf(pd)
+	local changed = 0
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		local best = Shared.gearBest(g.owned, slot)
+		if best and g.equipped[slot] ~= best.id then
+			g.equipped[slot] = best.id
+			changed = changed + 1
+		end
+	end
+	return changed
+end
+
+function Core.unequipAllGear(pd)
+	local g = Core.gearOf(pd)
+	local n = 0
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		if g.equipped[slot] then g.equipped[slot] = nil; n = n + 1 end
+	end
+	return n
 end
 
 -- ---------------------------------------------------------------- 위치 · 건설 터
@@ -3395,6 +3702,18 @@ local function damageEnemy(e, dmg, owner, crit)
 		if e.kind == "boss" then
 			if owner then Core.notify(owner, "창귀 대장 처치! +" .. gold .. "냥", "gold") end
 			Core.broadcast("창귀 대장이 쓰러졌습니다!", "gold")
+			-- V6: 보스 처치 장비 드롭 (전설 · 가끔 신화)
+			if owner and math.random() < 0.85 then
+				local pd = Core.playerData[owner]
+				local rarity = math.random() < 0.25 and "mythic" or "legendary"
+				local pool = Shared.gearPoolOf(rarity)
+				local gpick = pool[math.random(1, math.max(1, #pool))]
+				if pd and gpick then
+					local res = Core.grantGear(pd, gpick.id, true)
+					Core.notify(owner, (res and res.dup) and ("중복 장비 · 옥패 +" .. tostring(res.jade or 0))
+						or ("장비 획득! " .. gpick.ko), "gold")
+				end
+			end
 		end
 		if e.barFill then e.barFill = nil end
 	end
@@ -3457,6 +3776,101 @@ local function damageAllEnemies(dmg, owner)
 	return n
 end
 Core.hooks.damageAllEnemies = damageAllEnemies
+
+-- ---------------------------------------------------------------- V6 위인 스킬 (서버)
+-- 배치된 위인 유닛이 cd 마다 자동으로 쓰고, HUD [위인 스킬] 버튼으로 일제 발동한다.
+local function enemyNearestTo(x, z, radius)
+	local best, bestD = nil, radius * radius
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead then
+			local dx, dz = e.x - x, e.z - z
+			local d = dx * dx + dz * dz
+			if d < bestD then bestD = d; best = e end
+		end
+	end
+	return best
+end
+
+function Core.castHeroSkill(u)
+	local sk = u and u.skill
+	if not sk then return false end
+	local owner = u.owner
+	local mul = Core.atkBuffMul(owner)
+	local tg = (u.target and not u.target.dead) and u.target or enemyNearestTo(u.x, u.z, 70)
+	Core.world.skillCasts = (Core.world.skillCasts or 0) + 1
+
+	if sk.id == "crane" then
+		local cx = tg and tg.x or (u.x + math.sin(u.yaw or 0) * 14)
+		local cz = tg and tg.z or (u.z + math.cos(u.yaw or 0) * 14)
+		damageEnemiesInRadius(cx, cz, 26, 110 * mul, owner)
+		addZone("fire", Vector3.new(cx, 0.3, cz), 18, 5, 22 * mul, owner)
+		pulse(Vector3.new(cx, 0.6, cz), 26, Color3.fromRGB(255, 138, 43), 0.6, 0.5)
+		burst(cx, 3, cz, Color3.fromRGB(255, 179, 71), 34, 14)
+	elseif sk.id == "salsu" then
+		local n = 0
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead then
+				local dx, dz = e.x - u.x, e.z - u.z
+				if dx * dx + dz * dz <= 34 * 34 then
+					damageEnemy(e, 85 * mul, owner)
+					e.slowT = math.max(e.slowT or 0, 3)
+					n = n + 1
+				end
+			end
+		end
+		pulse(Vector3.new(u.x, 0.4, u.z), 16, Color3.fromRGB(111, 228, 255), 0.7, 0.3)
+		pulse(Vector3.new(u.x, 0.4, u.z), 34, Color3.fromRGB(63, 184, 255), 0.9, 0.45)
+		burst(u.x, 1.6, u.z, Color3.fromRGB(159, 232, 255), 36, 14)
+	elseif sk.id == "gwijoo" then
+		local hits = 0
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead and hits < 5 then
+				local dx, dz = e.x - u.x, e.z - u.z
+				if dx * dx + dz * dz <= 46 * 46 then
+					beam("BoltArc", Vector3.new(u.x, 4.6, u.z), Vector3.new(e.x, (e.y or 0) + 4.6, e.z),
+						0.6, Color3.fromRGB(216, 251, 255), 0, 0.22)
+					damageEnemy(e, 70 * mul, owner)
+					if hits == 0 then chainBolt(u, e, 55 * mul, owner) end
+					hits = hits + 1
+				end
+			end
+		end
+		pulse(Vector3.new(u.x, 3.2, u.z), 12, Color3.fromRGB(168, 240, 255), 0.55, 0.35)
+	elseif sk.id == "elixir" then
+		local w = Core.world
+		w.throneHp = math.min(w.throneMax, w.throneHp + 60)
+		healAllies(u.x, u.z, 30, math.max(20, (u.maxHp or 100) * 0.22))
+		local pd = owner and Core.playerData[owner]
+		if pd then pd.haste = math.max(pd.haste or 0, 6) end
+		pulse(Vector3.new(u.x, 0.5, u.z), 30, Color3.fromRGB(123, 255, 176), 0.9, 0.35)
+		burst(u.x, 2, u.z, Color3.fromRGB(157, 255, 196), 28, 9)
+	elseif sk.id == "hwangsan" then
+		if not tg then return false end
+		local yaw = math.atan2(tg.x - u.x, tg.z - u.z)
+		damageEnemy(tg, 240 * mul, owner, true)
+		crescent(Vector3.new(u.x, 3, u.z), yaw, 14, Color3.fromRGB(255, 61, 99), 0, "황산벌 결사")
+		burst(tg.x, 3, tg.z, Color3.fromRGB(255, 61, 99), 26, 11)
+	end
+	return true
+end
+Core.hooks.castHeroSkill = Core.castHeroSkill
+
+-- HUD 버튼: 접속한 플레이어의 위인 유닛 전원 스킬 일제 발동
+function Core.heroBurst(player)
+	local now = os.clock()
+	if (Core.world.heroBurstCd or 0) > now then return 0, math.ceil(Core.world.heroBurstCd - now) end
+	local n = 0
+	for _, u in ipairs(Core.units) do
+		if not u.dead and u.skill and (not player or u.owner == player) then
+			if Core.castHeroSkill(u) then
+				n = n + 1
+				u.skillCd = u.skill.cd
+			end
+		end
+	end
+	if n > 0 then Core.world.heroBurstCd = now + 25 end
+	return n, 0
+end
 
 function spawnEnemy(kind, routeIdx, summoner, offset)
 	if #Core.enemies >= CFG.ENEMY_CAP then return nil end
@@ -3824,6 +4238,24 @@ local function updateWave(dt)
 						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. rm .. "냥 · +" .. re .. "EXP", "gold")
 					end
 				end
+				-- V6: 5웨이브마다 장비 드롭 (웨이브가 높을수록 높은 등급)
+				if w.wave % 5 == 0 then
+					local rarity = w.wave >= 15 and (math.random() < 0.3 and "mythic" or "legendary")
+						or (w.wave >= 10 and "legendary" or "epic")
+					local pool = Shared.gearPoolOf(rarity)
+					local gpick = pool[math.random(1, math.max(1, #pool))]
+					if gpick then
+						for _, player in ipairs(Players:GetPlayers()) do
+							local gpd = Core.getData(player)
+							if gpd then
+								local res = Core.grantGear(gpd, gpick.id, true)
+								Core.notify(player, (res and res.dup) and ("중복 장비 · 옥패 +" .. tostring(res.jade or 0))
+									or ("장비 획득! " .. gpick.ko), "gold")
+							end
+						end
+						Core.hooks.banner("장비 획득!", Shared.gearName(gpick.id, "ko"), "wave")
+					end
+				end
 				w.countdown = 22
 				w.throneHp = math.min(w.throneMax, w.throneHp + CFG.THRONE_REPAIR)
 				-- 웨이브 클리어마다 어명 1개 (4웨이브마다는 하이리스크)
@@ -3965,9 +4397,20 @@ local function updateUnits(dt)
 			local ox, oz = u.x, u.z
 			local hpd = u.owner and Core.playerData[u.owner]
 			local haste = (hpd and (hpd.haste or 0) > 0) and 1.7 or 1
-			u.cd = u.cd - dt * haste
+			-- V6 장비: 공속(쿨)·사거리·치명타
+			local gearSpd = Core.gearMul(u.owner, "spd")
+			local gearRng = Core.gearMul(u.owner, "rng")
+			u.cd = u.cd - dt * haste * gearSpd
 			u.bob = u.bob + dt * 6
-			local range = throneHit and 4000 or 240
+			-- V6 위인 스킬: cd 마다 자동 발동
+			if u.skill then
+				u.skillCd = (u.skillCd or 0) - dt
+				if u.skillCd <= 0 and (u.skill.id == "elixir" or #Core.enemies > 0) then
+					u.skillCd = u.skill.cd
+					if Core.castHeroSkill then Core.castHeroSkill(u) end
+				end
+			end
+			local range = throneHit and 4000 or 240 * gearRng
 			local tg = unitNearestEnemy(u, range)
 			if tg and not throneHit and not Core.world.waveOn then
 				local hdx = u.x - u.home.x
@@ -3982,7 +4425,7 @@ local function updateUnits(dt)
 				local dx = tg.x - u.x
 				local dz = tg.z - u.z
 				local dist = math.sqrt(dx * dx + dz * dz)
-				local want = t.rng * 0.72
+				local want = t.rng * 0.72 * gearRng
 				if dist > 0.01 then yaw = math.atan2(dx, dz) end
 				if dist > want then
 					local sp = t.spd * ((dist > 60) and 1.9 or 1)
@@ -3990,10 +4433,10 @@ local function updateUnits(dt)
 					u.z = u.z + dz / dist * sp * dt
 					yaw = math.atan2(dx, dz)
 				elseif u.cd <= 0 then
-					u.cd = t.cd
+					u.cd = t.cd / gearSpd
 					u.swing = 0.3
 					local mul = Core.atkBuffMul(u.owner)
-					local crit = math.random() < CFG.CRIT_CHANCE
+					local crit = math.random() < (CFG.CRIT_CHANCE + Core.gearCrit(u.owner))
 					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
 					if t.bolt and math.random() < CFG.BOLT_CHANCE then
 						-- 번개 변종: 연쇄 감전
@@ -4088,6 +4531,7 @@ local function updateEnemies(dt)
 		else
 			e.cd -= dt
 			e.bob += dt * 5.5
+			if e.slowT and e.slowT > 0 then e.slowT = math.max(0, e.slowT - dt) end
 			if e.flash > 0 then
 				e.flash -= dt
 				if e.flash <= 0 then e.highlight.Enabled = false end
@@ -4118,7 +4562,8 @@ local function updateEnemies(dt)
 				local range = t.range or (e.kind == "bull" and 10.5 or e.kind == "boss" and 9 or 6.2)
 				if d > 0.01 then e.yaw = math.atan2(dx, dz) end
 				if d > range then
-					local step = math.min(t.spd * dt, d - range + 0.1)
+					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local step = math.min(t.spd * slowMul * dt, d - range + 0.1)
 					e.x += dx / d * step
 					e.z += dz / d * step
 				elseif e.cd <= 0 then
@@ -4146,7 +4591,8 @@ local function updateEnemies(dt)
 					e.rp += 1
 					e.atThrone = e.rp > #e.route
 				else
-					local step = math.min(dt * t.spd, dist)
+					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local step = math.min(dt * t.spd * slowMul, dist)
 					e.x += dx / dist * step
 					e.z += dz / dist * step
 					e.yaw = math.atan2(dx, dz)
@@ -4697,6 +5143,10 @@ local function snapshot(player, pd, data)
 		missions = pd.missions or nil,
 		stage = pd.stage or "normal",
 		bestStage = pd.bestStage or {},
+		-- V6 4칸 장비 (보유 · 장착)
+		gearOwned = (Core.gearOf(pd).owned),
+		gearEquipped = (Core.gearOf(pd).equipped),
+		gearVersion = 6,
 	}
 end
 
@@ -4816,11 +5266,28 @@ local function onPlayerAdded(player)
 		if type(data.missions) == "table" then pd.missions = data.missions end
 		if type(data.bestStage) == "table" then pd.bestStage = data.bestStage end
 		if type(data.stage) == "string" and Shared.STAGES[data.stage] then pd.stage = data.stage end
+		-- V6 장비 복원 (없던 계정은 아래에서 기본 장비를 받는다)
+		local g = Core.gearOf(pd)
+		if type(data.gearOwned) == "table" then
+			for id, v in pairs(data.gearOwned) do
+				if Shared.GEAR_BY_ID[id] and v then g.owned[id] = true end
+			end
+		end
+		if type(data.gearEquipped) == "table" then
+			for _, slot in ipairs(Shared.GEAR_SLOTS) do
+				local id = data.gearEquipped[slot]
+				if id and Shared.GEAR_BY_ID[id] and g.owned[id] then g.equipped[slot] = id end
+			end
+		end
 	end
-	-- 새 계정에는 첫 영웅 카드 1장 (덱 1/4 자동 장착)
+	-- 새 계정에는 첫 영웅 카드 1장 (덱 1/4 자동 장착) + 기본 장비 2종(철검·죽립)
 	if isNew then
 		pd.cards = { h_militia = { n = 1, g = false } }
 		pd.deck = { "h_militia" }
+	end
+	local gear = Core.gearOf(pd)
+	if next(gear.owned) == nil then
+		for _, gid in ipairs(Shared.STARTER_GEAR) do Core.grantGear(pd, gid, true) end
 	end
 	if not ok then
 		Core.notify(player, "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "warn")
@@ -5161,6 +5628,16 @@ local function grantProduct(player, key)
 		addJade(pd, n)
 		noticeJade(player, pd, n)
 		Core.hooks.banner("옥패 충전!", ("옥패 +%d"):format(n), "rank")
+	elseif item.gearBox then
+		local rarity = math.random() < 0.3 and "legendary" or "epic"
+		local pool = Shared.gearPoolOf(rarity)
+		local pick = pool[math.random(1, math.max(1, #pool))]
+		if pick then
+			local res = Core.grantGear(pd, pick.id, true)
+			Core.notify(player, (res and res.dup) and ("중복 장비 · 옥패 +%d"):format(res.jade or 0)
+				or ("장비 획득! " .. Shared.gearName(pick.id, "ko")), "gold")
+			Core.hooks.banner("장비 획득!", Shared.gearName(pick.id, "ko"), "jackpot")
+		end
 	elseif key == "ThroneRevive" then
 		Core.world.throneMax = Core.world.throneMax + 150
 		Core.world.throneHp = math.min(Core.world.throneMax,
@@ -5301,7 +5778,19 @@ local function rollSummons(player, pd, count)
 					if not inDeck then pd.deck[#pd.deck + 1] = hero.id end
 				end
 			end
-			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false, card = card }
+			-- V6: 소환에서 장비도 나온다 (55% · 등급에 맞는 장비)
+			local gearId = nil
+			if math.random() < 0.55 then
+				local gr = tier == "legendary" and (math.random() < 0.25 and "mythic" or "legendary")
+					or (tier == "epic" and "epic" or (tier == "rare" and "rare" or "common"))
+				local gpool = Shared.gearPoolOf(gr)
+				local gpick = gpool[math.random(1, math.max(1, #gpool))]
+				if gpick then
+					Core.grantGear(pd, gpick.id, true)
+					gearId = gpick.id
+				end
+			end
+			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false, card = card, gear = gearId }
 		end
 		if tier == "legendary" then
 			pd.gachaPity = 0
@@ -5609,6 +6098,13 @@ local function spawnDeck(player)
 				u.hp = u.maxHp
 				u.elite = true
 				u.card = id
+				-- V6 위인: 전용 스킬을 달고 나온다 (cd 마다 자동 발동)
+				local sk = Shared.heroSkillOf(id)
+				if sk then
+					u.skill = sk
+					u.heroId = id
+					u.skillCd = 4 + math.random() * 3
+				end
 				spawned = spawned + 1
 				if Core.hooks.burst then Core.hooks.burst(u.x, 3, u.z, Color3.fromRGB(154, 216, 255), 10, 4) end
 			end
@@ -5625,6 +6121,14 @@ local function redeem(pd, raw)
 	if r.ok then
 		pd.jade = math.floor((pd.jade or 0) + r.jade)
 		pd.money = (pd.money or 0) + r.gold
+		-- V6: 장비 코드(GEAR2026)는 장비도 함께 지급한다
+		local entry = Shared.CODES[r.code]
+		if entry and entry.gear then
+			r.gear = {}
+			for _, gid in ipairs(entry.gear) do
+				if Core.grantGear(pd, gid, true) then r.gear[#r.gear + 1] = gid end
+			end
+		end
 	end
 	return r
 end
@@ -5649,6 +6153,31 @@ local function setSpeed(pd, on)
 	return true
 end
 
+-- ---------------------------------------------------------------- V6 장비 payload
+local function gearPayload(pd)
+	local g = Core.gearOf(pd)
+	local owned, equipped = {}, {}
+	for id, _ in pairs(g.owned) do
+		local item = Shared.GEAR_BY_ID[id]
+		if item then
+			owned[#owned + 1] = {
+				id = id, slot = item.slot, rarity = item.rarity, icon = item.icon,
+				ko = item.ko, en = item.en,
+				atk = item.atk or 0, rng = item.rng or 0, spd = item.spd or 0, crit = item.crit or 0,
+				score = Shared.gearScore(item),
+			}
+		end
+	end
+	table.sort(owned, function(a, b) return a.score > b.score end)
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do equipped[slot] = g.equipped[slot] end
+	local totals = Shared.gearStatTotals(g.equipped)
+	return {
+		owned = owned, equipped = equipped, totals = totals,
+		count = #owned, total = #Shared.GEAR,
+		slots = Shared.GEAR_SLOTS,
+	}
+end
+
 -- ---------------------------------------------------------------- 클라이언트 payload
 local function payload(pd)
 	local m = todayProg(pd)
@@ -5656,10 +6185,15 @@ local function payload(pd)
 	for id, c in pairs(pd.cards or {}) do
 		local hero = Shared.HERO_BY_ID[id]
 		if hero then
+			local sk = Shared.heroSkillOf(id)
 			cards[#cards + 1] = {
 				id = id, tier = hero.tier, icon = hero.icon, unitKind = hero.unitKind,
 				ko = hero.ko, en = hero.en, n = c.n or 1, g = c.g and true or false,
 				mul = Shared.heroMul(id, c.g),
+				skill = sk and sk.id or nil,
+				skillKo = sk and sk.ko or nil, skillEn = sk and sk.en or nil,
+				skillDescKo = sk and sk.descKo or nil, skillDescEn = sk and sk.descEn or nil,
+				skillCd = sk and sk.cd or nil, skillIcon = sk and sk.icon or nil,
 			}
 		end
 	end
@@ -5677,6 +6211,9 @@ local function payload(pd)
 		speed = Core.world.speed or 1,
 		autoSkip = Core.world.autoSkip and true or false,
 		wave = Core.world.wave,
+		-- V6 4칸 장비
+		gear = gearPayload(pd),
+		heroBurstCd = math.max(0, math.ceil((Core.world.heroBurstCd or 0) - os.clock())),
 	}
 end
 
@@ -5698,6 +6235,35 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 		push(player)
 	elseif action == "Unequip" then
 		unequip(pd, tostring(arg or ""))
+		push(player)
+	elseif action == "EquipGear" then
+		local gid = tostring(arg or "")
+		local ok = Core.equipGear(pd, gid)
+		local item = Shared.GEAR_BY_ID[gid]
+		if ok and item then Core.notify(player, "장비 장착 · " .. item.ko, "gold") end
+		push(player)
+	elseif action == "UnequipGear" then
+		Core.unequipGear(pd, tostring(arg or ""))
+		push(player)
+	elseif action == "EquipBestGear" then
+		local n = Core.equipBestGear(pd)
+		Core.notify(player, n > 0 and ("최적 장착 완료 · " .. n .. "칸 교체") or "이미 최적 장비를 쓰고 있습니다",
+			n > 0 and "gold" or "info")
+		push(player)
+	elseif action == "GearUnequipAll" then
+		local n = Core.unequipAllGear(pd)
+		Core.notify(player, n > 0 and "장비를 모두 해제했습니다" or "장착한 장비가 없습니다", "info")
+		push(player)
+	elseif action == "HeroBurst" then
+		local n, cd = Core.heroBurst(player)
+		if n > 0 then
+			Core.hooks.banner("위인 스킬!", ("%d명 위인 발동"):format(n), "wave")
+			Core.notify(player, ("위인 스킬! %d명 발동"):format(n), "gold")
+		elseif cd and cd > 0 then
+			Core.notify(player, ("위인 스킬 대기 %d초"):format(cd), "warn")
+		else
+			Core.notify(player, "위인 유닛이 없습니다 — 덱에 위인을 넣으세요", "warn")
+		end
 		push(player)
 	elseif action == "SummonDeck" then
 		local n = spawnDeck(player)
@@ -5765,6 +6331,7 @@ for _, player in ipairs(Players:GetPlayers()) do onPlayerAdded(player) end
 Core.progression = {
 	equip = equip,
 	unequip = unequip,
+	gearPayload = gearPayload,
 	redeem = redeem,
 	claimMission = claimMission,
 	spawnDeck = spawnDeck,
@@ -5884,20 +6451,23 @@ RunService:BindToRenderStep("PalaceShakeApply", Enum.RenderPriority.Camera.Value
 end)
 
 -- ---------------------------------------------------------------- 색
+-- V6 2026 로블록스 TD 팔레트 — 네이비 유리 + 네온 시안·금색·크림슨
 local UI = {
-	bg = Color3.fromRGB(26, 22, 20),
-	bg2 = Color3.fromRGB(40, 34, 30),
-	line = Color3.fromRGB(96, 78, 52),
-	gold = Color3.fromRGB(232, 186, 92),
-	goldDark = Color3.fromRGB(140, 104, 46),
-	text = Color3.fromRGB(242, 236, 224),
-	dim = Color3.fromRGB(176, 166, 150),
-	red = Color3.fromRGB(198, 70, 58),
-	green = Color3.fromRGB(104, 176, 96),
-	blue = Color3.fromRGB(86, 142, 198),
-	jade = Color3.fromRGB(122, 214, 184),
-	purple = Color3.fromRGB(168, 120, 226),
-	gray = Color3.fromRGB(154, 148, 138),
+	bg = Color3.fromRGB(10, 16, 38),        -- rgba(10,16,38) 유리 바탕
+	bg2 = Color3.fromRGB(17, 26, 56),
+	line = Color3.fromRGB(86, 150, 220),
+	gold = Color3.fromRGB(255, 214, 106),
+	goldDark = Color3.fromRGB(122, 178, 255),
+	text = Color3.fromRGB(234, 242, 255),
+	dim = Color3.fromRGB(159, 176, 204),
+	red = Color3.fromRGB(255, 61, 99),
+	green = Color3.fromRGB(110, 242, 200),
+	blue = Color3.fromRGB(56, 230, 255),
+	jade = Color3.fromRGB(157, 247, 255),
+	purple = Color3.fromRGB(180, 107, 255),
+	gray = Color3.fromRGB(144, 158, 184),
+	neon = Color3.fromRGB(56, 230, 255),
+	crimson = Color3.fromRGB(255, 61, 99),
 }
 
 local TIER_COLOR = {
@@ -5913,6 +6483,37 @@ local function corner(inst, r)
 	c.CornerRadius = UDim.new(0, r or 8)
 	c.Parent = inst
 	return c
+end
+
+-- V6: 네온 테두리 (UIStroke) — 모든 패널·버튼에 네온 라인을 두른다
+local function stroke(inst, color, thickness, transparency)
+	local s = Instance.new("UIStroke")
+	s.Color = color or UI.neon
+	s.Thickness = thickness or 1.5
+	s.Transparency = transparency or 0.15
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+-- V6: 그라디언트 배경 (다크 네이비 → 딥 블루, 또는 네온 시안 → 금색)
+local function gradient(inst, topColor, bottomColor, rotation)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, topColor or Color3.fromRGB(24, 36, 74)),
+		ColorSequenceKeypoint.new(1, bottomColor or Color3.fromRGB(7, 11, 26)),
+	})
+	g.Rotation = rotation or 90
+	g.Parent = inst
+	return g
+end
+
+-- V6: 유리 패널 (네이비 반투명 + 네온 테두리 + 둥근 모서리)
+local function glass(inst, radius, strokeColor, thickness)
+	corner(inst, radius or 12)
+	gradient(inst, Color3.fromRGB(22, 34, 70), Color3.fromRGB(7, 11, 26), 90)
+	stroke(inst, strokeColor or UI.neon, thickness or 1.4, 0.25)
+	return inst
 end
 
 local function frame(parent, name, pos, size, color, trans)
@@ -5959,7 +6560,11 @@ local function button(parent, name, pos, size, text, color, callback)
 	b.Font = Enum.Font.GothamBold
 	b.TextScaled = true
 	b.Parent = parent
-	corner(b, 8)
+	corner(b, 9)
+	gradient(b, Color3.new(math.min(1, (color or UI.bg2).R + 0.10), math.min(1, (color or UI.bg2).G + 0.12), math.min(1, (color or UI.bg2).B + 0.18)),
+		Color3.fromRGB(7, 11, 26), 90)
+	local st = stroke(b, UI.neon, 1.2, 0.42)
+	b:SetAttribute("strokeColor", "neon")
 	local c = Instance.new("UITextSizeConstraint")
 	c.MaxTextSize = 22
 	c.MinTextSize = 8
@@ -5985,9 +6590,9 @@ local root = frame(gui, "Root", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI
 root.ClipsDescendants = false
 
 -- ---------------------------------------------------------------- 상단 바
-local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.18)
-corner(top, 0)
-frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.gold, 0.55)
+local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.06)
+glass(top, 0, UI.neon, 1.2)
+frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.neon, 0.15)
 
 -- 1행: 어좌 HP · 웨이브
 local throneLabel = label(top, "ThroneLabel", UDim2.new(0, 12, 0, 8), UDim2.new(0, 52, 0, 30), T("hud.throne"), UI.gold, 20)
@@ -6027,6 +6632,7 @@ local nearText = label(top, "NearPad", UDim2.new(0.84, 0, 0, 50), UDim2.new(0.16
 
 -- ---------------------------------------------------------------- 좌측: 구역 워프 · 조명 · 언어
 local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.28, 0), UDim2.new(0, 104, 0, 452), UI.bg, 1)
+glass(left, 14, UI.neon, 1.2)
 local leftLayout = Instance.new("UIListLayout")
 leftLayout.Padding = UDim.new(0, 5)
 leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -6094,6 +6700,7 @@ local langBtn = addLeftButton(T("hud.langTo"), Color3.fromRGB(44, 62, 58), funct
 
 -- ---------------------------------------------------------------- 우측: 채집 · 건설 · 스킬 · 상점
 local right = frame(root, "RightBar", UDim2.new(1, -96, 0.24, 0), UDim2.new(0, 86, 0, 420), UI.bg, 1)
+glass(right, 14, UI.neon, 1.2)
 local rightLayout = Instance.new("UIListLayout")
 rightLayout.Padding = UDim.new(0, 6)
 rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -6129,6 +6736,10 @@ end, 42)
 local autoBtn = addRightButton(T("hud.auto"), Color3.fromRGB(58, 64, 60), function()
 	PROG:FireServer("Auto", (not prog.autoSkip))
 end, 42)
+-- V6: 위인 스킬 일제 발동
+local heroBtn = addRightButton("🏛️ " .. T("hero.burst"), Color3.fromRGB(20, 110, 96), function()
+	PROG:FireServer("HeroBurst")
+end, 46)
 
 local function updateSpeedButtons()
 	local on = (prog.speed or 1) > 1
@@ -6140,12 +6751,22 @@ local function updateSpeedButtons()
 		autoBtn.Text = T("hud.auto") .. (prog.autoSkip and " ON" or " OFF")
 		autoBtn.BackgroundColor3 = prog.autoSkip and Color3.fromRGB(60, 96, 84) or Color3.fromRGB(58, 64, 60)
 	end
+	if heroBtn then
+		local cd = math.max(0, tonumber(prog.heroBurstCd) or 0)
+		if cd > 0 then
+			heroBtn.Text = "🏛️ " .. cd .. "s"
+			heroBtn.BackgroundColor3 = Color3.fromRGB(52, 62, 78)
+		else
+			heroBtn.Text = "🏛️ " .. T("hero.burst")
+			heroBtn.BackgroundColor3 = Color3.fromRGB(20, 110, 96)
+		end
+	end
 end
 updateSpeedButtons()
 
 -- ---------------------------------------------------------------- 토스트
-local toast = frame(root, "Toast", UDim2.new(0.5, -180, 0.80, 0), UDim2.new(0, 360, 0, 44), UI.bg, 0.1)
-corner(toast, 10)
+local toast = frame(root, "Toast", UDim2.new(0.5, -180, 0.80, 0), UDim2.new(0, 360, 0, 44), UI.bg, 0.06)
+glass(toast, 12, UI.neon, 1.3)
 toast.Visible = false
 local toastText = label(toast, "Text", UDim2.new(0, 10, 0, 0), UDim2.new(1, -20, 1, 0), "", UI.text, 20)
 toastText.TextWrapped = true
@@ -6165,35 +6786,78 @@ local function showToast(text, kind)
 end
 
 -- ---------------------------------------------------------------- 대형 금빛 배너
-local banner = frame(root, "Banner", UDim2.new(0.5, -230, 0.34, 0), UDim2.new(0, 460, 0, 104), UI.bg2, 0.06)
-corner(banner, 16)
+-- V6: 네온 번개 배너 — 웨이브·보스·승급·잭팟이 같은 틀을 쓰고 색만 바뀐다
+local banner = frame(root, "Banner", UDim2.new(0.5, -240, 0.34, 0), UDim2.new(0, 480, 0, 112), UI.bg, 0.04)
+glass(banner, 20, UI.neon, 2.4)
 banner.Visible = false
-local bannerStroke = Instance.new("UIStroke")
-bannerStroke.Color = UI.gold
-bannerStroke.Thickness = 2
-bannerStroke.Transparency = 0.1
-bannerStroke.Parent = banner
-local bannerTitle = label(banner, "Title", UDim2.new(0, 12, 0, 12), UDim2.new(1, -24, 0, 46), "", UI.gold, 34)
+local bannerGrad = gradient(banner, Color3.fromRGB(24, 40, 84), Color3.fromRGB(5, 8, 22), 90)
+local bannerStroke = banner:FindFirstChildOfClass("UIStroke")
+local bannerTitle = label(banner, "Title", UDim2.new(0, 14, 0, 12), UDim2.new(1, -28, 0, 50), "", UI.neon, 36)
 bannerTitle.Font = Enum.Font.GothamBlack
-local bannerSub = label(banner, "Sub", UDim2.new(0, 12, 0, 58), UDim2.new(1, -24, 0, 34), "", UI.text, 18)
+local titleGrad = Instance.new("UIGradient")
+titleGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(168, 240, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(47, 168, 255)),
+})
+titleGrad.Rotation = 90
+titleGrad.Parent = bannerTitle
+local bannerSub = label(banner, "Sub", UDim2.new(0, 14, 0, 62), UDim2.new(1, -28, 0, 34), "", UI.text, 18)
 bannerSub.TextWrapped = true
+-- 번개 줄기 2개 + 스파클 4개 (장식)
+local function boltDeco(inx, rot, col)
+	local b = frame(banner, "Bolt", UDim2.new(inx, 0, -0.08, 0), UDim2.new(0, 5, 1.16, 0), Color3.new(1, 1, 1), 0)
+	b.Rotation = rot
+	b.ZIndex = 2
+	gradient(b, Color3.new(1, 1, 1), col or UI.neon, 90)
+	return b
+end
+boltDeco(0.05, 16, UI.neon)
+boltDeco(0.93, -16, UI.crimson)
+for i = 1, 4 do
+	local sp = frame(banner, "Spark" .. i, UDim2.new(0.12 + (i - 1) * 0.24, 0, 0.12 + (i % 2) * 0.62, 0),
+		UDim2.new(0, 7, 0, 7), Color3.fromRGB(190, 250, 255), 0)
+	corner(sp, 4)
+	sp.ZIndex = 3
+end
 local bannerUntil = 0
 
 local function showBanner(title, sub, style)
-	local accent = UI.gold
-	if style == "rift" then accent = Color3.fromRGB(255, 120, 140)
-	elseif style == "hook" then accent = Color3.fromRGB(255, 224, 160) end
-	bannerStroke.Color = accent
-	bannerTitle.TextColor3 = accent
+	local accent = UI.neon
+	local top = Color3.fromRGB(24, 40, 84)
+	local bottom = Color3.fromRGB(5, 8, 22)
+	if style == "rift" then
+		accent = UI.crimson
+		top = Color3.fromRGB(56, 10, 30)
+	elseif style == "jackpot" then
+		accent = UI.gold
+		top = Color3.fromRGB(64, 44, 8)
+	elseif style == "hook" then
+		accent = Color3.fromRGB(168, 240, 255)
+	elseif style == "wave" then
+		accent = Color3.fromRGB(255, 214, 106)
+		top = Color3.fromRGB(20, 52, 96)
+	end
+	if bannerStroke then bannerStroke.Color = accent end
+	bannerGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, top),
+		ColorSequenceKeypoint.new(1, bottom),
+	})
+	titleGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.55, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.45)),
+		ColorSequenceKeypoint.new(1, accent),
+	})
 	bannerTitle.Text = tostring(title or "")
 	bannerSub.Text = tostring(sub or "")
+	bannerSub.TextColor3 = Color3.fromRGB(217, 238, 255)
 	banner.Visible = true
 	banner.Size = UDim2.new(0, 380, 0, 96)
 	banner.Position = UDim2.new(0.5, -190, 0.34, 0)
 	bannerUntil = softClock + 2.6
 	TweenService:Create(banner, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 460, 0, 104),
-		Position = UDim2.new(0.5, -230, 0.33, 0),
+		Size = UDim2.new(0, 480, 0, 112),
+		Position = UDim2.new(0.5, -240, 0.33, 0),
 	}):Play()
 end
 BANNER.OnClientEvent:Connect(function(title, sub, style)
@@ -6204,8 +6868,8 @@ end)
 local modal = frame(root, "Modal", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 0.45)
 modal.Visible = false
 modal.Active = true
-local panel = frame(modal, "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.9, 0, 0.78, 0), UI.bg, 0.03)
-corner(panel, 14)
+local panel = frame(modal, "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.9, 0, 0.78, 0), UI.bg, 0.02)
+glass(panel, 18, UI.neon, 1.8)
 local sizeLimit = Instance.new("UISizeConstraint")
 sizeLimit.MaxSize = Vector2.new(560, 660)
 sizeLimit.MinSize = Vector2.new(280, 320)
@@ -6456,6 +7120,23 @@ local function renderShopModal()
 			MON:FireServer("Gacha", 5)
 		end)
 
+		-- 위인 소환 (거상식): 전용 스킬을 가진 조선 위인 5인
+		index = index + 1
+		local heroHead = buildRow(index, 24)
+		heroHead.BackgroundTransparency = 1
+		label(heroHead, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0),
+			"🏛️ " .. T("hero.tabTitle"), UI.gold, 15)
+		for _, h in ipairs(Shared.GREAT_FIGURES or {}) do
+			index = index + 1
+			local heroRow = buildRow(index, 48)
+			label(heroRow, "Icon", UDim2.new(0, 6, 0, 8), UDim2.new(0, 32, 0, 30), h.icon, UI.text, 20)
+			label(heroRow, "Name", UDim2.new(0, 42, 0, 4), UDim2.new(1, -50, 0, 20),
+				(lang == "en" and h.en) or h.ko, UI.gold, 15)
+			label(heroRow, "Skill", UDim2.new(0, 42, 0, 24), UDim2.new(1, -50, 0, 18),
+				Shared.heroSkillName(h.id, lang) .. " · " .. T("hero.cd", Shared.heroSkillOf(h.id).cd),
+				UI.blue, 11)
+		end
+
 		-- 확률표
 		index = index + 1
 		local rateRow = buildRow(index, 30)
@@ -6645,8 +7326,13 @@ local function renderDeckTab(index)
 			local on = deckHas(c.id)
 			label(row, "Icon", UDim2.new(0, 8, 0, 12), UDim2.new(0, 38, 0, 34), c.icon, UI.text, 22)
 			label(row, "Name", UDim2.new(0, 50, 0, 6), UDim2.new(1, -160, 0, 22), cardName(c) .. (c.g and " ★" or ""), UI.text, 16)
-			label(row, "Info", UDim2.new(0, 50, 0, 28), UDim2.new(1, -160, 0, 20),
+			label(row, "Info", UDim2.new(0, 50, 0, 26), UDim2.new(1, -160, 0, 16),
 				T("deck.stat", c.mul) .. " · " .. T("deck.owned", c.n), UI.dim, 12)
+			if c.skill then
+				label(row, "Skill", UDim2.new(0, 50, 0, 42), UDim2.new(1, -160, 0, 16),
+					(c.skillIcon or "✦") .. " " .. ((lang == "en" and c.skillEn) or c.skillKo) .. " · " .. T("hero.cd", c.skillCd or 10),
+					UI.blue, 11)
+			end
 			button(row, "Eq", UDim2.new(1, -110, 0, 14), UDim2.new(0, 100, 0, 30),
 				on and T("deck.unequip") or T("deck.equip"), on and UI.bg2 or UI.goldDark, function()
 					PROG:FireServer(on and "Unequip" or "Equip", c.id)
@@ -6715,6 +7401,115 @@ local function renderCodeTab(index)
 	return index
 end
 
+-- ---------------------------------------------------------------- V6 장비 탭 (4칸 · 최적 장착 · 능력치)
+local function rarityColor(rarity)
+	local r = Shared.GEAR_RARITY[rarity] or Shared.GEAR_RARITY.common
+	return Color3.fromRGB(r.r, r.g, r.b)
+end
+
+local function gearByIdLocal(id)
+	return id and Shared.GEAR_BY_ID[id] or nil
+end
+
+local function gearStatText(item)
+	if not item then return "" end
+	local out = {}
+	if (item.atk or 0) ~= 0 then out[#out + 1] = "+" .. item.atk .. "% ATK" end
+	if (item.rng or 0) ~= 0 then out[#out + 1] = "+" .. item.rng .. "% RNG" end
+	if (item.spd or 0) ~= 0 then out[#out + 1] = "+" .. item.spd .. "% SPD" end
+	if (item.crit or 0) ~= 0 then out[#out + 1] = "+" .. item.crit .. "% CRIT" end
+	return table.concat(out, " · ")
+end
+
+local function renderGearTab(index)
+	local g = prog.gear or { owned = {}, equipped = {}, totals = {}, count = 0, total = 0 }
+	local equipped = g.equipped or {}
+	local totals = g.totals or {}
+
+	-- 능력치 보너스 요약
+	index = index + 1
+	local sum = buildRow(index, 58)
+	sum.BackgroundTransparency = 1
+	label(sum, "StatTitle", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 0, 22),
+		T("gear.stats") .. " · " .. T("gear.ownedCount", g.count or 0, g.total or #Shared.GEAR), UI.gold, 15)
+	local statColors = { atk = UI.gold, rng = UI.blue, spd = UI.jade, crit = UI.green }
+	for i, key in ipairs({ "atk", "rng", "spd", "crit" }) do
+		local v = totals[key] or 0
+		local l = label(sum, "S_" .. key, UDim2.new((i - 1) / 4, 6, 0, 26), UDim2.new(0.25, -8, 0, 24),
+			string.upper(key) .. " " .. (v > 0 and ("+" .. v .. "%") or "—"), v > 0 and statColors[key] or UI.dim, 15)
+		l.TextXAlignment = Enum.TextXAlignment.Left
+	end
+
+	-- 4칸: 무기 · 모자 · 망토 · 오라
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		index = index + 1
+		local id = equipped[slot]
+		local item = gearByIdLocal(id)
+		local meta = Shared.GEAR_SLOT_NAMES[slot] or { ko = slot, en = slot, icon = "◆" }
+		local row = buildRow(index, 62)
+		local col = item and rarityColor(item.rarity) or UI.dim
+		local accent = frame(row, "Accent", UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 1, 0), col, 0.1)
+		corner(accent, 3)
+		label(row, "Slot", UDim2.new(0, 12, 0, 4), UDim2.new(0.28, -12, 0, 20),
+			((lang == "en" and meta.en) or meta.ko), UI.dim, 13)
+		label(row, "Name", UDim2.new(0, 12, 0, 22), UDim2.new(0.62, -12, 0, 24),
+			item and ((lang == "en" and item.en) or item.ko) or T("gear.empty"), col, 18)
+		if item then
+			label(row, "Rarity", UDim2.new(0.30, 0, 0, 4), UDim2.new(0.34, 0, 0, 20),
+				Shared.gearRarityName(item.rarity, lang), col, 12)
+			label(row, "Stat", UDim2.new(0, 34, 0, 44), UDim2.new(0.72, -34, 0, 16), gearStatText(item), UI.jade, 12)
+			button(row, "Off", UDim2.new(1, -104, 0, 16), UDim2.new(0, 94, 0, 30), T("gear.unequip"), UI.bg2, function()
+				PROG:FireServer("UnequipGear", slot)
+			end)
+		else
+			label(row, "Hint", UDim2.new(0, 12, 0, 44), UDim2.new(1, -120, 0, 16), T("gear.empty"), UI.dim, 11)
+		end
+	end
+
+	-- 최적 장착 · 전체 해제
+	index = index + 1
+	local btnRow = buildRow(index, 52)
+	btnRow.BackgroundTransparency = 1
+	button(btnRow, "Best", UDim2.new(0, 4, 0, 6), UDim2.new(0.5, -8, 1, -12), "⚔️ " .. T("gear.equipBest"),
+		Color3.fromRGB(20, 120, 92), function() PROG:FireServer("EquipBestGear") end)
+	button(btnRow, "OffAll", UDim2.new(0.5, 4, 0, 6), UDim2.new(0.5, -8, 1, -12), "🗑 " .. T("gear.unequipAll"),
+		Color3.fromRGB(84, 52, 110), function() PROG:FireServer("GearUnequipAll") end)
+
+	-- 보유 장비 (칸별)
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		local meta = Shared.GEAR_SLOT_NAMES[slot] or { ko = slot, en = slot, icon = "◆" }
+		local owned = {}
+		for _, it in ipairs(g.owned or {}) do
+			if it.slot == slot then owned[#owned + 1] = it end
+		end
+		index = index + 1
+		local head = buildRow(index, 26)
+		head.BackgroundTransparency = 1
+		label(head, "Head", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
+			meta.icon .. " " .. ((lang == "en" and meta.en) or meta.ko) .. " (" .. #owned .. "/" .. #Shared.gearSlotPool(slot) .. ")",
+			UI.gold, 14)
+		for _, it in ipairs(owned) do
+			index = index + 1
+			local row = buildRow(index, 50)
+			local col = rarityColor(it.rarity)
+			local on = equipped[slot] == it.id
+			label(row, "Name", UDim2.new(0, 10, 0, 5), UDim2.new(0.56, -10, 0, 22),
+				(lang == "en" and it.en) or it.ko, col, 16)
+			label(row, "Info", UDim2.new(0, 10, 0, 27), UDim2.new(0.72, -10, 0, 18),
+				gearStatText(it) .. (on and (" · " .. T("gear.equipped")) or ""), UI.dim, 11)
+			button(row, "Eq", UDim2.new(1, -104, 0, 10), UDim2.new(0, 94, 0, 30),
+				on and T("gear.unequip") or T("gear.equip"), on and UI.bg2 or Color3.fromRGB(20, 96, 120), function()
+					if on then
+						PROG:FireServer("UnequipGear", slot)
+					else
+						PROG:FireServer("EquipGear", it.id)
+					end
+				end)
+		end
+	end
+	return index
+end
+
 function renderLobbyModal()
 	clearRows()
 	modalTitle.Text = T("lobby.title")
@@ -6722,15 +7517,25 @@ function renderLobbyModal()
 	local index = tabRow(1, {
 		{ id = "stage", text = T("lobby.tabStage") },
 		{ id = "deck", text = T("lobby.tabDeck") },
+		{ id = "gear", text = T("lobby.tabGear") },
 		{ id = "mission", text = T("lobby.tabMission") },
 		{ id = "code", text = T("lobby.tabCode") },
+		{ id = "shop", text = T("shop.tabShop") },
+		{ id = "gacha", text = T("shop.tabGacha") },
 	})
 	if lobbyTab == "deck" then
 		renderDeckTab(index)
+	elseif lobbyTab == "gear" then
+		renderGearTab(index)
 	elseif lobbyTab == "mission" then
 		renderMissionTab(index)
 	elseif lobbyTab == "code" then
 		renderCodeTab(index)
+	elseif lobbyTab == "shop" or lobbyTab == "gacha" then
+		-- 상점·소환 탭은 기존 상점 모달로 이어진다
+		closeModal()
+		openShopModal(lobbyTab)
+		return
 	else
 		renderStageTab(index)
 	end
@@ -6746,11 +7551,14 @@ function openLobbyModal(tab)
 	PROG:FireServer("Info")
 end
 
+local applyCharacterGear   -- 아래 V6 캐릭터 장비 절에서 채운다
+
 PROG.OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" or payload.kind ~= "progress" then return end
 	prog = payload
 	prog.loaded = true
 	updateSpeedButtons()
+	if applyCharacterGear then applyCharacterGear() end
 	if modal.Visible and modalMode == "lobby" then renderLobbyModal() end
 end)
 
@@ -6829,6 +7637,127 @@ local function applyState(s)
 		nearText.Text = ""
 	end
 end
+
+-- ---------------------------------------------------------------- V6 캐릭터 3D 장비
+-- 장착하면 실제 캐릭터에 무기(오른손)·모자(머리)·망토(등)·오라(발밑)가 붙는다.
+local gearParts = {}
+local auraPart = nil
+local lastGearSig = ""
+
+local function clearCharGear()
+	for _, p in ipairs(gearParts) do
+		if p and p.Parent then p:Destroy() end
+	end
+	gearParts = {}
+	auraPart = nil
+end
+
+local function gearColor(rarity)
+	local r = Shared.GEAR_RARITY[rarity] or Shared.GEAR_RARITY.common
+	return Color3.fromRGB(r.r, r.g, r.b)
+end
+
+local function attachGear(limb, name, size, offset, color, material, transparency)
+	if not limb then return nil end
+	local part = Instance.new("Part")
+	part.Name = "PalaceGear_" .. name
+	part.Size = size
+	part.Anchored = false
+	part.CanCollide = false
+	part.Massless = true
+	part.CastShadow = false
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Transparency = transparency or 0
+	part.CFrame = limb.CFrame * offset
+	part.Parent = player.Character
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = limb
+	weld.Part1 = part
+	weld.Parent = part
+	table.insert(gearParts, part)
+	return part
+end
+
+applyCharacterGear = function()
+	local char = player.Character
+	if not char then return end
+	local g = prog.gear
+	local eq = (g and g.equipped) or {}
+	local sig = table.concat({ eq.weapon or "-", eq.hat or "-", eq.cape or "-", eq.aura or "-" }, "|")
+	if sig == lastGearSig then return end
+	lastGearSig = sig
+	clearCharGear()
+
+	local head = char:FindFirstChild("Head")
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+
+	-- 무기: 오른손
+	local weapon = Shared.GEAR_BY_ID[eq.weapon or ""]
+	if weapon and hand then
+		local col = gearColor(weapon.rarity)
+		if weapon.model == "bow" then
+			attachGear(hand, "Bow", Vector3.new(0.16, 2.2, 0.16), CFrame.new(0, -1.1, 0), Color3.fromRGB(95, 216, 168), Enum.Material.Neon, 0)
+		elseif weapon.model == "spear" then
+			attachGear(hand, "Spear", Vector3.new(0.16, 3.2, 0.16), CFrame.new(0, -0.6, 0), Color3.fromRGB(220, 235, 255), Enum.Material.Metal, 0)
+			attachGear(hand, "SpearTip", Vector3.new(0.34, 0.7, 0.34), CFrame.new(0, 1.0, 0), col, Enum.Material.Neon, 0.1)
+		else
+			local wide = weapon.model == "blade" and 0.34 or 0.22
+			local tall = weapon.model == "blade" and 2.6 or 2.2
+			attachGear(hand, "Blade", Vector3.new(wide, tall, 0.12), CFrame.new(0, -tall / 2 + 0.2, 0), col, Enum.Material.Neon, 0.08)
+			attachGear(hand, "Hilt", Vector3.new(0.5, 0.16, 0.22), CFrame.new(0, 0.1, 0), Color3.fromRGB(217, 166, 60), Enum.Material.Metal, 0)
+		end
+	end
+
+	-- 모자: 머리
+	local hat = Shared.GEAR_BY_ID[eq.hat or ""]
+	if hat and head then
+		local col = gearColor(hat.rarity)
+		if hat.model == "bamboo" then
+			attachGear(head, "BambooHat", Vector3.new(2.6, 0.18, 2.6), CFrame.new(0, 0.9, 0), Color3.fromRGB(201, 176, 121), Enum.Material.SmoothPlastic, 0)
+			attachGear(head, "BambooTop", Vector3.new(1.4, 0.5, 1.4), CFrame.new(0, 1.15, 0), Color3.fromRGB(184, 160, 107), Enum.Material.SmoothPlastic, 0)
+		elseif hat.model == "helm" then
+			attachGear(head, "Helm", Vector3.new(1.3, 0.9, 1.3), CFrame.new(0, 0.7, 0), col, Enum.Material.Metal, 0)
+			attachGear(head, "Plume", Vector3.new(0.12, 0.9, 0.12), CFrame.new(0, 1.5, 0), Color3.fromRGB(217, 74, 74), Enum.Material.Neon, 0.1)
+		elseif hat.model == "wingcap" then
+			attachGear(head, "Cap", Vector3.new(1.4, 0.5, 1.4), CFrame.new(0, 0.72, -0.05), Color3.fromRGB(20, 26, 42), Enum.Material.SmoothPlastic, 0)
+			attachGear(head, "CapBand", Vector3.new(1.5, 0.16, 1.5), CFrame.new(0, 0.95, -0.1), Color3.fromRGB(243, 198, 90), Enum.Material.Metal, 0)
+		else
+			attachGear(head, "Crown", Vector3.new(1.4, 0.55, 1.4), CFrame.new(0, 0.78, 0), col, Enum.Material.Neon, 0.05)
+			attachGear(head, "CrownTop", Vector3.new(1.5, 0.16, 1.0), CFrame.new(0, 1.02, 0), Color3.fromRGB(243, 198, 90), Enum.Material.Metal, 0)
+		end
+	end
+
+	-- 망토: 등
+	local cape = Shared.GEAR_BY_ID[eq.cape or ""]
+	if cape and torso then
+		local col = gearColor(cape.rarity)
+		local clothColor = cape.model == "dragoncape" and Color3.fromRGB(27, 107, 255)
+			or (cape.model == "robe" and Color3.fromRGB(79, 214, 192) or Color3.fromRGB(179, 21, 46))
+		attachGear(torso, "Cape", Vector3.new(2.3, 2.6, 0.16), CFrame.new(0, -0.5, 0.85) * CFrame.Angles(math.rad(8), 0, 0),
+			clothColor, Enum.Material.SmoothPlastic, 0.05)
+		attachGear(torso, "CapeTrim", Vector3.new(2.4, 0.18, 0.2), CFrame.new(0, 0.72, 0.82), col, Enum.Material.Neon, 0.1)
+	end
+
+	-- 오라: 발밑 회전 링
+	local aura = Shared.GEAR_BY_ID[eq.aura or ""]
+	if aura and hrp then
+		local col = gearColor(aura.rarity)
+		local ring = attachGear(hrp, "Aura", Vector3.new(5.2, 0.12, 5.2), CFrame.new(0, -2.5, 0), col, Enum.Material.Neon, 0.35)
+		if ring then
+			ring.Shape = Enum.PartType.Cylinder
+			ring.CFrame = hrp.CFrame * CFrame.new(0, -2.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+			auraPart = ring
+		end
+	end
+end
+
+player.CharacterAdded:Connect(function()
+	lastGearSig = ""
+	task.delay(0.6, applyCharacterGear)
+end)
 
 -- ---------------------------------------------------------------- 언어 전환
 function setLang(nextLang)
@@ -6960,6 +7889,9 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if banner.Visible and softClock > bannerUntil then
 		banner.Visible = false
+	end
+	if auraPart and auraPart.Parent then
+		auraPart.CFrame = auraPart.CFrame * CFrame.Angles(0, dt * 1.2, 0)
 	end
 	if skillCdShown > 0 then
 		skillCdShown = math.max(0, skillCdShown - dt)

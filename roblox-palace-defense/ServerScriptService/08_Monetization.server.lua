@@ -138,6 +138,16 @@ local function grantProduct(player, key)
 		addJade(pd, n)
 		noticeJade(player, pd, n)
 		Core.hooks.banner("옥패 충전!", ("옥패 +%d"):format(n), "rank")
+	elseif item.gearBox then
+		local rarity = math.random() < 0.3 and "legendary" or "epic"
+		local pool = Shared.gearPoolOf(rarity)
+		local pick = pool[math.random(1, math.max(1, #pool))]
+		if pick then
+			local res = Core.grantGear(pd, pick.id, true)
+			Core.notify(player, (res and res.dup) and ("중복 장비 · 옥패 +%d"):format(res.jade or 0)
+				or ("장비 획득! " .. Shared.gearName(pick.id, "ko")), "gold")
+			Core.hooks.banner("장비 획득!", Shared.gearName(pick.id, "ko"), "jackpot")
+		end
 	elseif key == "ThroneRevive" then
 		Core.world.throneMax = Core.world.throneMax + 150
 		Core.world.throneHp = math.min(Core.world.throneMax,
@@ -278,7 +288,19 @@ local function rollSummons(player, pd, count)
 					if not inDeck then pd.deck[#pd.deck + 1] = hero.id end
 				end
 			end
-			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false, card = card }
+			-- V6: 소환에서 장비도 나온다 (55% · 등급에 맞는 장비)
+			local gearId = nil
+			if math.random() < 0.55 then
+				local gr = tier == "legendary" and (math.random() < 0.25 and "mythic" or "legendary")
+					or (tier == "epic" and "epic" or (tier == "rare" and "rare" or "common"))
+				local gpool = Shared.gearPoolOf(gr)
+				local gpick = gpool[math.random(1, math.max(1, #gpool))]
+				if gpick then
+					Core.grantGear(pd, gpick.id, true)
+					gearId = gpick.id
+				end
+			end
+			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false, card = card, gear = gearId }
 		end
 		if tier == "legendary" then
 			pd.gachaPity = 0

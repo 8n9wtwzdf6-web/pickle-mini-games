@@ -122,6 +122,13 @@ local function spawnDeck(player)
 				u.hp = u.maxHp
 				u.elite = true
 				u.card = id
+				-- V6 위인: 전용 스킬을 달고 나온다 (cd 마다 자동 발동)
+				local sk = Shared.heroSkillOf(id)
+				if sk then
+					u.skill = sk
+					u.heroId = id
+					u.skillCd = 4 + math.random() * 3
+				end
 				spawned = spawned + 1
 				if Core.hooks.burst then Core.hooks.burst(u.x, 3, u.z, Color3.fromRGB(154, 216, 255), 10, 4) end
 			end
@@ -138,6 +145,14 @@ local function redeem(pd, raw)
 	if r.ok then
 		pd.jade = math.floor((pd.jade or 0) + r.jade)
 		pd.money = (pd.money or 0) + r.gold
+		-- V6: 장비 코드(GEAR2026)는 장비도 함께 지급한다
+		local entry = Shared.CODES[r.code]
+		if entry and entry.gear then
+			r.gear = {}
+			for _, gid in ipairs(entry.gear) do
+				if Core.grantGear(pd, gid, true) then r.gear[#r.gear + 1] = gid end
+			end
+		end
 	end
 	return r
 end
@@ -162,6 +177,31 @@ local function setSpeed(pd, on)
 	return true
 end
 
+-- ---------------------------------------------------------------- V6 장비 payload
+local function gearPayload(pd)
+	local g = Core.gearOf(pd)
+	local owned, equipped = {}, {}
+	for id, _ in pairs(g.owned) do
+		local item = Shared.GEAR_BY_ID[id]
+		if item then
+			owned[#owned + 1] = {
+				id = id, slot = item.slot, rarity = item.rarity, icon = item.icon,
+				ko = item.ko, en = item.en,
+				atk = item.atk or 0, rng = item.rng or 0, spd = item.spd or 0, crit = item.crit or 0,
+				score = Shared.gearScore(item),
+			}
+		end
+	end
+	table.sort(owned, function(a, b) return a.score > b.score end)
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do equipped[slot] = g.equipped[slot] end
+	local totals = Shared.gearStatTotals(g.equipped)
+	return {
+		owned = owned, equipped = equipped, totals = totals,
+		count = #owned, total = #Shared.GEAR,
+		slots = Shared.GEAR_SLOTS,
+	}
+end
+
 -- ---------------------------------------------------------------- 클라이언트 payload
 local function payload(pd)
 	local m = todayProg(pd)
@@ -169,10 +209,15 @@ local function payload(pd)
 	for id, c in pairs(pd.cards or {}) do
 		local hero = Shared.HERO_BY_ID[id]
 		if hero then
+			local sk = Shared.heroSkillOf(id)
 			cards[#cards + 1] = {
 				id = id, tier = hero.tier, icon = hero.icon, unitKind = hero.unitKind,
 				ko = hero.ko, en = hero.en, n = c.n or 1, g = c.g and true or false,
 				mul = Shared.heroMul(id, c.g),
+				skill = sk and sk.id or nil,
+				skillKo = sk and sk.ko or nil, skillEn = sk and sk.en or nil,
+				skillDescKo = sk and sk.descKo or nil, skillDescEn = sk and sk.descEn or nil,
+				skillCd = sk and sk.cd or nil, skillIcon = sk and sk.icon or nil,
 			}
 		end
 	end
@@ -190,6 +235,9 @@ local function payload(pd)
 		speed = Core.world.speed or 1,
 		autoSkip = Core.world.autoSkip and true or false,
 		wave = Core.world.wave,
+		-- V6 4칸 장비
+		gear = gearPayload(pd),
+		heroBurstCd = math.max(0, math.ceil((Core.world.heroBurstCd or 0) - os.clock())),
 	}
 end
 
@@ -211,6 +259,35 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 		push(player)
 	elseif action == "Unequip" then
 		unequip(pd, tostring(arg or ""))
+		push(player)
+	elseif action == "EquipGear" then
+		local gid = tostring(arg or "")
+		local ok = Core.equipGear(pd, gid)
+		local item = Shared.GEAR_BY_ID[gid]
+		if ok and item then Core.notify(player, "장비 장착 · " .. item.ko, "gold") end
+		push(player)
+	elseif action == "UnequipGear" then
+		Core.unequipGear(pd, tostring(arg or ""))
+		push(player)
+	elseif action == "EquipBestGear" then
+		local n = Core.equipBestGear(pd)
+		Core.notify(player, n > 0 and ("최적 장착 완료 · " .. n .. "칸 교체") or "이미 최적 장비를 쓰고 있습니다",
+			n > 0 and "gold" or "info")
+		push(player)
+	elseif action == "GearUnequipAll" then
+		local n = Core.unequipAllGear(pd)
+		Core.notify(player, n > 0 and "장비를 모두 해제했습니다" or "장착한 장비가 없습니다", "info")
+		push(player)
+	elseif action == "HeroBurst" then
+		local n, cd = Core.heroBurst(player)
+		if n > 0 then
+			Core.hooks.banner("위인 스킬!", ("%d명 위인 발동"):format(n), "wave")
+			Core.notify(player, ("위인 스킬! %d명 발동"):format(n), "gold")
+		elseif cd and cd > 0 then
+			Core.notify(player, ("위인 스킬 대기 %d초"):format(cd), "warn")
+		else
+			Core.notify(player, "위인 유닛이 없습니다 — 덱에 위인을 넣으세요", "warn")
+		end
 		push(player)
 	elseif action == "SummonDeck" then
 		local n = spawnDeck(player)
@@ -278,6 +355,7 @@ for _, player in ipairs(Players:GetPlayers()) do onPlayerAdded(player) end
 Core.progression = {
 	equip = equip,
 	unequip = unequip,
+	gearPayload = gearPayload,
 	redeem = redeem,
 	claimMission = claimMission,
 	spawnDeck = spawnDeck,

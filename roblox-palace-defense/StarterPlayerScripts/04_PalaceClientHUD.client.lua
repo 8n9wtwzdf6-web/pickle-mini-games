@@ -70,20 +70,23 @@ RunService:BindToRenderStep("PalaceShakeApply", Enum.RenderPriority.Camera.Value
 end)
 
 -- ---------------------------------------------------------------- 색
+-- V6 2026 로블록스 TD 팔레트 — 네이비 유리 + 네온 시안·금색·크림슨
 local UI = {
-	bg = Color3.fromRGB(26, 22, 20),
-	bg2 = Color3.fromRGB(40, 34, 30),
-	line = Color3.fromRGB(96, 78, 52),
-	gold = Color3.fromRGB(232, 186, 92),
-	goldDark = Color3.fromRGB(140, 104, 46),
-	text = Color3.fromRGB(242, 236, 224),
-	dim = Color3.fromRGB(176, 166, 150),
-	red = Color3.fromRGB(198, 70, 58),
-	green = Color3.fromRGB(104, 176, 96),
-	blue = Color3.fromRGB(86, 142, 198),
-	jade = Color3.fromRGB(122, 214, 184),
-	purple = Color3.fromRGB(168, 120, 226),
-	gray = Color3.fromRGB(154, 148, 138),
+	bg = Color3.fromRGB(10, 16, 38),        -- rgba(10,16,38) 유리 바탕
+	bg2 = Color3.fromRGB(17, 26, 56),
+	line = Color3.fromRGB(86, 150, 220),
+	gold = Color3.fromRGB(255, 214, 106),
+	goldDark = Color3.fromRGB(122, 178, 255),
+	text = Color3.fromRGB(234, 242, 255),
+	dim = Color3.fromRGB(159, 176, 204),
+	red = Color3.fromRGB(255, 61, 99),
+	green = Color3.fromRGB(110, 242, 200),
+	blue = Color3.fromRGB(56, 230, 255),
+	jade = Color3.fromRGB(157, 247, 255),
+	purple = Color3.fromRGB(180, 107, 255),
+	gray = Color3.fromRGB(144, 158, 184),
+	neon = Color3.fromRGB(56, 230, 255),
+	crimson = Color3.fromRGB(255, 61, 99),
 }
 
 local TIER_COLOR = {
@@ -99,6 +102,37 @@ local function corner(inst, r)
 	c.CornerRadius = UDim.new(0, r or 8)
 	c.Parent = inst
 	return c
+end
+
+-- V6: 네온 테두리 (UIStroke) — 모든 패널·버튼에 네온 라인을 두른다
+local function stroke(inst, color, thickness, transparency)
+	local s = Instance.new("UIStroke")
+	s.Color = color or UI.neon
+	s.Thickness = thickness or 1.5
+	s.Transparency = transparency or 0.15
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+-- V6: 그라디언트 배경 (다크 네이비 → 딥 블루, 또는 네온 시안 → 금색)
+local function gradient(inst, topColor, bottomColor, rotation)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, topColor or Color3.fromRGB(24, 36, 74)),
+		ColorSequenceKeypoint.new(1, bottomColor or Color3.fromRGB(7, 11, 26)),
+	})
+	g.Rotation = rotation or 90
+	g.Parent = inst
+	return g
+end
+
+-- V6: 유리 패널 (네이비 반투명 + 네온 테두리 + 둥근 모서리)
+local function glass(inst, radius, strokeColor, thickness)
+	corner(inst, radius or 12)
+	gradient(inst, Color3.fromRGB(22, 34, 70), Color3.fromRGB(7, 11, 26), 90)
+	stroke(inst, strokeColor or UI.neon, thickness or 1.4, 0.25)
+	return inst
 end
 
 local function frame(parent, name, pos, size, color, trans)
@@ -145,7 +179,11 @@ local function button(parent, name, pos, size, text, color, callback)
 	b.Font = Enum.Font.GothamBold
 	b.TextScaled = true
 	b.Parent = parent
-	corner(b, 8)
+	corner(b, 9)
+	gradient(b, Color3.new(math.min(1, (color or UI.bg2).R + 0.10), math.min(1, (color or UI.bg2).G + 0.12), math.min(1, (color or UI.bg2).B + 0.18)),
+		Color3.fromRGB(7, 11, 26), 90)
+	local st = stroke(b, UI.neon, 1.2, 0.42)
+	b:SetAttribute("strokeColor", "neon")
 	local c = Instance.new("UITextSizeConstraint")
 	c.MaxTextSize = 22
 	c.MinTextSize = 8
@@ -171,9 +209,9 @@ local root = frame(gui, "Root", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI
 root.ClipsDescendants = false
 
 -- ---------------------------------------------------------------- 상단 바
-local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.18)
-corner(top, 0)
-frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.gold, 0.55)
+local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.06)
+glass(top, 0, UI.neon, 1.2)
+frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.neon, 0.15)
 
 -- 1행: 어좌 HP · 웨이브
 local throneLabel = label(top, "ThroneLabel", UDim2.new(0, 12, 0, 8), UDim2.new(0, 52, 0, 30), T("hud.throne"), UI.gold, 20)
@@ -213,6 +251,7 @@ local nearText = label(top, "NearPad", UDim2.new(0.84, 0, 0, 50), UDim2.new(0.16
 
 -- ---------------------------------------------------------------- 좌측: 구역 워프 · 조명 · 언어
 local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.28, 0), UDim2.new(0, 104, 0, 452), UI.bg, 1)
+glass(left, 14, UI.neon, 1.2)
 local leftLayout = Instance.new("UIListLayout")
 leftLayout.Padding = UDim.new(0, 5)
 leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -280,6 +319,7 @@ local langBtn = addLeftButton(T("hud.langTo"), Color3.fromRGB(44, 62, 58), funct
 
 -- ---------------------------------------------------------------- 우측: 채집 · 건설 · 스킬 · 상점
 local right = frame(root, "RightBar", UDim2.new(1, -96, 0.24, 0), UDim2.new(0, 86, 0, 420), UI.bg, 1)
+glass(right, 14, UI.neon, 1.2)
 local rightLayout = Instance.new("UIListLayout")
 rightLayout.Padding = UDim.new(0, 6)
 rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -315,6 +355,10 @@ end, 42)
 local autoBtn = addRightButton(T("hud.auto"), Color3.fromRGB(58, 64, 60), function()
 	PROG:FireServer("Auto", (not prog.autoSkip))
 end, 42)
+-- V6: 위인 스킬 일제 발동
+local heroBtn = addRightButton("🏛️ " .. T("hero.burst"), Color3.fromRGB(20, 110, 96), function()
+	PROG:FireServer("HeroBurst")
+end, 46)
 
 local function updateSpeedButtons()
 	local on = (prog.speed or 1) > 1
@@ -326,12 +370,22 @@ local function updateSpeedButtons()
 		autoBtn.Text = T("hud.auto") .. (prog.autoSkip and " ON" or " OFF")
 		autoBtn.BackgroundColor3 = prog.autoSkip and Color3.fromRGB(60, 96, 84) or Color3.fromRGB(58, 64, 60)
 	end
+	if heroBtn then
+		local cd = math.max(0, tonumber(prog.heroBurstCd) or 0)
+		if cd > 0 then
+			heroBtn.Text = "🏛️ " .. cd .. "s"
+			heroBtn.BackgroundColor3 = Color3.fromRGB(52, 62, 78)
+		else
+			heroBtn.Text = "🏛️ " .. T("hero.burst")
+			heroBtn.BackgroundColor3 = Color3.fromRGB(20, 110, 96)
+		end
+	end
 end
 updateSpeedButtons()
 
 -- ---------------------------------------------------------------- 토스트
-local toast = frame(root, "Toast", UDim2.new(0.5, -180, 0.80, 0), UDim2.new(0, 360, 0, 44), UI.bg, 0.1)
-corner(toast, 10)
+local toast = frame(root, "Toast", UDim2.new(0.5, -180, 0.80, 0), UDim2.new(0, 360, 0, 44), UI.bg, 0.06)
+glass(toast, 12, UI.neon, 1.3)
 toast.Visible = false
 local toastText = label(toast, "Text", UDim2.new(0, 10, 0, 0), UDim2.new(1, -20, 1, 0), "", UI.text, 20)
 toastText.TextWrapped = true
@@ -351,35 +405,78 @@ local function showToast(text, kind)
 end
 
 -- ---------------------------------------------------------------- 대형 금빛 배너
-local banner = frame(root, "Banner", UDim2.new(0.5, -230, 0.34, 0), UDim2.new(0, 460, 0, 104), UI.bg2, 0.06)
-corner(banner, 16)
+-- V6: 네온 번개 배너 — 웨이브·보스·승급·잭팟이 같은 틀을 쓰고 색만 바뀐다
+local banner = frame(root, "Banner", UDim2.new(0.5, -240, 0.34, 0), UDim2.new(0, 480, 0, 112), UI.bg, 0.04)
+glass(banner, 20, UI.neon, 2.4)
 banner.Visible = false
-local bannerStroke = Instance.new("UIStroke")
-bannerStroke.Color = UI.gold
-bannerStroke.Thickness = 2
-bannerStroke.Transparency = 0.1
-bannerStroke.Parent = banner
-local bannerTitle = label(banner, "Title", UDim2.new(0, 12, 0, 12), UDim2.new(1, -24, 0, 46), "", UI.gold, 34)
+local bannerGrad = gradient(banner, Color3.fromRGB(24, 40, 84), Color3.fromRGB(5, 8, 22), 90)
+local bannerStroke = banner:FindFirstChildOfClass("UIStroke")
+local bannerTitle = label(banner, "Title", UDim2.new(0, 14, 0, 12), UDim2.new(1, -28, 0, 50), "", UI.neon, 36)
 bannerTitle.Font = Enum.Font.GothamBlack
-local bannerSub = label(banner, "Sub", UDim2.new(0, 12, 0, 58), UDim2.new(1, -24, 0, 34), "", UI.text, 18)
+local titleGrad = Instance.new("UIGradient")
+titleGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(168, 240, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(47, 168, 255)),
+})
+titleGrad.Rotation = 90
+titleGrad.Parent = bannerTitle
+local bannerSub = label(banner, "Sub", UDim2.new(0, 14, 0, 62), UDim2.new(1, -28, 0, 34), "", UI.text, 18)
 bannerSub.TextWrapped = true
+-- 번개 줄기 2개 + 스파클 4개 (장식)
+local function boltDeco(inx, rot, col)
+	local b = frame(banner, "Bolt", UDim2.new(inx, 0, -0.08, 0), UDim2.new(0, 5, 1.16, 0), Color3.new(1, 1, 1), 0)
+	b.Rotation = rot
+	b.ZIndex = 2
+	gradient(b, Color3.new(1, 1, 1), col or UI.neon, 90)
+	return b
+end
+boltDeco(0.05, 16, UI.neon)
+boltDeco(0.93, -16, UI.crimson)
+for i = 1, 4 do
+	local sp = frame(banner, "Spark" .. i, UDim2.new(0.12 + (i - 1) * 0.24, 0, 0.12 + (i % 2) * 0.62, 0),
+		UDim2.new(0, 7, 0, 7), Color3.fromRGB(190, 250, 255), 0)
+	corner(sp, 4)
+	sp.ZIndex = 3
+end
 local bannerUntil = 0
 
 local function showBanner(title, sub, style)
-	local accent = UI.gold
-	if style == "rift" then accent = Color3.fromRGB(255, 120, 140)
-	elseif style == "hook" then accent = Color3.fromRGB(255, 224, 160) end
-	bannerStroke.Color = accent
-	bannerTitle.TextColor3 = accent
+	local accent = UI.neon
+	local top = Color3.fromRGB(24, 40, 84)
+	local bottom = Color3.fromRGB(5, 8, 22)
+	if style == "rift" then
+		accent = UI.crimson
+		top = Color3.fromRGB(56, 10, 30)
+	elseif style == "jackpot" then
+		accent = UI.gold
+		top = Color3.fromRGB(64, 44, 8)
+	elseif style == "hook" then
+		accent = Color3.fromRGB(168, 240, 255)
+	elseif style == "wave" then
+		accent = Color3.fromRGB(255, 214, 106)
+		top = Color3.fromRGB(20, 52, 96)
+	end
+	if bannerStroke then bannerStroke.Color = accent end
+	bannerGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, top),
+		ColorSequenceKeypoint.new(1, bottom),
+	})
+	titleGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.55, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.45)),
+		ColorSequenceKeypoint.new(1, accent),
+	})
 	bannerTitle.Text = tostring(title or "")
 	bannerSub.Text = tostring(sub or "")
+	bannerSub.TextColor3 = Color3.fromRGB(217, 238, 255)
 	banner.Visible = true
 	banner.Size = UDim2.new(0, 380, 0, 96)
 	banner.Position = UDim2.new(0.5, -190, 0.34, 0)
 	bannerUntil = softClock + 2.6
 	TweenService:Create(banner, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 460, 0, 104),
-		Position = UDim2.new(0.5, -230, 0.33, 0),
+		Size = UDim2.new(0, 480, 0, 112),
+		Position = UDim2.new(0.5, -240, 0.33, 0),
 	}):Play()
 end
 BANNER.OnClientEvent:Connect(function(title, sub, style)
@@ -390,8 +487,8 @@ end)
 local modal = frame(root, "Modal", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 0.45)
 modal.Visible = false
 modal.Active = true
-local panel = frame(modal, "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.9, 0, 0.78, 0), UI.bg, 0.03)
-corner(panel, 14)
+local panel = frame(modal, "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0.9, 0, 0.78, 0), UI.bg, 0.02)
+glass(panel, 18, UI.neon, 1.8)
 local sizeLimit = Instance.new("UISizeConstraint")
 sizeLimit.MaxSize = Vector2.new(560, 660)
 sizeLimit.MinSize = Vector2.new(280, 320)
@@ -642,6 +739,23 @@ local function renderShopModal()
 			MON:FireServer("Gacha", 5)
 		end)
 
+		-- 위인 소환 (거상식): 전용 스킬을 가진 조선 위인 5인
+		index = index + 1
+		local heroHead = buildRow(index, 24)
+		heroHead.BackgroundTransparency = 1
+		label(heroHead, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0),
+			"🏛️ " .. T("hero.tabTitle"), UI.gold, 15)
+		for _, h in ipairs(Shared.GREAT_FIGURES or {}) do
+			index = index + 1
+			local heroRow = buildRow(index, 48)
+			label(heroRow, "Icon", UDim2.new(0, 6, 0, 8), UDim2.new(0, 32, 0, 30), h.icon, UI.text, 20)
+			label(heroRow, "Name", UDim2.new(0, 42, 0, 4), UDim2.new(1, -50, 0, 20),
+				(lang == "en" and h.en) or h.ko, UI.gold, 15)
+			label(heroRow, "Skill", UDim2.new(0, 42, 0, 24), UDim2.new(1, -50, 0, 18),
+				Shared.heroSkillName(h.id, lang) .. " · " .. T("hero.cd", Shared.heroSkillOf(h.id).cd),
+				UI.blue, 11)
+		end
+
 		-- 확률표
 		index = index + 1
 		local rateRow = buildRow(index, 30)
@@ -831,8 +945,13 @@ local function renderDeckTab(index)
 			local on = deckHas(c.id)
 			label(row, "Icon", UDim2.new(0, 8, 0, 12), UDim2.new(0, 38, 0, 34), c.icon, UI.text, 22)
 			label(row, "Name", UDim2.new(0, 50, 0, 6), UDim2.new(1, -160, 0, 22), cardName(c) .. (c.g and " ★" or ""), UI.text, 16)
-			label(row, "Info", UDim2.new(0, 50, 0, 28), UDim2.new(1, -160, 0, 20),
+			label(row, "Info", UDim2.new(0, 50, 0, 26), UDim2.new(1, -160, 0, 16),
 				T("deck.stat", c.mul) .. " · " .. T("deck.owned", c.n), UI.dim, 12)
+			if c.skill then
+				label(row, "Skill", UDim2.new(0, 50, 0, 42), UDim2.new(1, -160, 0, 16),
+					(c.skillIcon or "✦") .. " " .. ((lang == "en" and c.skillEn) or c.skillKo) .. " · " .. T("hero.cd", c.skillCd or 10),
+					UI.blue, 11)
+			end
 			button(row, "Eq", UDim2.new(1, -110, 0, 14), UDim2.new(0, 100, 0, 30),
 				on and T("deck.unequip") or T("deck.equip"), on and UI.bg2 or UI.goldDark, function()
 					PROG:FireServer(on and "Unequip" or "Equip", c.id)
@@ -901,6 +1020,115 @@ local function renderCodeTab(index)
 	return index
 end
 
+-- ---------------------------------------------------------------- V6 장비 탭 (4칸 · 최적 장착 · 능력치)
+local function rarityColor(rarity)
+	local r = Shared.GEAR_RARITY[rarity] or Shared.GEAR_RARITY.common
+	return Color3.fromRGB(r.r, r.g, r.b)
+end
+
+local function gearByIdLocal(id)
+	return id and Shared.GEAR_BY_ID[id] or nil
+end
+
+local function gearStatText(item)
+	if not item then return "" end
+	local out = {}
+	if (item.atk or 0) ~= 0 then out[#out + 1] = "+" .. item.atk .. "% ATK" end
+	if (item.rng or 0) ~= 0 then out[#out + 1] = "+" .. item.rng .. "% RNG" end
+	if (item.spd or 0) ~= 0 then out[#out + 1] = "+" .. item.spd .. "% SPD" end
+	if (item.crit or 0) ~= 0 then out[#out + 1] = "+" .. item.crit .. "% CRIT" end
+	return table.concat(out, " · ")
+end
+
+local function renderGearTab(index)
+	local g = prog.gear or { owned = {}, equipped = {}, totals = {}, count = 0, total = 0 }
+	local equipped = g.equipped or {}
+	local totals = g.totals or {}
+
+	-- 능력치 보너스 요약
+	index = index + 1
+	local sum = buildRow(index, 58)
+	sum.BackgroundTransparency = 1
+	label(sum, "StatTitle", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 0, 22),
+		T("gear.stats") .. " · " .. T("gear.ownedCount", g.count or 0, g.total or #Shared.GEAR), UI.gold, 15)
+	local statColors = { atk = UI.gold, rng = UI.blue, spd = UI.jade, crit = UI.green }
+	for i, key in ipairs({ "atk", "rng", "spd", "crit" }) do
+		local v = totals[key] or 0
+		local l = label(sum, "S_" .. key, UDim2.new((i - 1) / 4, 6, 0, 26), UDim2.new(0.25, -8, 0, 24),
+			string.upper(key) .. " " .. (v > 0 and ("+" .. v .. "%") or "—"), v > 0 and statColors[key] or UI.dim, 15)
+		l.TextXAlignment = Enum.TextXAlignment.Left
+	end
+
+	-- 4칸: 무기 · 모자 · 망토 · 오라
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		index = index + 1
+		local id = equipped[slot]
+		local item = gearByIdLocal(id)
+		local meta = Shared.GEAR_SLOT_NAMES[slot] or { ko = slot, en = slot, icon = "◆" }
+		local row = buildRow(index, 62)
+		local col = item and rarityColor(item.rarity) or UI.dim
+		local accent = frame(row, "Accent", UDim2.new(0, 0, 0, 0), UDim2.new(0, 5, 1, 0), col, 0.1)
+		corner(accent, 3)
+		label(row, "Slot", UDim2.new(0, 12, 0, 4), UDim2.new(0.28, -12, 0, 20),
+			((lang == "en" and meta.en) or meta.ko), UI.dim, 13)
+		label(row, "Name", UDim2.new(0, 12, 0, 22), UDim2.new(0.62, -12, 0, 24),
+			item and ((lang == "en" and item.en) or item.ko) or T("gear.empty"), col, 18)
+		if item then
+			label(row, "Rarity", UDim2.new(0.30, 0, 0, 4), UDim2.new(0.34, 0, 0, 20),
+				Shared.gearRarityName(item.rarity, lang), col, 12)
+			label(row, "Stat", UDim2.new(0, 34, 0, 44), UDim2.new(0.72, -34, 0, 16), gearStatText(item), UI.jade, 12)
+			button(row, "Off", UDim2.new(1, -104, 0, 16), UDim2.new(0, 94, 0, 30), T("gear.unequip"), UI.bg2, function()
+				PROG:FireServer("UnequipGear", slot)
+			end)
+		else
+			label(row, "Hint", UDim2.new(0, 12, 0, 44), UDim2.new(1, -120, 0, 16), T("gear.empty"), UI.dim, 11)
+		end
+	end
+
+	-- 최적 장착 · 전체 해제
+	index = index + 1
+	local btnRow = buildRow(index, 52)
+	btnRow.BackgroundTransparency = 1
+	button(btnRow, "Best", UDim2.new(0, 4, 0, 6), UDim2.new(0.5, -8, 1, -12), "⚔️ " .. T("gear.equipBest"),
+		Color3.fromRGB(20, 120, 92), function() PROG:FireServer("EquipBestGear") end)
+	button(btnRow, "OffAll", UDim2.new(0.5, 4, 0, 6), UDim2.new(0.5, -8, 1, -12), "🗑 " .. T("gear.unequipAll"),
+		Color3.fromRGB(84, 52, 110), function() PROG:FireServer("GearUnequipAll") end)
+
+	-- 보유 장비 (칸별)
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		local meta = Shared.GEAR_SLOT_NAMES[slot] or { ko = slot, en = slot, icon = "◆" }
+		local owned = {}
+		for _, it in ipairs(g.owned or {}) do
+			if it.slot == slot then owned[#owned + 1] = it end
+		end
+		index = index + 1
+		local head = buildRow(index, 26)
+		head.BackgroundTransparency = 1
+		label(head, "Head", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
+			meta.icon .. " " .. ((lang == "en" and meta.en) or meta.ko) .. " (" .. #owned .. "/" .. #Shared.gearSlotPool(slot) .. ")",
+			UI.gold, 14)
+		for _, it in ipairs(owned) do
+			index = index + 1
+			local row = buildRow(index, 50)
+			local col = rarityColor(it.rarity)
+			local on = equipped[slot] == it.id
+			label(row, "Name", UDim2.new(0, 10, 0, 5), UDim2.new(0.56, -10, 0, 22),
+				(lang == "en" and it.en) or it.ko, col, 16)
+			label(row, "Info", UDim2.new(0, 10, 0, 27), UDim2.new(0.72, -10, 0, 18),
+				gearStatText(it) .. (on and (" · " .. T("gear.equipped")) or ""), UI.dim, 11)
+			button(row, "Eq", UDim2.new(1, -104, 0, 10), UDim2.new(0, 94, 0, 30),
+				on and T("gear.unequip") or T("gear.equip"), on and UI.bg2 or Color3.fromRGB(20, 96, 120), function()
+					if on then
+						PROG:FireServer("UnequipGear", slot)
+					else
+						PROG:FireServer("EquipGear", it.id)
+					end
+				end)
+		end
+	end
+	return index
+end
+
 function renderLobbyModal()
 	clearRows()
 	modalTitle.Text = T("lobby.title")
@@ -908,15 +1136,25 @@ function renderLobbyModal()
 	local index = tabRow(1, {
 		{ id = "stage", text = T("lobby.tabStage") },
 		{ id = "deck", text = T("lobby.tabDeck") },
+		{ id = "gear", text = T("lobby.tabGear") },
 		{ id = "mission", text = T("lobby.tabMission") },
 		{ id = "code", text = T("lobby.tabCode") },
+		{ id = "shop", text = T("shop.tabShop") },
+		{ id = "gacha", text = T("shop.tabGacha") },
 	})
 	if lobbyTab == "deck" then
 		renderDeckTab(index)
+	elseif lobbyTab == "gear" then
+		renderGearTab(index)
 	elseif lobbyTab == "mission" then
 		renderMissionTab(index)
 	elseif lobbyTab == "code" then
 		renderCodeTab(index)
+	elseif lobbyTab == "shop" or lobbyTab == "gacha" then
+		-- 상점·소환 탭은 기존 상점 모달로 이어진다
+		closeModal()
+		openShopModal(lobbyTab)
+		return
 	else
 		renderStageTab(index)
 	end
@@ -932,11 +1170,14 @@ function openLobbyModal(tab)
 	PROG:FireServer("Info")
 end
 
+local applyCharacterGear   -- 아래 V6 캐릭터 장비 절에서 채운다
+
 PROG.OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" or payload.kind ~= "progress" then return end
 	prog = payload
 	prog.loaded = true
 	updateSpeedButtons()
+	if applyCharacterGear then applyCharacterGear() end
 	if modal.Visible and modalMode == "lobby" then renderLobbyModal() end
 end)
 
@@ -1015,6 +1256,127 @@ local function applyState(s)
 		nearText.Text = ""
 	end
 end
+
+-- ---------------------------------------------------------------- V6 캐릭터 3D 장비
+-- 장착하면 실제 캐릭터에 무기(오른손)·모자(머리)·망토(등)·오라(발밑)가 붙는다.
+local gearParts = {}
+local auraPart = nil
+local lastGearSig = ""
+
+local function clearCharGear()
+	for _, p in ipairs(gearParts) do
+		if p and p.Parent then p:Destroy() end
+	end
+	gearParts = {}
+	auraPart = nil
+end
+
+local function gearColor(rarity)
+	local r = Shared.GEAR_RARITY[rarity] or Shared.GEAR_RARITY.common
+	return Color3.fromRGB(r.r, r.g, r.b)
+end
+
+local function attachGear(limb, name, size, offset, color, material, transparency)
+	if not limb then return nil end
+	local part = Instance.new("Part")
+	part.Name = "PalaceGear_" .. name
+	part.Size = size
+	part.Anchored = false
+	part.CanCollide = false
+	part.Massless = true
+	part.CastShadow = false
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Transparency = transparency or 0
+	part.CFrame = limb.CFrame * offset
+	part.Parent = player.Character
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = limb
+	weld.Part1 = part
+	weld.Parent = part
+	table.insert(gearParts, part)
+	return part
+end
+
+applyCharacterGear = function()
+	local char = player.Character
+	if not char then return end
+	local g = prog.gear
+	local eq = (g and g.equipped) or {}
+	local sig = table.concat({ eq.weapon or "-", eq.hat or "-", eq.cape or "-", eq.aura or "-" }, "|")
+	if sig == lastGearSig then return end
+	lastGearSig = sig
+	clearCharGear()
+
+	local head = char:FindFirstChild("Head")
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+
+	-- 무기: 오른손
+	local weapon = Shared.GEAR_BY_ID[eq.weapon or ""]
+	if weapon and hand then
+		local col = gearColor(weapon.rarity)
+		if weapon.model == "bow" then
+			attachGear(hand, "Bow", Vector3.new(0.16, 2.2, 0.16), CFrame.new(0, -1.1, 0), Color3.fromRGB(95, 216, 168), Enum.Material.Neon, 0)
+		elseif weapon.model == "spear" then
+			attachGear(hand, "Spear", Vector3.new(0.16, 3.2, 0.16), CFrame.new(0, -0.6, 0), Color3.fromRGB(220, 235, 255), Enum.Material.Metal, 0)
+			attachGear(hand, "SpearTip", Vector3.new(0.34, 0.7, 0.34), CFrame.new(0, 1.0, 0), col, Enum.Material.Neon, 0.1)
+		else
+			local wide = weapon.model == "blade" and 0.34 or 0.22
+			local tall = weapon.model == "blade" and 2.6 or 2.2
+			attachGear(hand, "Blade", Vector3.new(wide, tall, 0.12), CFrame.new(0, -tall / 2 + 0.2, 0), col, Enum.Material.Neon, 0.08)
+			attachGear(hand, "Hilt", Vector3.new(0.5, 0.16, 0.22), CFrame.new(0, 0.1, 0), Color3.fromRGB(217, 166, 60), Enum.Material.Metal, 0)
+		end
+	end
+
+	-- 모자: 머리
+	local hat = Shared.GEAR_BY_ID[eq.hat or ""]
+	if hat and head then
+		local col = gearColor(hat.rarity)
+		if hat.model == "bamboo" then
+			attachGear(head, "BambooHat", Vector3.new(2.6, 0.18, 2.6), CFrame.new(0, 0.9, 0), Color3.fromRGB(201, 176, 121), Enum.Material.SmoothPlastic, 0)
+			attachGear(head, "BambooTop", Vector3.new(1.4, 0.5, 1.4), CFrame.new(0, 1.15, 0), Color3.fromRGB(184, 160, 107), Enum.Material.SmoothPlastic, 0)
+		elseif hat.model == "helm" then
+			attachGear(head, "Helm", Vector3.new(1.3, 0.9, 1.3), CFrame.new(0, 0.7, 0), col, Enum.Material.Metal, 0)
+			attachGear(head, "Plume", Vector3.new(0.12, 0.9, 0.12), CFrame.new(0, 1.5, 0), Color3.fromRGB(217, 74, 74), Enum.Material.Neon, 0.1)
+		elseif hat.model == "wingcap" then
+			attachGear(head, "Cap", Vector3.new(1.4, 0.5, 1.4), CFrame.new(0, 0.72, -0.05), Color3.fromRGB(20, 26, 42), Enum.Material.SmoothPlastic, 0)
+			attachGear(head, "CapBand", Vector3.new(1.5, 0.16, 1.5), CFrame.new(0, 0.95, -0.1), Color3.fromRGB(243, 198, 90), Enum.Material.Metal, 0)
+		else
+			attachGear(head, "Crown", Vector3.new(1.4, 0.55, 1.4), CFrame.new(0, 0.78, 0), col, Enum.Material.Neon, 0.05)
+			attachGear(head, "CrownTop", Vector3.new(1.5, 0.16, 1.0), CFrame.new(0, 1.02, 0), Color3.fromRGB(243, 198, 90), Enum.Material.Metal, 0)
+		end
+	end
+
+	-- 망토: 등
+	local cape = Shared.GEAR_BY_ID[eq.cape or ""]
+	if cape and torso then
+		local col = gearColor(cape.rarity)
+		local clothColor = cape.model == "dragoncape" and Color3.fromRGB(27, 107, 255)
+			or (cape.model == "robe" and Color3.fromRGB(79, 214, 192) or Color3.fromRGB(179, 21, 46))
+		attachGear(torso, "Cape", Vector3.new(2.3, 2.6, 0.16), CFrame.new(0, -0.5, 0.85) * CFrame.Angles(math.rad(8), 0, 0),
+			clothColor, Enum.Material.SmoothPlastic, 0.05)
+		attachGear(torso, "CapeTrim", Vector3.new(2.4, 0.18, 0.2), CFrame.new(0, 0.72, 0.82), col, Enum.Material.Neon, 0.1)
+	end
+
+	-- 오라: 발밑 회전 링
+	local aura = Shared.GEAR_BY_ID[eq.aura or ""]
+	if aura and hrp then
+		local col = gearColor(aura.rarity)
+		local ring = attachGear(hrp, "Aura", Vector3.new(5.2, 0.12, 5.2), CFrame.new(0, -2.5, 0), col, Enum.Material.Neon, 0.35)
+		if ring then
+			ring.Shape = Enum.PartType.Cylinder
+			ring.CFrame = hrp.CFrame * CFrame.new(0, -2.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+			auraPart = ring
+		end
+	end
+end
+
+player.CharacterAdded:Connect(function()
+	lastGearSig = ""
+	task.delay(0.6, applyCharacterGear)
+end)
 
 -- ---------------------------------------------------------------- 언어 전환
 function setLang(nextLang)
@@ -1146,6 +1508,9 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if banner.Visible and softClock > bannerUntil then
 		banner.Visible = false
+	end
+	if auraPart and auraPart.Parent then
+		auraPart.CFrame = auraPart.CFrame * CFrame.Angles(0, dt * 1.2, 0)
 	end
 	if skillCdShown > 0 then
 		skillCdShown = math.max(0, skillCdShown - dt)

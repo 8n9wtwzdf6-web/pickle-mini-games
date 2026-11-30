@@ -150,6 +150,8 @@ function Core.newData()
 		missions = { date = nil, prog = {}, claimed = {} },
 		stage = "normal",
 		bestStage = {},     -- [stageId] = 최고 웨이브
+		-- V6 4칸 장비
+		gear = { owned = {}, equipped = {} },   -- owned[id]=true · equipped[slot]=id
 	}
 end
 
@@ -232,7 +234,7 @@ function Core.edictMul(kind)
 	return 1
 end
 
--- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%) + 어명 배수
+-- 대장간 버프 (+25%/레벨) + 왕 스킬 버프(+60%) + 어명 배수 + V6 장비 공격력
 function Core.atkBuffMul(owner)
 	local m = 1
 	for _, b in ipairs(Core.buildings) do
@@ -241,7 +243,92 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m * Core.edictMul("atk")
+	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk")
+end
+
+-- ---------------------------------------------------------------- V6 장비
+-- 서버는 장비를 pd.gear = { owned = {}, equipped = {} } 에 보관한다.
+function Core.gearOf(pd)
+	if not pd then return { owned = {}, equipped = {} } end
+	pd.gear = pd.gear or { owned = {}, equipped = {} }
+	pd.gear.owned = pd.gear.owned or {}
+	pd.gear.equipped = pd.gear.equipped or {}
+	return pd.gear
+end
+
+function Core.gearTotals(owner)
+	local pd = owner and Core.playerData[owner]
+	if not pd then return Shared.gearStatTotals(nil) end
+	return Shared.gearStatTotals(Core.gearOf(pd).equipped)
+end
+
+function Core.gearMul(owner, key)
+	local pd = owner and Core.playerData[owner]
+	if not pd then return 1 end
+	local totals = Shared.gearStatTotals(Core.gearOf(pd).equipped)
+	return 1 + (totals[key] or 0) / 100
+end
+
+function Core.gearCrit(owner)
+	local pd = owner and Core.playerData[owner]
+	if not pd then return 0 end
+	return (Shared.gearStatTotals(Core.gearOf(pd).equipped).crit or 0) / 100
+end
+
+-- 장비 지급 — 중복은 영웅~신화 등급만 옥패로 환급한다
+function Core.grantGear(pd, id, silent)
+	local item = Shared.GEAR_BY_ID[id]
+	if not pd or not item then return nil end
+	local g = Core.gearOf(pd)
+	if g.owned[id] then
+		local p = (Shared.GEAR_RARITY[item.rarity] or Shared.GEAR_RARITY.common).p
+		local back = p >= 4 and 60 or (p == 3 and 40 or (p == 2 and 20 or 0))
+		if back > 0 then pd.jade = (pd.jade or 0) + back end
+		return { item = item, dup = true, jade = back }
+	end
+	g.owned[id] = true
+	if not g.equipped[item.slot] then g.equipped[item.slot] = id end
+	return { item = item, dup = false, jade = 0 }
+end
+
+function Core.equipGear(pd, id)
+	local item = Shared.GEAR_BY_ID[id]
+	if not pd or not item then return false, "unknown" end
+	local g = Core.gearOf(pd)
+	if not g.owned[id] then return false, "locked" end
+	g.equipped[item.slot] = id
+	return true
+end
+
+function Core.unequipGear(pd, slotOrId)
+	local g = Core.gearOf(pd)
+	local slot = slotOrId
+	if Shared.GEAR_BY_ID[slotOrId] then slot = Shared.GEAR_BY_ID[slotOrId].slot end
+	if not g.equipped[slot] then return false end
+	g.equipped[slot] = nil
+	return true
+end
+
+function Core.equipBestGear(pd)
+	local g = Core.gearOf(pd)
+	local changed = 0
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		local best = Shared.gearBest(g.owned, slot)
+		if best and g.equipped[slot] ~= best.id then
+			g.equipped[slot] = best.id
+			changed = changed + 1
+		end
+	end
+	return changed
+end
+
+function Core.unequipAllGear(pd)
+	local g = Core.gearOf(pd)
+	local n = 0
+	for _, slot in ipairs(Shared.GEAR_SLOTS) do
+		if g.equipped[slot] then g.equipped[slot] = nil; n = n + 1 end
+	end
+	return n
 end
 
 -- ---------------------------------------------------------------- 위치 · 건설 터

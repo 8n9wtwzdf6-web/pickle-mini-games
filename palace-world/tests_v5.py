@@ -103,6 +103,12 @@ def run(lang, viewport, mobile, shot=False, lite=False):
         rig = page.evaluate("() => GAME.actorInfo()")
         ok(tag + ".rigged", rig.get("rigged") is True and rig.get("parts") == 5, str(rig))
         page.evaluate("() => GAME.sim(0.4)")
+        # 걷기 애니메이션은 정지 상태에 따라 0 이 될 수 있으므로 첫 유닛 앞에 적을 세워 추격시킨다
+        page.evaluate("""() => {
+          const u = GAME.units()[0];
+          if (u) GAME.spawnAt('zombie', u.x, u.z + 60);
+          GAME.sim(0.6);
+        }""")
         rig2 = page.evaluate("() => GAME.actorInfo()")
         ok(tag + ".rigAnimates", isinstance(rig2.get("legX"), (int, float)) and abs(rig2["legX"]) > 0.01, str(rig2))
 

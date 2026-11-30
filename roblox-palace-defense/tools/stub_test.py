@@ -413,7 +413,7 @@ check("gacha.notEnough", #sent[#sent].results == 0 and pd.jade == 10, tostring(p
 
 -- 10) 상점 payload (이름·설명·보유·테스트 모드)
 local shop = M.shopPayload(player)
-check("shop.payloadLists", #shop.products == 3 and #shop.passes == 4, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
+check("shop.payloadLists", #shop.products == 4 and #shop.passes == 4, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
 check("shop.studioFlag", shop.studio == true, tostring(shop.studio))
 check("shop.passOwned", shop.passes[2].owned == true, tostring(shop.passes[2].key))
 check("shop.localized", shop.products[1].nameEn == "100 Jade" and shop.products[1].name == "옥패 100",
@@ -430,7 +430,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) V5 공용 표 (사파리판과 같은 수치)
-check("v5.version", Shared.VERSION == "5.0", tostring(Shared.VERSION))
+check("v5.version", Shared.VERSION == "6.0", tostring(Shared.VERSION))
 check("v5.heroes", #Shared.HEROES >= 12, tostring(#Shared.HEROES))
 check("v5.heroPool", #Shared.heroPoolOf("legendary") >= 3 and #Shared.heroPoolOf("common") >= 3, "")
 check("v5.heroMul", math.abs(Shared.heroMul("h_dragon", false) - 1.75) < 1e-6
@@ -529,6 +529,118 @@ check("v5.payload", pay.kind == "progress" and #pay.deck == 1 and #pay.cards >= 
 return res
 """
 
+V6_TEST = r"""
+local Shared = require("Shared")
+local Core = require("Core")
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+-- 1) 장비 표 (사파리판과 같은 15종 · 4칸 · 5등급)
+check("v6.version", Shared.VERSION == "6.0", tostring(Shared.VERSION))
+check("v6.gearCount", #Shared.GEAR == 15, tostring(#Shared.GEAR))
+check("v6.gearSlots", #Shared.GEAR_SLOTS == 4 and Shared.GEAR_SLOTS[1] == "weapon" and Shared.GEAR_SLOTS[4] == "aura",
+  table.concat(Shared.GEAR_SLOTS, ","))
+local slots, rarities = {}, {}
+for _, it in ipairs(Shared.GEAR) do
+  slots[it.slot] = true
+  rarities[it.rarity] = true
+end
+local slotN, rarN = 0, 0
+for _ in pairs(slots) do slotN = slotN + 1 end
+for _ in pairs(rarities) do rarN = rarN + 1 end
+check("v6.gearCoverage", slotN == 4 and rarN == 5, slotN .. "/" .. rarN)
+check("v6.gearBilingual", Shared.GEAR_BY_ID.dragon_flame_sword.ko == "용염검"
+  and Shared.GEAR_BY_ID.dragon_flame_sword.en == "Dragon Flame Sword", "")
+check("v6.starterGear", #Shared.STARTER_GEAR == 2 and Shared.GEAR_BY_ID[Shared.STARTER_GEAR[1]] ~= nil, "")
+
+-- 2) 능력치 합산 · 배율
+local totals = Shared.gearStatTotals({ weapon = "dragon_flame_sword", hat = "gwangmu_crown" })
+check("v6.gearTotals", totals.atk == 85 and totals.rng == 45, totals.atk .. "/" .. totals.rng)
+check("v6.gearMul", math.abs(Shared.gearMul({ weapon = "dragon_flame_sword" }, "atk") - 1.85) < 1e-6,
+  tostring(Shared.gearMul({ weapon = "dragon_flame_sword" }, "atk")))
+check("v6.gearBest", Shared.gearBest({ iron_sword = true, dragon_flame_sword = true }, "weapon").id == "dragon_flame_sword", "")
+check("v6.gearPool", #Shared.gearPoolOf("mythic") == 3 and #Shared.gearPoolOf("common") == 2,
+  tostring(#Shared.gearPoolOf("mythic")))
+check("v6.gearSlotPool", #Shared.gearSlotPool("weapon") == 4, tostring(#Shared.gearSlotPool("weapon")))
+
+-- 3) 지급 · 장착 · 최적 장착 · 해제
+local player = { UserId = 9001, Name = "V6" }
+table.insert(players, player)
+local pd = Core.getData(player)
+local g = Core.gearOf(pd)
+check("v6.gearStartEmpty", next(g.owned) == nil, "")
+local r1 = Core.grantGear(pd, "iron_sword")
+check("v6.grantGear", r1 and not r1.dup and g.owned.iron_sword and g.equipped.weapon == "iron_sword", "")
+local r2 = Core.grantGear(pd, "iron_sword")
+check("v6.grantDupCommon", r2 and r2.dup and r2.jade == 0, tostring(r2 and r2.jade))
+local jadeBefore = pd.jade
+Core.grantGear(pd, "dragon_flame_sword")
+local r3 = Core.grantGear(pd, "dragon_flame_sword")
+check("v6.grantDupMythic", r3 and r3.dup and pd.jade == jadeBefore + 60, tostring(pd.jade - jadeBefore))
+check("v6.equipLocked", Core.equipGear(pd, "jade_dragon_aura") == false, "")
+Core.grantGear(pd, "gwangmu_crown")
+Core.grantGear(pd, "jade_dragon_aura")
+check("v6.equipGear", Core.equipGear(pd, "gwangmu_crown") == true and g.equipped.hat == "gwangmu_crown", "")
+local changed = Core.equipBestGear(pd)
+check("v6.equipBest", changed >= 1 and g.equipped.area == nil and g.equipped.aura == "jade_dragon_aura"
+  and g.equipped.weapon == "dragon_flame_sword", tostring(changed))
+local totals2 = Core.gearTotals(player)
+check("v6.coreTotals", totals2.atk == 85 and totals2.rng == 45 and totals2.spd == 30,
+  totals2.atk .. "/" .. totals2.rng .. "/" .. totals2.spd)
+-- 장비가 실제 공격력 배율에 들어간다 (대장간·어명 없음)
+check("v6.coreAtkMul", math.abs(Core.atkBuffMul(player) - 1.85) < 1e-6, tostring(Core.atkBuffMul(player)))
+check("v6.gearCrit", math.abs(Core.gearCrit(player) - 0.10) < 1e-6, tostring(Core.gearCrit(player)))
+check("v6.unequipGear", Core.unequipGear(pd, "weapon") == true and g.equipped.weapon == nil, "")
+check("v6.unequipAll", Core.unequipAllGear(pd) >= 1 and next(g.equipped) == nil, "")
+
+-- 4) 위인 5인 · 전용 스킬
+check("v6.heroes17", #Shared.HEROES == 17, tostring(#Shared.HEROES))
+check("v6.greatFigures", #Shared.GREAT_FIGURES == 5, tostring(#Shared.GREAT_FIGURES))
+local sk = Shared.heroSkillOf("h_yisunsin")
+check("v6.skillCrane", sk and sk.id == "crane" and sk.cd == 14 and sk.ko == "학익진 포격" and sk.en == "Crane Wing Bombardment",
+  sk and sk.en or "nil")
+check("v6.skillKo", Shared.heroSkillName("h_eulji", "ko") == "살수 수공", Shared.heroSkillName("h_eulji", "ko"))
+check("v6.skillDesc", #Shared.heroSkillDesc("h_heojun", "en") > 4, Shared.heroSkillDesc("h_heojun", "en"))
+local allSkills = true
+for _, h in ipairs(Shared.GREAT_FIGURES) do
+  if not Shared.heroSkillOf(h.id) then allSkills = false end
+end
+check("v6.allGreatFiguresHaveSkills", allSkills, "")
+
+-- 5) 09_Progression: GEAR2026 코드 · payload · 덱 소환 스킬
+local P = Core.progression
+pd.usedCodes = {}
+local cr = P.redeem(pd, "gear2026")
+check("v6.codeGear", cr.ok and #cr.gear == 3 and g.owned.jade_bow and g.owned.crimson_cape, tostring(#(cr.gear or {})))
+local cr2 = P.redeem(pd, "GEAR2026")
+check("v6.codeGearOnce", (not cr2.ok) and cr2.reason == "used", tostring(cr2.reason))
+
+pd.cards = { h_militia = { n = 1, g = false }, h_yisunsin = { n = 1, g = true } }
+pd.deck = { "h_militia", "h_yisunsin" }
+local pay = P.payload(pd)
+check("v6.payloadGear", pay.gear ~= nil and pay.gear.count >= 5 and pay.gear.total == 15, tostring(pay.gear and pay.gear.count))
+local foundSkill = false
+for _, c in ipairs(pay.cards) do
+  if c.id == "h_yisunsin" then foundSkill = c.skill == "crane" and c.skillKo == "학익진 포격" and c.skillCd == 14 end
+end
+check("v6.payloadSkill", foundSkill, "")
+
+local spawned = {}
+Core.hooks.spawnUnit = function(kind, x, z, home, owner)
+  local u = { kind = kind, x = x, z = z, hp = 90, maxHp = 90, t = { atk = 10, rng = 4, spd = 9, cd = 1 }, dead = false, home = home }
+  table.insert(spawned, u)
+  return u
+end
+P.spawnDeck(player)
+local withSkill = 0
+for _, u in ipairs(spawned) do
+  if u.skill then withSkill = withSkill + 1 end
+end
+check("v6.spawnDeckSkill", withSkill == 1 and spawned[#spawned].heroId == "h_yisunsin", tostring(withSkill))
+
+return res
+"""
+
 CORE_TEST = r"""
 local Core = require("Core")
 local Shared = require("Shared")
@@ -620,6 +732,7 @@ def main():
         return 1
 
     progress = lua.execute(PROGRESS_TEST)
+    v6res = lua.execute(V6_TEST)
     extra = lua.execute(CORE_TEST)
     i18n = lua.execute(I18N_TEST)
     monetize = lua.execute(MONETIZE_TEST)
@@ -629,7 +742,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, progress, extra, monetize, results):
+    for block in (i18n, progress, v6res, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

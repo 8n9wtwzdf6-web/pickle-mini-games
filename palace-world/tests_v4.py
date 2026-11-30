@@ -77,7 +77,8 @@ def run(lang, viewport, mobile):
         page.evaluate("() => GAME.openShop('shop')")
         page.wait_for_timeout(400)
         ok(tag + ".shopOpen", page.evaluate("() => GAME.modalOpen()") is True, "")
-        page.evaluate("() => { document.querySelector('[data-v=\"lucky\"]').click(); }")
+        # V9: 영구 게임패스 → 기간제 이용권(1일/7일). 행운의 옥패 1일권(120옥패)
+        page.evaluate("() => { GAME.setJade(400); GAME.buyPass('lucky', 24); }")
         page.wait_for_timeout(400)
         ok(tag + ".passLucky", page.evaluate("() => GAME.pity().limit") == 30, page.evaluate("() => GAME.pity().limit"))
 

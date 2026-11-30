@@ -779,24 +779,31 @@ local function renderShopModal()
 			end)
 		end
 
-		-- 게임패스
+		-- V9: 기간제 이용권 (1일 / 7일 · 남은 시간 표시)
 		index = index + 1
 		local head2 = buildRow(index, 24)
 		head2.BackgroundTransparency = 1
-		label(head2, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), T("shop.passes"), UI.gold, 16)
+		label(head2, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), "⏳ " .. T("v9.pass"), UI.gold, 16)
 		for _, item in ipairs(shopData.passes or {}) do
 			index = index + 1
-			local row = buildRow(index, 74)
-			label(row, "Icon", UDim2.new(0, 8, 0, 22), UDim2.new(0, 44, 0, 32), item.icon or "👑", UI.text, 26)
-			label(row, "Name", UDim2.new(0, 58, 0, 6), UDim2.new(1, -170, 0, 26), nameOf(item), UI.gold, 20)
-			label(row, "Desc", UDim2.new(0, 58, 0, 34), UDim2.new(1, -170, 0, 34), descOf(item), UI.dim, 14)
-			if item.owned then
-				local tag = button(row, "Owned", UDim2.new(1, -110, 0, 20), UDim2.new(0, 100, 0, 34), T("shop.owned"), Color3.fromRGB(46, 78, 60), nil)
-				tag.TextColor3 = UI.jade
-			else
-				local btnText = item.sandbox and T("shop.test") or T("shop.buy")
-				button(row, "Buy", UDim2.new(1, -110, 0, 20), UDim2.new(0, 100, 0, 34), btnText, UI.goldDark, function()
-					MON:FireServer("BuyPass", item.key)
+			local row = buildRow(index, 96)
+			label(row, "Icon", UDim2.new(0, 8, 0, 30), UDim2.new(0, 44, 0, 32), item.icon or "👑", UI.text, 26)
+			label(row, "Name", UDim2.new(0, 58, 0, 4), UDim2.new(1, -20, 0, 24), nameOf(item), UI.gold, 19)
+			label(row, "Desc", UDim2.new(0, 58, 0, 28), UDim2.new(1, -20, 0, 20), descOf(item), UI.dim, 14)
+			local leftText = item.leftText
+			if lang == "en" then leftText = item.leftTextEn end
+			label(row, "Left", UDim2.new(0, 58, 0, 48), UDim2.new(1, -20, 0, 18),
+				item.owned and T("v9.passLeft", tostring(leftText or "")) or T("v9.passNone"),
+				item.owned and UI.jade or UI.dim, 13)
+			index = index + 1
+			local row2 = buildRow(index, 36)
+			for tIndex, tier in ipairs(item.tiers or {}) do
+				local hours = tier.hours
+				local label2 = (hours == 24) and ("🌙 " .. T("v9.pass") .. " 1일 · 💠" .. tostring(tier.jade))
+					or ("🌞 " .. T("v9.pass") .. " 7일 · 💠" .. tostring(tier.jade))
+				local x = (tIndex == 1) and UDim2.new(0, 6, 0, 2) or UDim2.new(0.52, 0, 0, 2)
+				button(row2, "Buy" .. tostring(tIndex), x, UDim2.new(0.48, -6, 0, 30), label2, UI.goldDark, function()
+					MON:FireServer("BuyProduct", tier.key)
 				end)
 			end
 		end
@@ -1034,7 +1041,14 @@ local function renderDeckTab(index)
 		label(row, "Icon", UDim2.new(0, 8, 0, 9), UDim2.new(0, 38, 0, 34), c and c.icon or "＋", c and UI.text or UI.dim, 22)
 		label(row, "Name", UDim2.new(0, 50, 0, 7), UDim2.new(1, -160, 0, 22), c and cardName(c) or "-", c and UI.text or UI.dim, 16)
 		if c then
-			label(row, "Mul", UDim2.new(0, 50, 0, 29), UDim2.new(1, -160, 0, 18), T("deck.stat", c.mul), UI.jade, 12)
+			-- V9: 위인 레벨 · 1~5차 전직 배지
+			local hj = (prog.heroJobs or {})[c.id]
+			local jobText = ""
+			if hj then
+				jobText = string.format(" · Lv.%d %s", hj.lv or 1, (lang == "en") and (hj.en or "") or (hj.ko or ""))
+			end
+			label(row, "Mul", UDim2.new(0, 50, 0, 29), UDim2.new(1, -160, 0, 18),
+				T("deck.stat", c.mul) .. jobText, UI.jade, 12)
 			button(row, "Off", UDim2.new(1, -110, 0, 11), UDim2.new(0, 100, 0, 30), T("deck.unequip"), UI.bg2, function()
 				PROG:FireServer("Unequip", c.id)
 			end)
@@ -1474,7 +1488,28 @@ function renderLobbyModal()
 		{ id = "shop", text = T("shop.tabShop") },
 		{ id = "gacha", text = T("shop.tabGacha") },
 	})
-	if lobbyTab == "deck" then
+	-- V9 탭 줄 (광장 · 월드 보스 · 시련의 탑 · 거래소 · 한정)
+	index = index + 1
+	index = tabRow(index, {
+		{ id = "plaza", text = "🏛 " .. T("v9.plaza") },
+		{ id = "boss", text = "👹 " .. T("v9.boss") },
+		{ id = "tower", text = "🗼 " .. T("v9.tower") },
+		{ id = "trade", text = "🤝 " .. T("v9.trade") },
+		{ id = "weekly", text = "🎴 " .. T("v9.weekly") },
+	})
+	if lobbyTab == "plaza" then
+		renderV9PlazaTab(index)
+	elseif lobbyTab == "boss" then
+		v9fire("Info")
+		renderV9BossTab(index)
+	elseif lobbyTab == "tower" then
+		renderV9TowerTab(index)
+	elseif lobbyTab == "trade" then
+		v9fire("TradeList")
+		renderV9TradeTab(index)
+	elseif lobbyTab == "weekly" then
+		renderV9WeeklyTab(index)
+	elseif lobbyTab == "deck" then
 		renderDeckTab(index)
 	elseif lobbyTab == "gear" then
 		renderGearTab(index)
@@ -1881,6 +1916,366 @@ RunService.Heartbeat:Connect(function(dt)
 			skillBtn.BackgroundColor3 = Color3.fromRGB(104, 74, 132)
 		else
 			skillBtn.Text = skillName .. "\n" .. T("hud.sec", tostring(math.ceil(skillCdShown)))
+		end
+	end
+end)
+
+-- ================================================================ V9 클라이언트
+-- 확정 HUD(상단 슬림 필 · 좌하단 미니맵 · 중앙 HP/MP · 우하단 원형 스킬) + 서랍
+-- 광장/전투 모드 · 월드 보스 · 시련의 탑 · 거래소 · 한정 소환 · 위인 전직
+local V9REMOTE = nil
+local V9 = {}
+do
+	local ok, remote = pcall(function() return ReplicatedStorage:WaitForChild("PalaceV9") end)
+	if ok then V9REMOTE = remote end
+end
+V9.state = { mode = "battle", statue = nil, raid = nil, tower = nil, weekly = nil, invite = nil, rebirth = nil }
+
+if V9REMOTE then
+	V9REMOTE.OnClientEvent:Connect(function(payload)
+		if type(payload) ~= "table" then return end
+		if payload.kind == "v9" then
+			V9.state.mode = payload.mode or V9.state.mode
+			V9.state.statue = payload.statue or V9.state.statue
+			V9.state.raid = payload.raid or V9.state.raid
+			V9.state.tower = payload.tower or V9.state.tower
+			V9.state.weekly = payload.weekly or V9.state.weekly
+			V9.state.invite = payload.invite or V9.state.invite
+			V9.state.rebirth = payload.rebirth or V9.state.rebirth
+			if modal.Visible and modalMode == "lobby" then renderLobbyModal() end
+		elseif payload.kind == "raid" then
+			V9.state.raid = payload.state or V9.state.raid
+			if modal.Visible and modalMode == "lobby" and lobbyTab == "boss" then renderLobbyModal() end
+		elseif payload.kind == "statue" then
+			V9.state.statue = payload.statue
+		elseif payload.kind == "market" then
+			V9.state.market = payload.list
+			if modal.Visible and modalMode == "lobby" and lobbyTab == "trade" then renderLobbyModal() end
+		end
+	end)
+end
+
+local function v9fire(action, arg, arg2)
+	if not V9REMOTE then return end
+	V9REMOTE:FireServer(action, arg, arg2)
+end
+
+-- ---------------------------------------------------------------- 확정 HUD
+local clean = Instance.new("ScreenGui")
+clean.Name = "PalaceCleanHUD"
+clean.ResetOnSpawn = false
+clean.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+clean.DisplayOrder = 18
+clean.Parent = playerGui
+
+-- 기존 상단 바·좌우 열은 숨기고 새 레이아웃만 쓴다
+top.Visible = false
+left.Visible = false
+right.Visible = false
+
+local function pill(parent, name, pos, size, text, color, size2)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.BackgroundColor3 = color or Color3.fromRGB(12, 16, 30)
+	b.BackgroundTransparency = 0.12
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = true
+	b.Position = pos
+	b.Size = size
+	b.Font = Enum.Font.GothamBold
+	b.Text = text or ""
+	b.TextColor3 = UI.text
+	b.TextSize = size2 or 15
+	b.Parent = parent
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = b
+	local s = Instance.new("UIStroke")
+	s.Color = UI.gold
+	s.Transparency = 0.55
+	s.Thickness = 1.2
+	s.Parent = b
+	return b
+end
+
+-- ① 상단 슬림 필: WAVE · Gold · Jade · ☰
+local topPill = pill(clean, "TopPill", UDim2.new(0.5, -180, 0, 10), UDim2.new(0, 360, 0, 42), "", Color3.fromRGB(10, 12, 22))
+topPill.Text = ""
+local pillWave = label(topPill, "Wave", UDim2.new(0, 14, 0, 0), UDim2.new(0, 96, 1, 0), "WAVE 1", UI.text, 20)
+local pillMoney = label(topPill, "Money", UDim2.new(0, 112, 0, 0), UDim2.new(0, 96, 1, 0), "🪙 0", UI.gold, 18)
+local pillJade = label(topPill, "Jade", UDim2.new(0, 206, 0, 0), UDim2.new(0, 78, 1, 0), "💠 0", UI.jade, 18)
+local menuBtn = pill(topPill, "Menu", UDim2.new(1, -44, 0, 6), UDim2.new(0, 32, 0, 30), "☰", Color3.fromRGB(48, 38, 22), 18)
+menuBtn.UIStroke.Color = UI.gold
+
+-- ② 좌하단 미니맵 (성문 4곳 · 적/아군 수)
+local minimap = frame(clean, "MiniMap", UDim2.new(0, 16, 1, -300), UDim2.new(0, 150, 0, 150), Color3.fromRGB(8, 12, 10), 0.12)
+glass(minimap, 12, UI.gold, 1.2)
+label(minimap, "N", UDim2.new(1, -22, 0, 4), UDim2.new(0, 18, 0, 18), "N", UI.gold, 14)
+local gateDots = {}
+local gatePos = {
+	{ x = 0.5, y = 0.88, id = "gate" },
+	{ x = 0.86, y = 0.62, id = "east" },
+	{ x = 0.14, y = 0.62, id = "west" },
+	{ x = 0.5, y = 0.12, id = "north" },
+}
+for i, g in ipairs(gatePos) do
+	local dot = frame(minimap, "Gate" .. i, UDim2.new(g.x, -9, g.y, -9), UDim2.new(0, 18, 0, 18), Color3.fromRGB(255, 70, 50), 0.15)
+	corner(dot, 9)
+	gateDots[g.id] = dot
+end
+local mapInfo = label(minimap, "Info", UDim2.new(0, 6, 0.5, -10), UDim2.new(1, -12, 0, 20), "", UI.dim, 13)
+
+-- ③ 하단 중앙: HP · MP · 포션 · 자동 전투
+local bottom = frame(clean, "BottomBar", UDim2.new(0.5, -150, 1, -96), UDim2.new(0, 300, 0, 86), UI.bg, 1)
+bottom.BackgroundTransparency = 1
+local hpTrack = frame(bottom, "HpTrack", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 18), Color3.fromRGB(14, 10, 12), 0.1)
+corner(hpTrack, 9)
+local hpFill2 = frame(hpTrack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(226, 60, 66), 0.05)
+corner(hpFill2, 9)
+local hpLabel = label(hpTrack, "Text", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "1000 / 1000", UI.text, 14)
+local mpTrack = frame(bottom, "MpTrack", UDim2.new(0, 0, 0, 22), UDim2.new(1, 0, 0, 18), Color3.fromRGB(8, 12, 20), 0.1)
+corner(mpTrack, 9)
+local mpFill = frame(mpTrack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(56, 150, 246), 0.05)
+corner(mpFill, 9)
+local mpLabel = label(mpTrack, "Text", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "120 / 120", UI.text, 14)
+
+local autoBtn2 = pill(bottom, "Auto", UDim2.new(0, 96, 0, 46), UDim2.new(0, 106, 0, 30), "⟳ " .. T("hud.auto"), Color3.fromRGB(16, 24, 40), 14)
+autoBtn2.MouseButton1Click:Connect(function()
+	PROG:FireServer("Auto", (not prog.autoSkip))
+end)
+local menuBtn2 = pill(bottom, "Menu2", UDim2.new(0, 208, 0, 46), UDim2.new(0, 86, 0, 30), "☰ " .. "메뉴", Color3.fromRGB(34, 26, 16), 14)
+menuBtn2.UIStroke.Color = UI.gold
+
+-- ④ 우하단 원형 스킬 버튼
+local cluster = frame(clean, "Cluster", UDim2.new(1, -196, 1, -186), UDim2.new(0, 186, 0, 176), UI.bg, 1)
+cluster.BackgroundTransparency = 1
+local function circle(name, pos, size, text, color, cb, size2)
+	local b = pill(cluster, name, pos, size, text, color, size2 or 18)
+	b.UIStroke.Thickness = 2
+	b.MouseButton1Click:Connect(function()
+		local ok2, err = pcall(cb)
+		if not ok2 then warn("[PalaceHUD] " .. tostring(err)) end
+	end)
+	return b
+end
+local heroCircle = circle("Hero", UDim2.new(1, -72, 0, 0), UDim2.new(0, 68, 0, 68), "🏛️", Color3.fromRGB(90, 62, 18), function()
+	PROG:FireServer("HeroBurst")
+end, 26)
+local rankCircle = circle("Rank", UDim2.new(1, -142, 0, 14), UDim2.new(0, 52, 0, 52), "⚡", Color3.fromRGB(16, 62, 90), function()
+	ACTION:FireServer("Skill")
+end, 22)
+rankCircle.UIStroke.Color = UI.neon
+local buildCircle = circle("Build", UDim2.new(1, -56, 0, 110), UDim2.new(0, 50, 0, 50), "🏗️", Color3.fromRGB(70, 50, 26), function()
+	openModal("build")
+end, 20)
+local shopCircle = circle("Shop", UDim2.new(1, -146, 0, 96), UDim2.new(0, 50, 0, 50), "💎", Color3.fromRGB(30, 52, 92), function()
+	openShopModal("shop")
+end, 20)
+local waveCircle = circle("Wave", UDim2.new(1, -110, 0, 54), UDim2.new(0, 52, 0, 52), "▶", Color3.fromRGB(110, 34, 30), function()
+	ACTION:FireServer("WaveStart")
+end, 20)
+
+-- ⑤ 서랍 (☰) — 구역 워프 · 조명 · 언어 · 모드 · V9 바로가기
+local drawer = frame(clean, "Drawer", UDim2.new(1, 0, 0, 0), UDim2.new(0, 250, 1, 0), Color3.fromRGB(10, 12, 20), 0.04)
+drawer.Visible = false
+local drawerList = Instance.new("UIListLayout")
+drawerList.Padding = UDim.new(0, 5)
+drawerList.SortOrder = Enum.SortOrder.LayoutOrder
+drawerList.Parent = drawer
+local dOrder = 0
+local function drawerBtn(text, color, cb)
+	dOrder = dOrder + 1
+	local b = button(drawer, "Dr" .. dOrder, UDim2.new(0, 0, 0, 0), UDim2.new(1, -12, 0, 34), text, color, cb)
+	b.LayoutOrder = dOrder
+	local t = b:FindFirstChildOfClass("TextLabel")
+	return b
+end
+local function toggleDrawer()
+	drawer.Visible = not drawer.Visible
+end
+menuBtn.MouseButton1Click:Connect(toggleDrawer)
+menuBtn2.MouseButton1Click:Connect(toggleDrawer)
+
+local modePill = drawerBtn("🏛 " .. T("v9.plaza") .. " / ⚔ " .. T("v9.battle"), Color3.fromRGB(30, 46, 66), function()
+	v9fire("Mode", (V9.state.mode == "plaza") and "battle" or "plaza")
+end)
+for _, zone in ipairs(Shared.ZONES) do
+	drawerBtn(Shared.zoneName(zone.id, lang), UI.bg2, function() warpTo(zone.id) end)
+end
+local speedDrawer = drawerBtn(T("hud.speed"), Color3.fromRGB(70, 58, 44), function()
+	PROG:FireServer("Speed", ((prog.speed or 1) < 2))
+end)
+local langDrawer = drawerBtn(T("hud.langTo"), Color3.fromRGB(44, 62, 58), function() setLang(lang == "en" and "ko" or "en") end)
+drawerBtn("👹 " .. T("v9.boss"), Color3.fromRGB(50, 24, 60), function() openLobbyModal("boss") end)
+drawerBtn("🗼 " .. T("v9.tower"), Color3.fromRGB(44, 34, 20), function() openLobbyModal("tower") end)
+drawerBtn("🤝 " .. T("v9.trade"), Color3.fromRGB(34, 40, 26), function() openLobbyModal("trade") end)
+drawerBtn("🎴 " .. T("v9.weekly"), Color3.fromRGB(52, 20, 46), function() openLobbyModal("weekly") end)
+
+-- ---------------------------------------------------------------- HUD 갱신
+local hudClock = 0
+RunService.Heartbeat:Connect(function(dt)
+	hudClock = hudClock + dt
+	if hudClock < 0.2 then return end
+	hudClock = 0
+	local hpPct = 0
+	if (state.throneMax or 0) > 0 then
+		hpPct = math.clamp((state.throne or 0) / state.throneMax, 0, 1)
+	end
+	hpFill2.Size = UDim2.new(hpPct, 0, 1, 0)
+	hpLabel.Text = string.format("%d / %d", math.floor(state.throne or 0), math.floor(state.throneMax or 0))
+	mpFill.Size = UDim2.new(0, 0, 1, 0)   -- Roblox 판은 신분 스킬 쿨다운으로 대신 표시
+	local cd = math.max(0, tonumber(state.skillCd) or 0)
+	mpLabel.Text = (cd > 0) and string.format("%s %ds", Shared.skillName(tonumber(state.rank) or 0, lang), math.ceil(cd))
+		or Shared.skillName(tonumber(state.rank) or 0, lang)
+	pillWave.Text = string.format("WAVE %d", tonumber(state.wave) or 0)
+	pillMoney.Text = "🪙 " .. tostring(math.floor(state.money or 0))
+	pillJade.Text = "💠 " .. tostring(math.floor(state.jade or 0))
+	autoBtn2.Text = (prog.autoSkip and "⟳ " or "⟳ ") .. T("hud.auto") .. (prog.autoSkip and " ON" or " OFF")
+	autoBtn2.BackgroundColor3 = prog.autoSkip and Color3.fromRGB(40, 88, 96) or Color3.fromRGB(16, 24, 40)
+	local best = nil
+	local foes = tonumber(state.foes or state.enemies or 0) or 0
+	local allies = tonumber(state.units or 0) or 0
+	mapInfo.Text = string.format("☠ %d   🛡 %d", foes, allies)
+	for id, dot in pairs(gateDots) do
+		dot.BackgroundColor3 = (foes > 0) and Color3.fromRGB(255, 70, 50) or Color3.fromRGB(120, 70, 60)
+		dot.BackgroundTransparency = (foes > 0) and 0.1 or 0.5
+	end
+	local heroCd = tonumber(prog.heroBurstCd) or 0
+	heroCircle.Text = (heroCd > 0) and ("🏛️ " .. math.ceil(heroCd) .. "s") or "🏛️"
+	heroCircle.BackgroundColor3 = (heroCd > 0) and Color3.fromRGB(52, 44, 30) or Color3.fromRGB(90, 62, 18)
+	speedDrawer.Text = T("hud.speed") .. ((prog.speed or 1) > 1 and " ON" or " OFF")
+	modePill.Text = (V9.state.mode == "plaza")
+		and ("🏛 " .. T("v9.plaza") .. " · ▶ " .. T("v9.battle"))
+		or ("⚔ " .. T("v9.battle") .. " · ▶ " .. T("v9.plaza"))
+end)
+
+-- ---------------------------------------------------------------- V9 로비 탭
+function renderV9PlazaTab(index)
+	index = index + 1
+	local row = buildRow(index, 150)
+	local st = V9.state.statue or { name = "-", power = 0, deck = {} }
+	label(row, "Title", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 24), "👑 " .. T("v9.statue"), UI.gold, 18)
+	label(row, "Name", UDim2.new(0, 10, 0, 30), UDim2.new(1, -20, 0, 22),
+		tostring(st.name or "-") .. " · ⚔️ " .. tostring(st.power or 0), UI.text, 16)
+	local icons = {}
+	for _, entry in ipairs(st.deck or {}) do
+		local id = type(entry) == "table" and entry.id or entry
+		local hero = Shared.HERO_BY_ID[id]
+		if hero then icons[#icons + 1] = hero.icon end
+	end
+	label(row, "Deck", UDim2.new(0, 10, 0, 54), UDim2.new(1, -20, 0, 22), table.concat(icons, "  "), UI.dim, 16)
+	index = index + 1
+	local row2 = buildRow(index, 44)
+	button(row2, "Battle", UDim2.new(0, 6, 0, 6), UDim2.new(0.48, -8, 0, 32), "▶ " .. T("v9.battle"), UI.goldDark, function()
+		v9fire("Mode", "battle")
+	end)
+	button(row2, "Plaza", UDim2.new(0.52, 0, 0, 6), UDim2.new(0.48, -6, 0, 32), "🏛 " .. T("v9.plaza"), UI.bg2, function()
+		v9fire("Mode", "plaza")
+	end)
+	return index
+end
+
+function renderV9BossTab(index)
+	index = index + 1
+	local raid = V9.state.raid or { phase = "idle", hp = 0, maxHp = 1, rows = {} }
+	local row = buildRow(index, 96)
+	local name = (lang == "en" and raid.bossEn) or raid.bossKo or "역병 대왕"
+	label(row, "Boss", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 24), "👹 " .. name, UI.gold, 18)
+	label(row, "State", UDim2.new(0, 10, 0, 28), UDim2.new(1, -20, 0, 20),
+		string.format("%s · %d/%d", tostring(raid.phase), math.floor(raid.hp or 0), math.floor(raid.maxHp or 1)), UI.dim, 14)
+	local pct = 0
+	if (raid.maxHp or 0) > 0 then pct = math.clamp((raid.hp or 0) / raid.maxHp, 0, 1) end
+	local bar = frame(row, "Bar", UDim2.new(0, 10, 0, 54), UDim2.new(1, -20, 0, 16), UI.bg2, 0.1)
+	corner(bar, 8)
+	local fill = frame(bar, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(pct, 0, 1, 0), Color3.fromRGB(190, 90, 255), 0.05)
+	corner(fill, 8)
+	index = index + 1
+	local row2 = buildRow(index, 40)
+	button(row2, "Join", UDim2.new(0, 6, 0, 4), UDim2.new(1, -12, 0, 32), "👹 " .. T("v9.boss") .. " 참가", UI.goldDark, function()
+		v9fire("BossJoin")
+	end)
+	for i = 1, math.min(#(raid.rows or {}), 5) do
+		index = index + 1
+		local entry = raid.rows[i]
+		local line = buildRow(index, 30)
+		label(line, "Rank", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22),
+			string.format("%d. %s  %d", entry.place or i, tostring(entry.name or ""), math.floor(entry.dmg or 0)), UI.text, 14)
+	end
+	return index
+end
+
+function renderV9TowerTab(index)
+	index = index + 1
+	local t = V9.state.tower or { cleared = 0, best = 0, next = 1, req = 0, power = 0, max = 100 }
+	local row = buildRow(index, 96)
+	label(row, "Tower", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 24), "🗼 " .. T("v9.tower"), UI.gold, 18)
+	label(row, "Info", UDim2.new(0, 10, 0, 30), UDim2.new(1, -20, 0, 20),
+		string.format("%d/%d층 · 요구 ⚔️%d · 현재 ⚔️%d", t.cleared or 0, t.max or 100, t.req or 0, t.power or 0), UI.dim, 14)
+	label(row, "Best", UDim2.new(0, 10, 0, 52), UDim2.new(1, -20, 0, 20),
+		string.format("최고 %d층 · 보상 💠%d", t.best or 0, t.jade or 0), UI.dim, 13)
+	index = index + 1
+	local row2 = buildRow(index, 40)
+	button(row2, "Fight", UDim2.new(0, 6, 0, 4), UDim2.new(1, -12, 0, 32), "▶ " .. T("v9.tower") .. " 도전", UI.goldDark, function()
+		v9fire("TowerFight")
+	end)
+	return index
+end
+
+function renderV9TradeTab(index)
+	index = index + 1
+	local row = buildRow(index, 30)
+	label(row, "Head", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22), "🤝 " .. T("v9.trade"), UI.gold, 17)
+	local market = V9.state.market or {}
+	if #market == 0 then
+		index = index + 1
+		local r0 = buildRow(index, 30)
+		label(r0, "Empty", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22), "-", UI.dim, 14)
+	end
+	for i = 1, math.min(#market, 6) do
+		index = index + 1
+		local item = market[i]
+		local row2 = buildRow(index, 40)
+		label(row2, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(0.6, -14, 0, 20),
+			tostring(item.name or item.id or ""), UI.text, 14)
+		label(row2, "Price", UDim2.new(0.6, 0, 0, 4), UDim2.new(0.2, 0, 0, 20), "💠" .. tostring(item.price or 0), UI.jade, 14)
+		local id = item.id
+		local itemId = item.itemId
+		button(row2, "Buy", UDim2.new(0.8, 0, 0, 4), UDim2.new(0.2, -6, 0, 30), "구매", UI.goldDark, function()
+			v9fire("TradeBuy", id, itemId)
+		end)
+	end
+	return index
+end
+
+function renderV9WeeklyTab(index)
+	index = index + 1
+	local w = V9.state.weekly or { pity = 0, limit = 40 }
+	local hero = w.hero or Shared.WEEKLY_HEROES[1]
+	local row = buildRow(index, 96)
+	label(row, "Hero", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 26),
+		hero.icon .. " " .. ((lang == "en") and hero.en or hero.ko), UI.gold, 18)
+	label(row, "Pity", UDim2.new(0, 10, 0, 32), UDim2.new(1, -20, 0, 20),
+		string.format("%s %d/%d · %s", T("v9.weekly"), w.pity or 0, w.limit or 40,
+			(w.owned and "✅") or ("조각 " .. tostring(w.shards or 0))), UI.dim, 14)
+	label(row, "Desc", UDim2.new(0, 10, 0, 56), UDim2.new(1, -20, 0, 34),
+		(lang == "en") and hero.den or hero.dko, UI.dim, 13)
+	index = index + 1
+	local row2 = buildRow(index, 40)
+	button(row2, "One", UDim2.new(0, 6, 0, 4), UDim2.new(0.48, -8, 0, 32), "1회 · 💠80", UI.goldDark, function()
+		v9fire("Weekly", 1)
+	end)
+	button(row2, "Ten", UDim2.new(0.52, 0, 0, 4), UDim2.new(0.48, -6, 0, 32), "10회 · 💠720", UI.bg2, function()
+		v9fire("Weekly", 10)
+	end)
+	return index
+end
+
+-- 요청 받은 거래 목록을 서버에서 받아 온다 (없으면 빈 목록으로 그린다)
+task.spawn(function()
+	while true do
+		task.wait(120)
+		if not V9.state.market and V9REMOTE then
+			V9REMOTE:FireServer("TradeList")
 		end
 	end
 end)

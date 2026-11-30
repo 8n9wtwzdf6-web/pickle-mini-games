@@ -133,6 +133,19 @@ local function grantProduct(player, key)
 	local pd = Core.getData(player)
 	local item = Shared.DEV_PRODUCTS[key]
 	if not pd or not item then return false, "알 수 없는 상품입니다" end
+	-- V9 기간제 이용권 (1일 / 7일) — 만료되면 다시 구매해 연장한다
+	if item.passId then
+		local r = Core.passGrant(pd, item.passId, item.passHours)
+		Core.syncPassFlags(pd)
+		local def = Shared.PASS_BY_ID[item.passId]
+		local left = Core.passLabel(r.left, "ko")
+		Core.notify(player, string.format("%s 시작 · 남은 시간 %s", def and def.ko or item.passId, left), "gold")
+		Core.hooks.banner("이용권 시작!", string.format("%s · %s", def and def.ko or "", tostring(item.passHours) .. "시간"), "rank")
+		pcall(function() applyWalkSpeed(player) end)
+		pd.purchases = (pd.purchases or 0) + 1
+		Core.syncPlayer(player)
+		return true
+	end
 	if key == "Jade100" or key == "Jade500" then
 		local n = item.jade or 100
 		addJade(pd, n)
@@ -162,22 +175,19 @@ end
 local function unlockPass(player, key)
 	local item = Shared.GAMEPASSES[key]
 	if not item then return false end
-	passCache[player.UserId] = passCache[player.UserId] or {}
-	if passCache[player.UserId][key] then
-		Core.notify(player, "이미 보유 중인 게임패스입니다", "warn")
-		return false
-	end	passCache[player.UserId][key] = true
 	local pd = Core.getData(player)
-	if pd then
-		pd.passes = pd.passes or {}
-		pd.passes[key] = true
-		if key == "VIPRoyal" then pd.royalBonus = 0.25 end
+	-- V9: 영구 게임패스를 더 이상 팔지 않는다. 남은 구매는 7일 이용권으로 지급.
+	local passId = Shared.GAMEPASS_LEGACY_MAP and Shared.GAMEPASS_LEGACY_MAP[key] or nil
+	if pd and passId then
+		local r = Core.passGrant(pd, passId, 168)
+		Core.syncPassFlags(pd)
+		Core.notify(player, string.format("%s · 7일 이용권으로 지급 (남은 %s)",
+			Shared.PASS_BY_ID[passId] and Shared.PASS_BY_ID[passId].ko or passId, Core.passLabel(r.left, "ko")), "gold")
+		Core.hooks.banner("이용권 시작!", (Shared.PASS_BY_ID[passId] and Shared.PASS_BY_ID[passId].ko or passId) .. " · 7일", "rank")
+	else
+		Core.notify(player, "이 게임패스는 종료되었습니다 — 상점의 1일/7일 이용권을 이용하세요", "warn")
 	end
-	if key == "DoubleSpeed" then applyWalkSpeed(player) end
-	-- V8 황금 패스: 덱 5번째 칸 해금
-	if key == "GoldenSlot" and pd then Shared.unlockSlot5(pd, "Golden Pass") end
-	Core.hooks.banner("게임패스 해금!", item.name .. " · " .. item.desc, "rank")
-	Core.notify(player, "게임패스 해금: " .. item.name, "gold")
+	if key == "DoubleSpeed" or (passId == "speed") then if applyWalkSpeed then applyWalkSpeed(player) end end
 	Core.syncPlayer(player)
 	return true
 end
@@ -361,21 +371,33 @@ end
 -- ---------------------------------------------------------------- 상점 정보
 local function shopPayload(player)
 	local pd = Core.getData(player)
-	local lucky = passOwned(player, "LuckySummon")
+	local lucky = Core.passActive(pd, "lucky")
 	local products, passes = {}, {}
 	for _, key in ipairs(Shared.DEV_PRODUCT_ORDER) do
 		local item = Shared.DEV_PRODUCTS[key]
-		products[#products + 1] = {
-			key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
-			desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
-		}
+		-- V9: 이용권 상품(Pass_*)은 아래 passes 목록에서 1일/7일로 보여 준다
+		if not item.passId then
+			products[#products + 1] = {
+				key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
+				desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
+			}
+		end
 	end
-	for _, key in ipairs(Shared.GAMEPASS_ORDER) do
-		local item = Shared.GAMEPASSES[key]
+	-- V9: 기간제 이용권 5종 — 남은 시간과 1일/7일 상품 키
+	for _, def in ipairs(Shared.PASS_CATALOG) do
+		local left = Core.passLeft(pd, def.id)
+		local tiers = {}
+		for _, hours in ipairs(Shared.PASS_HOURS) do
+			tiers[#tiers + 1] = { hours = hours, key = "Pass_" .. def.id .. "_" .. tostring(hours),
+				jade = (hours == 24) and def.price[1] or def.price[2] }
+		end
 		passes[#passes + 1] = {
-			key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
-			desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
-			owned = passOwned(player, key) and true or false,
+			key = def.id, icon = def.icon, name = def.ko, nameEn = def.en,
+			desc = def.dko, descEn = def.den,
+			owned = Core.passActive(pd, def.id), left = left,
+			leftText = left > 0 and Core.passLabel(left, "ko") or nil,
+			leftTextEn = left > 0 and Core.passLabel(left, "en") or nil,
+			tiers = tiers,
 		}
 	end
 	return {

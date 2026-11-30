@@ -283,6 +283,25 @@ local function payload(pd)
 		awakenable = Shared.awakenable(pd.cards),
 		awaken = { cards = Shared.AWAKEN.cards, jade = Shared.AWAKEN.jade },
 		heroes = Shared.HEROES,
+		-- V9: 위인 레벨 · 1~5차 전직 · 환생 · 탑 · 모드
+		heroJobs = (function()
+			local out = {}
+			for id, rec in pairs(pd.heroes or {}) do
+				local lv = Shared.heroLevelFromXp(rec.xp or 0)
+				local job = rec.job or 0
+				local nextTier = Shared.heroNextTier(job)
+				out[id] = { lv = lv, job = job, xp = rec.xp or 0,
+					mul = Shared.heroJobMul(job),
+					ko = Shared.heroJobLabel(job, "ko"), en = Shared.heroJobLabel(job, "en"),
+					nextLv = nextTier and nextTier.lv or nil,
+					canAdvance = nextTier ~= nil and lv >= nextTier.lv }
+			end
+			return out
+		end)(),
+		rebirths = pd.rebirths or 0,
+		rebirthMul = Shared.rebirthMul(pd.rebirths or 0),
+		towerFloor = pd.towerFloor or 0,
+		mode = pd.mode or "battle",
 	}
 end
 

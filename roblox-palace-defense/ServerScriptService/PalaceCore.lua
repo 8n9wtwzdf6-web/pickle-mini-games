@@ -157,6 +157,14 @@ function Core.newData()
 		-- V8 황금 5번째 칸 · 각성
 		slot5 = false,
 		slot5Source = nil,
+		-- V9 규모 확장 · 리텐션 (아래 Core.v9Fields 와 같은 필드)
+		rebirths = 0, rebirthTokens = 0,
+		towerFloor = 0, towerBest = 0,
+		passes = {}, heroes = {},
+		weekPity = 0, weekPulls = 0, weekIndex = 0,
+		limited = {}, shards = {},
+		inviteCode = nil, inviteFriends = 0, inviteUsed = {},
+		marketBought = {},
 	}
 end
 
@@ -175,6 +183,11 @@ function Core.gainMul(pd)
 	if pd.vip > 0 then m = m * 2 end
 	if pd.gatherBuff > 0 then m = m * 2 end
 	if (pd.royalBonus or 0) > 0 then m = m * (1 + pd.royalBonus) end
+	-- V9: 기간제 왕실 후원(+25%) · 환생 금전 배수 · 친구 파티(+15%/명) · 한정 위인 금전 보너스
+	if Core.passActive(pd, "royal") then m = m * 1.25 end
+	m = m * Shared.rebirthMul(pd.rebirths or 0)
+	m = m * Shared.inviteBonus(pd.inviteFriends or 0)
+	if Core.limitedGold then m = m * (1 + Core.limitedGold(pd)) end
 	return m
 end
 function Core.addMoney(pd, amount)
@@ -247,7 +260,10 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1)
+	local pdOwner = owner and Core.playerData[owner] or nil
+	local rebirth = Shared.rebirthMul(pdOwner and pdOwner.rebirths or 0)
+	local limited = Core.limitedAtk and Core.limitedAtk(pdOwner) or 0
+	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1) * rebirth * (1 + limited)
 end
 
 -- ---------------------------------------------------------------- V6 장비
@@ -497,7 +513,7 @@ end
 -- DataStore 에 쓰는 한 판 스냅샷. 05_Persistence · 10_PvPArena(순위표) · 테스트가 같은 함수를 쓴다.
 function Core.buildSave(pd, data)
 	data = data or {}
-	return {
+	local out = {
 		v = 2,
 		rank = pd.rank or 0,
 		money = pd.money or 0,
@@ -528,6 +544,8 @@ function Core.buildSave(pd, data)
 		arena = pd.arena or { points = 0, wins = 0, losses = 0 },
 		arenaVersion = 7,
 	}
+	out = Core.v9SaveInto(out, pd)
+	return out
 end
 
 -- 저장본 → 플레이어 데이터 복원 (새 저장본이면 아무 것도 하지 않는다)
@@ -579,6 +597,7 @@ function Core.applySave(pd, data)
 		pd.arena.wins = math.max(0, tonumber(data.arena.wins) or 0)
 		pd.arena.losses = math.max(0, tonumber(data.arena.losses) or 0)
 	end
+	Core.v9ApplyFrom(pd, data)
 	return true
 end
 
@@ -605,6 +624,426 @@ function Core.buildMenu(player)
 		}
 	end
 	return out
+end
+
+-- ================================================================ V9 : 규모 확장 · 리텐션
+-- 광장 로비/전투 · 월드 보스 · 황금 동상 · 환생 · 100층 탑 · 주간 한정 · 거래소 · 초대
+-- 기간제 이용권 · 위인 레벨/1~5차 전직. 11_WorldBossRaid / 08_Monetization / 09_Progression 이 쓴다.
+
+-- ---------------------------------------------------------------- 신규 플레이어 필드
+function Core.v9Fields()
+	return {
+		rebirths = 0, rebirthTokens = 0,
+		towerFloor = 0, towerBest = 0,
+		passes = {},            -- [passId] = { until = unix, hours = 24|168 }
+		heroes = {},            -- [heroId] = { xp = 0, job = 0 }
+		weekPity = 0, weekPulls = 0, weekIndex = 0,
+		limited = {},           -- [heroId] = true
+		shards = {},            -- [heroId] = n
+		inviteCode = nil, inviteFriends = 0, inviteUsed = {},
+		marketBought = {},
+	}
+end
+
+function Core.rebirthMul(pd)
+	return Shared.rebirthMul(pd and pd.rebirths or 0)
+end
+Core.v9RebirthMul = Core.rebirthMul
+
+function Core.canRebirth(pd, wave)
+	if not pd then return false, "no-player" end
+	local ok, reason = Shared.canRebirth(wave or Core.world.wave, pd.rebirths)
+	if not ok then return false, reason end
+	if pd.locked then return false, "locked" end
+	return true
+end
+
+-- 환생: 이번 판 금전/웨이브만 초기화, 영구 배수·토큰·황금 칸은 유지
+function Core.doRebirth(pd, wave)
+	local ok, reason = Core.canRebirth(pd, wave)
+	if not ok then return { ok = false, reason = reason, need = Shared.REBIRTH.WAVE, wave = wave or Core.world.wave } end
+	pd.v9 = pd.v9 or Core.v9Fields()
+	pd.rebirths = (pd.rebirths or 0) + 1
+	pd.rebirthTokens = (pd.rebirthTokens or 0) + Shared.REBIRTH.TOKENS
+	pd.jade = math.floor((pd.jade or 0) + Shared.REBIRTH.JADE)
+	local unlocked = false
+	if not pd.slot5 then
+		pd.slot5 = true
+		pd.slot5Source = "rebirth"
+		unlocked = true
+	end
+	pd.money = Shared.CFG.START_MONEY
+	pd.wood = Shared.CFG.START_WOOD
+	pd.stone = Shared.CFG.START_STONE
+	Core.world.wave = 0
+	Core.world.waveOn = false
+	Core.world.spawnQueue = {}
+	Core.world.throneHp = Core.world.throneMax
+	return { ok = true, rebirths = pd.rebirths, mul = Core.rebirthMul(pd), tokens = pd.rebirthTokens,
+		unlockedSlot5 = unlocked, jade = Shared.REBIRTH.JADE }
+end
+
+-- ---------------------------------------------------------------- 위인 레벨 · 전직
+function Core.heroRec(pd, id)
+	if not pd then return { xp = 0, job = 0 } end
+	pd.heroes = pd.heroes or {}
+	local rec = pd.heroes[id]
+	if not rec then rec = { xp = 0, job = 0 }; pd.heroes[id] = rec end
+	rec.xp = math.max(0, tonumber(rec.xp) or 0)
+	rec.job = math.max(0, math.min(Shared.JOB_MAX, tonumber(rec.job) or 0))
+	return rec
+end
+function Core.heroLevel(pd, id)
+	return Shared.heroLevelFromXp(Core.heroRec(pd, id).xp)
+end
+function Core.heroJob(pd, id)
+	return Core.heroRec(pd, id).job
+end
+function Core.heroXpAdd(pd, id, n)
+	if not pd or not Shared.HERO_BY_ID[id] then return nil end
+	local rec = Core.heroRec(pd, id)
+	local before = Shared.heroLevelFromXp(rec.xp)
+	rec.xp = rec.xp + math.max(0, math.floor(tonumber(n) or 0))
+	local after = Shared.heroLevelFromXp(rec.xp)
+	return { lv = after, up = after > before, job = rec.job, xp = rec.xp }
+end
+-- 덱 위인 전원에게 경험치
+function Core.deckXpAdd(pd, n)
+	if not pd or type(pd.deck) ~= "table" then return 0 end
+	local count = 0
+	for _, entry in ipairs(pd.deck) do
+		local id = Shared.heroIdOf and Shared.heroIdOf(entry) or entry
+		if Shared.HERO_BY_ID[id] then
+			Core.heroXpAdd(pd, id, n)
+			count = count + 1
+		end
+	end
+	return count
+end
+function Core.heroCanAdvance(pd, id)
+	local rec = Core.heroRec(pd, id)
+	local nextTier = Shared.heroNextTier(rec.job)
+	if not nextTier then return false end
+	return Shared.heroLevelFromXp(rec.xp) >= nextTier.lv
+end
+function Core.heroAdvance(pd, id)
+	if not pd or not Shared.HERO_BY_ID[id] then return { ok = false, reason = "unknown" } end
+	local rec = Core.heroRec(pd, id)
+	local nextTier = Shared.heroNextTier(rec.job)
+	if not nextTier then return { ok = false, reason = "max" } end
+	local lv = Shared.heroLevelFromXp(rec.xp)
+	if lv < nextTier.lv then return { ok = false, reason = "level", need = nextTier.lv, lv = lv } end
+	rec.job = rec.job + 1
+	return { ok = true, id = id, job = rec.job, tier = nextTier, lv = lv, mul = nextTier.mul }
+end
+
+-- ---------------------------------------------------------------- 기간제 이용권
+function Core.passOf(pd, id)
+	if not pd or not pd.passes then return nil end
+	return pd.passes[id]
+end
+function Core.passLeft(pd, id, now)
+	local p = Core.passOf(pd, id)
+	if type(p) ~= "table" or not p.expiresAt then return 0 end
+	return math.max(0, (tonumber(p.expiresAt) or 0) - (now or os.time()))
+end
+function Core.passActive(pd, id, now)
+	return Core.passLeft(pd, id, now) > 0
+end
+function Core.passGrant(pd, id, hours, now)
+	if not pd then return { ok = false, reason = "no-player" } end
+	if not Shared.PASS_BY_ID[id] then return { ok = false, reason = "unknown" } end
+	local h = tonumber(hours) or 24
+	if h ~= 24 and h ~= 168 then h = 24 end
+	local t = now or os.time()
+	pd.passes = pd.passes or {}
+	local cur = pd.passes[id]
+	local base = (cur and (tonumber(cur.expiresAt) or 0) > t) and cur.expiresAt or t
+	pd.passes[id] = { expiresAt = base + h * 3600, hours = h }
+	return { ok = true, id = id, expiresAt = pd.passes[id].expiresAt, left = pd.passes[id].expiresAt - t, hours = h }
+end
+function Core.passLabel(ms, lang)
+	local m = math.max(0, math.floor((tonumber(ms) or 0) / 60000))
+	local d = math.floor(m / 1440)
+	local h = math.floor((m % 1440) / 60)
+	local mi = m % 60
+	if lang == "en" then
+		if d > 0 then return string.format("%dd %02dh", d, h) end
+		if h > 0 then return string.format("%dh %02dm", h, mi) end
+		return string.format("%dm", mi)
+	end
+	if d > 0 then return string.format("%d일 %02d시간", d, h) end
+	if h > 0 then return string.format("%d시간 %02d분", h, mi) end
+	return string.format("%d분", mi)
+end
+-- G.passes 와 같은 1/0 플래그를 pd 기준으로 다시 만든다 (기존 코드 호환)
+function Core.syncPassFlags(pd, now)
+	if not pd then return end
+	pd.passFlags = pd.passFlags or {}
+	for _, def in ipairs(Shared.PASS_CATALOG) do
+		pd.passFlags[def.id] = Core.passActive(pd, def.id, now) and 1 or 0
+	end
+	if pd.passFlags.goldenslot == 1 and not pd.slot5 then
+		pd.slot5 = true
+		pd.slot5Source = "pass"
+	end
+end
+
+-- ---------------------------------------------------------------- 시련의 탑
+function Core.towerPower(pd)
+	if not pd then return 0 end
+	local gear = Core.gearOf(pd)
+	local base = Shared.arenaPower(pd.deck, pd.cards, gear.equipped, pd.rank)
+	local atkBonus = 0
+	for _, heroId in ipairs(pd.limited and pd.limited or {}) do end
+	for id, owned in pairs(pd.limited or {}) do
+		if owned then
+			local h = Shared.WEEKLY_HEROES
+			for _, hh in ipairs(h) do if hh.id == id then atkBonus = atkBonus + (hh.atk or 0) end end
+		end
+	end
+	return Shared.towerPower(base, pd.rebirths or 0, atkBonus)
+end
+function Core.towerInfo(pd)
+	local cleared = math.max(0, math.min(Shared.TOWER.FLOORS, pd and pd.towerFloor or 0))
+	local nextFloor = math.min(Shared.TOWER.FLOORS, cleared + 1)
+	local maxed = cleared >= Shared.TOWER.FLOORS
+	local req = Shared.towerReq(maxed and Shared.TOWER.FLOORS or nextFloor)
+	local power = Core.towerPower(pd)
+	return { cleared = cleared, best = math.max(cleared, pd and pd.towerBest or 0), max = Shared.TOWER.FLOORS,
+		next = nextFloor, req = req, power = power, can = (not maxed) and power >= req, maxed = maxed,
+		jade = maxed and 0 or Shared.towerJade(nextFloor), gold = maxed and 0 or Shared.towerGold(nextFloor) }
+end
+function Core.towerFight(pd)
+	local info = Core.towerInfo(pd)
+	if info.maxed then return { ok = false, reason = "max", cleared = info.cleared } end
+	if info.power < info.req then
+		return { ok = true, win = false, floor = info.next, cleared = info.cleared, power = info.power, need = info.req }
+	end
+	pd.towerFloor = info.next
+	pd.towerBest = math.max(pd.towerBest or 0, pd.towerFloor)
+	local jade = Shared.towerJade(info.next)
+	pd.jade = math.floor((pd.jade or 0) + jade)
+	pd.money = (pd.money or 0) + Shared.towerGold(info.next)
+	Core.deckXpAdd(pd, 40 + info.next * 4)
+	return { ok = true, win = true, floor = info.next, cleared = pd.towerFloor, best = pd.towerBest,
+		power = info.power, need = info.req, reward = { jade = jade, gold = Shared.towerGold(info.next) } }
+end
+
+-- ---------------------------------------------------------------- 주간 한정 배너
+function Core.weeklyInfo(pd, now)
+	local t = now or os.time()
+	local idx = Shared.weekIndex(t)
+	local hero = Shared.weeklyHero(t)
+	if pd then
+		if (pd.weekIndex or 0) ~= idx then
+			pd.weekIndex = idx
+			pd.weekPity = math.min(pd.weekPity or 0, Shared.WEEKLY.PITY - 1)
+		end
+	end
+	return { week = idx, hero = hero, pity = pd and pd.weekPity or 0, limit = Shared.WEEKLY.PITY,
+		owned = pd and pd.limited and pd.limited[hero.id] and true or false,
+		shards = pd and pd.shards and pd.shards[hero.id] or 0,
+		cost = Shared.WEEKLY.COST, cost10 = Shared.WEEKLY.COST10,
+		nextSec = Shared.weeklyNextSec(t) }
+end
+function Core.weeklySummon(pd, count, rand)
+	if not pd then return { ok = false, reason = "no-player" } end
+	local n = (count == 10) and 10 or ((count == 5) and 5 or 1)
+	local info = Core.weeklyInfo(pd)
+	local cost = (n == 10) and Shared.WEEKLY.COST10 or Shared.WEEKLY.COST * n
+	if (pd.jade or 0) < cost then return { ok = false, reason = "jade", need = cost, jade = math.floor(pd.jade or 0) } end
+	pd.jade = math.floor((pd.jade or 0) - cost)
+	pd.shards = pd.shards or {}
+	pd.limited = pd.limited or {}
+	local got = false
+	local shards = 0
+	for _ = 1, n do
+		pd.weekPity = (pd.weekPity or 0) + 1
+		pd.weekPulls = (pd.weekPulls or 0) + 1
+		shards = shards + 1
+		if pd.weekPity >= Shared.WEEKLY.PITY then
+			if not pd.limited[info.hero.id] then
+				pd.limited[info.hero.id] = true
+				got = true
+			else
+				pd.jade = pd.jade + 150
+				shards = shards + 4
+			end
+			pd.weekPity = 0
+		end
+	end
+	pd.shards[info.hero.id] = (pd.shards[info.hero.id] or 0) + shards
+	if not pd.limited[info.hero.id] and pd.shards[info.hero.id] >= 40 then
+		pd.limited[info.hero.id] = true
+		pd.shards[info.hero.id] = pd.shards[info.hero.id] - 40
+		got = true
+	end
+	return { ok = true, count = n, cost = cost, got = got, heroId = info.hero.id,
+		pity = pd.weekPity, shards = pd.shards[info.hero.id] or 0, jade = math.floor(pd.jade) }
+end
+
+-- ---------------------------------------------------------------- 거래소
+function Core.tradeMarket(day)
+	local R = Random.new((day or os.time()) * 7717 + 31)
+	local list = {}
+	local gearPool = Shared.GEAR or {}
+	local used = {}
+	local i = 0
+	while #list < 3 and #gearPool > 0 and i < 60 do
+		i = i + 1
+		local it = gearPool[R:NextInteger(1, #gearPool)]
+		if it and not used[it.id] then
+			used[it.id] = true
+			list[#list + 1] = { id = "g" .. #list, kind = "gear", itemId = it.id,
+				price = Shared.tradeGearPrice(it.rarity), seller = "광장 상인" }
+		end
+	end
+	local heroPool = {}
+	for _, h in ipairs(Shared.HEROES or {}) do
+		if h.tier ~= "common" then heroPool[#heroPool + 1] = h end
+	end
+	local picked = {}
+	i = 0
+	while #list < Shared.TRADE.LISTINGS and #heroPool > 0 and i < 60 do
+		i = i + 1
+		local h = heroPool[R:NextInteger(1, #heroPool)]
+		if h and not picked[h.id] then
+			picked[h.id] = true
+			list[#list + 1] = { id = "s" .. #list, kind = "shard", itemId = h.id, qty = 1 + R:NextInteger(0, 2),
+				price = Shared.tradeShardPrice(h.tier), seller = "광장 상인" }
+		end
+	end
+	return list
+end
+function Core.tradeBuy(pd, listing, id)
+	if not pd or not listing then return { ok = false, reason = "unknown" } end
+	pd.marketBought = pd.marketBought or {}
+	local key = tostring(id or listing.id)
+	if pd.marketBought[key] then return { ok = false, reason = "sold" } end
+	if (pd.jade or 0) < listing.price then return { ok = false, reason = "jade", need = listing.price } end
+	pd.jade = math.floor((pd.jade or 0) - listing.price)
+	pd.marketBought[key] = true
+	if listing.kind == "gear" then
+		local r = Core.grantGear(pd, listing.itemId, true)
+		return { ok = true, price = listing.price, jade = math.floor(pd.jade), got = { kind = "gear", id = listing.itemId, dup = r and r.dup or false } }
+	end
+	pd.shards = pd.shards or {}
+	pd.shards[listing.itemId] = (pd.shards[listing.itemId] or 0) + (listing.qty or 1)
+	return { ok = true, price = listing.price, jade = math.floor(pd.jade),
+		got = { kind = "shard", id = listing.itemId, n = listing.qty or 1 } }
+end
+function Core.tradeSell(pd, kind, itemId)
+	if not pd then return { ok = false, reason = "no-player" } end
+	if kind == "shard" then
+		pd.shards = pd.shards or {}
+		local n = pd.shards[itemId] or 0
+		local hero = Shared.HERO_BY_ID and Shared.HERO_BY_ID[itemId]
+		if not hero then return { ok = false, reason = "unknown" } end
+		if n <= 0 then return { ok = false, reason = "none" } end
+		local price = math.max(20, math.floor(Shared.tradeShardPrice(hero.tier) * Shared.TRADE.SELL_RATE))
+		pd.shards[itemId] = n - 1
+		pd.jade = math.floor((pd.jade or 0) + price)
+		return { ok = true, price = price, jade = math.floor(pd.jade), left = pd.shards[itemId] }
+	end
+	if kind == "gear" then
+		local it = Shared.GEAR_BY_ID and Shared.GEAR_BY_ID[itemId]
+		if not it then return { ok = false, reason = "unknown" } end
+		local g = Core.gearOf(pd)
+		if not g.owned[itemId] then return { ok = false, reason = "none" } end
+		local price = math.floor(Shared.tradeGearPrice(it.rarity) * Shared.TRADE.SELL_RATE)
+		if g.equipped[it.slot] == itemId then g.equipped[it.slot] = nil end
+		g.owned[itemId] = nil
+		pd.jade = math.floor((pd.jade or 0) + price)
+		return { ok = true, price = price, jade = math.floor(pd.jade) }
+	end
+	return { ok = false, reason = "kind" }
+end
+
+-- ---------------------------------------------------------------- 친구 초대
+function Core.inviteOf(pd, userId)
+	if not pd then return { code = "", friends = 0, bonus = 1 } end
+	if not pd.inviteCode then pd.inviteCode = Shared.inviteCode(userId or 0) end
+	local n = math.max(0, tonumber(pd.inviteFriends) or 0)
+	return { code = pd.inviteCode, friends = n, bonus = Shared.inviteBonus(n),
+		jade = Shared.INVITE.JADE, max = Shared.INVITE.MAX,
+		perAlly = Shared.INVITE.PER_ALLY }
+end
+function Core.inviteAdd(pd, n)
+	if not pd then return nil end
+	pd.inviteFriends = math.min(Shared.INVITE.MAX, (pd.inviteFriends or 0) + math.max(0, math.floor(tonumber(n) or 0)))
+	return Core.inviteOf(pd)
+end
+function Core.redeemInvite(pd, code, ownCode)
+	if not pd then return { ok = false, reason = "no-player" } end
+	local c = tostring(code or ""):upper()
+	if not Shared.validInviteCode(c) then return { ok = false, reason = "format" } end
+	if ownCode and c == tostring(ownCode):upper() then return { ok = false, reason = "self" } end
+	pd.inviteUsed = pd.inviteUsed or {}
+	if pd.inviteUsed[c] then return { ok = false, reason = "used" } end
+	pd.inviteUsed[c] = true
+	pd.inviteFriends = math.min(Shared.INVITE.MAX, (pd.inviteFriends or 0) + 1)
+	pd.jade = math.floor((pd.jade or 0) + Shared.INVITE.JADE)
+	return { ok = true, jade = math.floor(pd.jade), friends = pd.inviteFriends,
+		bonus = Shared.inviteBonus(pd.inviteFriends) }
+end
+
+-- ---------------------------------------------------------------- 파티 보너스 · 한정 위인 보정
+function Core.limitedAtk(pd)
+	local bonus = 0
+	if not pd or not pd.limited then return 0 end
+	for _, h in ipairs(Shared.WEEKLY_HEROES) do
+		if pd.limited[h.id] then bonus = bonus + (h.atk or 0) end
+	end
+	return bonus
+end
+function Core.limitedGold(pd)
+	local bonus = 0
+	if not pd or not pd.limited then return 0 end
+	for _, h in ipairs(Shared.WEEKLY_HEROES) do
+		if pd.limited[h.id] then bonus = bonus + (h.gold or 0) end
+	end
+	return bonus
+end
+
+-- ---------------------------------------------------------------- 저장본 확장
+function Core.v9SaveInto(snap, pd)
+	snap.rebirths = pd.rebirths or 0
+	snap.rebirthTokens = pd.rebirthTokens or 0
+	snap.towerFloor = pd.towerFloor or 0
+	snap.towerBest = pd.towerBest or 0
+	snap.passes = pd.passes or {}
+	snap.heroes = pd.heroes or {}
+	snap.weekPity = pd.weekPity or 0
+	snap.weekPulls = pd.weekPulls or 0
+	snap.weekIndex = pd.weekIndex or 0
+	snap.limited = pd.limited or {}
+	snap.shards = pd.shards or {}
+	snap.inviteCode = pd.inviteCode
+	snap.inviteFriends = pd.inviteFriends or 0
+	snap.inviteUsed = pd.inviteUsed or {}
+	snap.marketBought = pd.marketBought or {}
+	snap.saveVersion = 9
+	return snap
+end
+function Core.v9ApplyFrom(pd, data)
+	if type(data) ~= "table" then return false end
+	pd.rebirths = math.max(0, tonumber(data.rebirths) or 0)
+	pd.rebirthTokens = math.max(0, tonumber(data.rebirthTokens) or 0)
+	pd.towerFloor = math.max(0, math.min(Shared.TOWER.FLOORS, tonumber(data.towerFloor) or 0))
+	pd.towerBest = math.max(pd.towerFloor, math.min(Shared.TOWER.FLOORS, tonumber(data.towerBest) or 0))
+	if type(data.passes) == "table" then pd.passes = data.passes end
+	if type(data.heroes) == "table" then pd.heroes = data.heroes end
+	pd.weekPity = math.max(0, tonumber(data.weekPity) or 0)
+	pd.weekPulls = math.max(0, tonumber(data.weekPulls) or 0)
+	pd.weekIndex = tonumber(data.weekIndex) or 0
+	if type(data.limited) == "table" then pd.limited = data.limited end
+	if type(data.shards) == "table" then pd.shards = data.shards end
+	pd.inviteCode = data.inviteCode
+	pd.inviteFriends = math.max(0, tonumber(data.inviteFriends) or 0)
+	if type(data.inviteUsed) == "table" then pd.inviteUsed = data.inviteUsed end
+	if type(data.marketBought) == "table" then pd.marketBought = data.marketBought end
+	return true
 end
 
 return Core

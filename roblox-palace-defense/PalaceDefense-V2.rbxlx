@@ -66,6 +66,7 @@ Shared.REMOTES = {
 	IMPACT = "PalaceImpact",   -- 서버 → 클라이언트 (근거리 화면 진동)
 	BANNER = "PalaceBanner",   -- 서버 → 클라이언트 (화면 중앙 대형 금빛 배너: 승급·잭팟·균열)
 	ARENA = "PalaceArena",     -- V7 클라이언트 ↔ 10_PvPArena (결투장 정보 · 도전 · 대결 연출)
+	V9 = "PalaceV9",           -- V9 클라이언트 ↔ 11_WorldBossRaid (광장 · 동상 · 월드 보스 · 환생 · 탑 · 거래 · 한정 · 초대)
 }
 
 Shared.CFG = {
@@ -462,6 +463,11 @@ Shared.REMOTES.MONETIZE = "PalaceMonetize"   -- 클라이언트 ↔ 08_Monetizat
 
 -- ---------------------------------------------------------------- 게임패스 · 개발자 상품
 -- Creator Hub 에서 발행한 실제 ID 로 아래 id 만 바꾸면 된다. 0 = 아직 미발행 (Studio 테스트 모드)
+-- V9: 영구 게임패스는 기간제 이용권으로 대체되었다 (아래 PASS_CATALOG / DEV_PRODUCTS.Pass_*).
+-- 남아 있는 GAMEPASSES 표는 예전 저장본 호환용이며, 구매하면 7일 이용권으로 지급된다.
+Shared.GAMEPASS_LEGACY_MAP = {
+	DoubleSpeed = "speed", VIPRoyal = "royal", LuckySummon = "lucky", GoldenSlot = "goldenslot",
+}
 Shared.GAMEPASSES = {
 	DoubleSpeed = { id = 0, icon = "🏃", name = "질주 옥새", nameEn = "Swift Seal",
 		desc = "이동 속도 2배 (영구)", descEn = "2x walk speed (permanent)" },
@@ -2109,6 +2115,317 @@ for _, pair in ipairs(V8_PHRASES) do
 	table.insert(Shared.PHRASES, pair)
 end
 
+-- ================================================================ V9 : 규모 확장 · 리텐션
+-- 광장 로비 ↔ 전투 스테이지 · 월드 보스 레이드 · 광장 황금 동상 · 환생 · 100층 시련의 탑
+-- 주간 한정 신화 배너 · 거래소 · 친구 초대 · 기간제 이용권(1일/7일) · 위인 레벨/1~5차 전직
+-- 사파리판(palace-world/index.html)의 V9 표와 같은 수치를 쓴다.
+Shared.VERSION = "9.0"
+
+-- ---------------------------------------------------------------- 광장 로비 · 전투 스테이지
+Shared.PLAZA = {
+	spawn = { x = -34, y = 1.5, z = 302 },      -- 광장 로비 입장 지점
+	battleSpawn = { x = 0, y = 1.5, z = 445 },  -- 전투 스테이지(정문)
+	statue = { x = 0, y = 0.4, z = 330 },       -- 황금 동상 자리
+	portal = { x = 74, y = 0.4, z = 352 },      -- 월드 보스 포탈
+	SUBPLACE_ID = 0,                            -- 0 = 같은 플레이스(인플레이스 전환). 발행 후 하위 플레이스 ID 로 바꾸면 TeleportService 로 전환
+}
+Shared.MODES = {
+	{ id = "plaza", ko = "광장 로비", en = "Plaza Lobby" },
+	{ id = "battle", ko = "전투 스테이지", en = "Battle Stage" },
+}
+
+-- ---------------------------------------------------------------- 월드 보스 레이드
+Shared.WORLD_BOSS = {
+	CYCLE = 3600,          -- 매시 정각
+	TIME = 70,             -- 레이드 제한 시간(초)
+	ALLY_MIN = 15,         -- AI 동맹 최소 인원 (총 20~30인 느낌)
+	ALLY_MAX = 25,
+	HP_BASE = 26000,       -- 레이드 HP = (동맹 DPS 합 + 내 DPS) × 지속
+	DPS_BASE = 360,        -- 최소 DPS
+	DPS_PER_POWER = 0.9,   -- 전투력 × 0.9 = 내 DPS
+	NAMES = {
+		{ ko = "역병 대왕", en = "Plague King" },
+		{ ko = "왜구 함대", en = "Waegu Armada" },
+	},
+	REWARDS = {
+		{ rank = 1, tier = "mythic", jade = 300, gold = 6000, arena = 20, gear = true },
+		{ rank = 3, tier = "jade", jade = 200, gold = 3600, arena = 12, gear = false },
+		{ rank = 10, tier = "arena", jade = 120, gold = 1800, arena = 6, gear = false },
+		{ rank = 999, tier = "none", jade = 60, gold = 800, arena = 2, gear = false },
+	},
+}
+function Shared.bossCycleAt(unix)
+	return math.floor((unix or os.time()) / Shared.WORLD_BOSS.CYCLE)
+end
+function Shared.bossName(cycle)
+	local list = Shared.WORLD_BOSS.NAMES
+	return list[(math.abs(cycle or 0) % #list) + 1]
+end
+function Shared.bossReward(rank)
+	local r = math.max(1, math.floor(tonumber(rank) or 1))
+	for _, row in ipairs(Shared.WORLD_BOSS.REWARDS) do
+		if r <= row.rank then return row end
+	end
+	return Shared.WORLD_BOSS.REWARDS[#Shared.WORLD_BOSS.REWARDS]
+end
+-- 피해 목록 → 순위 (내림차순). { { name=, dmg=, me= }, ... }
+function Shared.bossRank(damages)
+	local list = {}
+	for i, d in ipairs(damages or {}) do
+		list[#list + 1] = { index = i, name = d.name, dmg = tonumber(d.dmg) or 0, me = d.me and true or false }
+	end
+	table.sort(list, function(a, b)
+		if a.dmg == b.dmg then return a.index < b.index end
+		return a.dmg > b.dmg
+	end)
+	for i, row in ipairs(list) do row.place = i end
+	return list
+end
+function Shared.myPlace(rankList)
+	for _, row in ipairs(rankList or {}) do
+		if row.me then return row.place end
+	end
+	return 0
+end
+
+-- ---------------------------------------------------------------- 광장 1위 황금 동상
+Shared.STATUE = {
+	titleKo = "광장 1위 · 황금 동상",
+	titleEn = "Plaza #1 · Golden Statue",
+	placeKo = "%d위",
+	placeEn = "#%d",
+	powerKo = "전투력 %d",
+	powerEn = "POWER %d",
+	deckKo = "출전 덱",
+	deckEn = "Deck",
+	gearKo = "장비",
+	gearEn = "Gear",
+}
+
+-- ---------------------------------------------------------------- 환생
+Shared.REBIRTH = { WAVE = 30, STEP = 0.25, TOKENS = 3, JADE = 60 }
+function Shared.rebirthMul(n)
+	return 1 + Shared.REBIRTH.STEP * math.max(0, tonumber(n) or 0)
+end
+function Shared.canRebirth(wave, rebirths)
+	if (tonumber(rebirths) or 0) >= 50 then return false, "max" end
+	if (tonumber(wave) or 0) < Shared.REBIRTH.WAVE then return false, "wave" end
+	return true
+end
+
+-- ---------------------------------------------------------------- 시련의 탑 100층
+Shared.TOWER = { FLOORS = 100, BASE = 170, STEP = 14, CURVE = 1.5, EXP = 1.3 }
+function Shared.towerReq(floor)
+	local f = math.max(1, math.floor(tonumber(floor) or 1))
+	return math.floor(Shared.TOWER.BASE + (f - 1) * Shared.TOWER.STEP + ((f - 1) ^ Shared.TOWER.EXP) * Shared.TOWER.CURVE + 0.5)
+end
+function Shared.towerJade(floor)
+	local f = math.max(1, math.floor(tonumber(floor) or 1))
+	return 20 + math.floor(f / 5) * 12 + ((f % 10 == 0) and 80 or 0)
+end
+function Shared.towerGold(floor)
+	return 400 + math.max(1, math.floor(tonumber(floor) or 1)) * 90
+end
+function Shared.towerPower(power, rebirths, atkBonus)
+	local p = (tonumber(power) or 0) * Shared.rebirthMul(rebirths) * (1 + (tonumber(atkBonus) or 0))
+	return math.floor(p + 0.5)
+end
+
+-- ---------------------------------------------------------------- 기간제 이용권 (1일 / 7일)
+Shared.PASS_HOURS = { 24, 168 }
+Shared.PASS_CATALOG = {
+	{ id = "speed", icon = "🏃", ko = "질주 옥새", en = "Swift Seal",
+		dko = "이동 속도 2배", den = "2x move speed", price = { 120, 640 } },
+	{ id = "auto", icon = "🪵", ko = "자동 채집", en = "Auto Gather",
+		dko = "자동 채집 · 채집 대기 제거", den = "Auto gather · no gather cooldown", price = { 120, 640 } },
+	{ id = "royal", icon = "👑", ko = "왕실 후원", en = "Royal Patron",
+		dko = "금전·경험치 +25%", den = "+25% gold & EXP", price = { 150, 780 } },
+	{ id = "lucky", icon = "🍀", ko = "행운의 옥패", en = "Lucky Jade",
+		dko = "천장 30회 · 전설 1.5배", den = "Pity 30 · 1.5x legendary", price = { 150, 780 } },
+	{ id = "goldenslot", icon = "🌟", ko = "황금 패스", en = "Golden Pass",
+		dko = "덱 5번째 황금 칸", den = "5th golden deck slot", price = { 200, 980 } },
+}
+Shared.PASS_BY_ID = {}
+for _, def in ipairs(Shared.PASS_CATALOG) do Shared.PASS_BY_ID[def.id] = def end
+
+-- 개발자 상품(1회 구매 후 계속 갱신 가능) — Studio/웹 테스트는 id=0
+Shared.DEV_PRODUCTS.Pass1Day = {
+	id = 0, icon = "🌙", name = "1일 이용권", nameEn = "1-Day Pass", passHours = 24,
+	desc = "24시간 동안 선택한 이용권 효과", descEn = "24 hours of the selected pass",
+}
+Shared.DEV_PRODUCTS.Pass7Day = {
+	id = 0, icon = "🌞", name = "7일 이용권", nameEn = "7-Day Pass", passHours = 168,
+	desc = "168시간 동안 선택한 이용권 효과", descEn = "168 hours of the selected pass",
+}
+-- 이용권 5종 × 1일/7일 = 10개 상품 (Developer Product → 계속 갱신 가능)
+for _, def in ipairs(Shared.PASS_CATALOG) do
+	for _, hours in ipairs(Shared.PASS_HOURS) do
+		local key = "Pass_" .. def.id .. "_" .. tostring(hours)
+		Shared.DEV_PRODUCTS[key] = {
+			id = 0, icon = def.icon, passId = def.id, passHours = hours,
+			name = def.ko .. " " .. ((hours == 24) and "1일 이용권" or "7일 이용권"),
+			nameEn = def.en .. " " .. ((hours == 24) and "1-Day Pass" or "7-Day Pass"),
+			desc = def.dko .. " · " .. tostring(hours) .. "시간",
+			descEn = def.den .. " · " .. tostring(hours) .. "h",
+			jade = (hours == 24) and def.price[1] or def.price[2],
+		}
+	end
+end
+Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive", "GearChest" }
+for _, def in ipairs(Shared.PASS_CATALOG) do
+	for _, hours in ipairs(Shared.PASS_HOURS) do
+		table.insert(Shared.DEV_PRODUCT_ORDER, "Pass_" .. def.id .. "_" .. tostring(hours))
+	end
+end
+
+-- ---------------------------------------------------------------- 주간 한정 신화 배너
+Shared.WEEKLY = { COST = 80, COST10 = 720, PITY = 40, WEEK = 604800, EPOCH = 1735689600 }
+Shared.WEEKLY_HEROES = {
+	{ id = "h_awaken_yisunsin", tier = "mythic", icon = "🐉", mul = 2.35, atk = 0.12, gold = 0.10,
+		ko = "충무공 각성 이순신", en = "Adm. Yi Sun-sin · Awakened",
+		dko = "한정 신화 · 명량의 대승을 이끈 각성한 충무공", den = "Limited mythic · the awakened admiral of Myeongnyang" },
+	{ id = "h_gwanggaeto", tier = "mythic", icon = "🏹", mul = 2.42, atk = 0.14, gold = 0.08,
+		ko = "한정 신화 · 광개토대왕", en = "Limited mythic · Gwanggaeto the Great",
+		dko = "한정 신화 · 영토를 넓힌 정복 군주", den = "Limited mythic · the conquering king" },
+}
+function Shared.weekIndex(unix)
+	return math.floor(((unix or os.time()) - Shared.WEEKLY.EPOCH) / Shared.WEEKLY.WEEK)
+end
+function Shared.weeklyHero(unix)
+	local list = Shared.WEEKLY_HEROES
+	local i = math.abs(Shared.weekIndex(unix)) % #list
+	return list[i + 1]
+end
+function Shared.weeklyNextSec(unix)
+	local t = unix or os.time()
+	local idx = Shared.weekIndex(t)
+	return (idx + 1) * Shared.WEEKLY.WEEK + Shared.WEEKLY.EPOCH - t
+end
+
+-- ---------------------------------------------------------------- 거래소
+Shared.TRADE = {
+	LISTINGS = 6,
+	GEAR_PRICE = { common = 90, rare = 170, epic = 340, legendary = 680, mythic = 1200 },
+	SHARD_PRICE = { common = 25, rare = 40, epic = 70, legendary = 130, mythic = 240 },
+	SELL_RATE = 0.7,
+}
+function Shared.tradeGearPrice(rarity)
+	local p = Shared.TRADE.GEAR_PRICE[rarity] or 90
+	return math.floor(p + 0.5)
+end
+function Shared.tradeShardPrice(tier)
+	local p = Shared.TRADE.SHARD_PRICE[tier] or 40
+	return math.floor(p + 0.5)
+end
+
+-- ---------------------------------------------------------------- 친구 초대
+Shared.INVITE = { PER_ALLY = 0.15, JADE = 120, MAX = 5 }
+function Shared.inviteBonus(friends)
+	local n = math.max(0, math.min(Shared.INVITE.MAX, tonumber(friends) or 0))
+	return 1 + Shared.INVITE.PER_ALLY * n
+end
+function Shared.inviteCode(userId)
+	local n = math.abs(math.floor(tonumber(userId) or 0))
+	local alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	local out = {}
+	for i = 1, 4 do
+		local idx = (n % #alphabet) + 1
+		out[i] = string.sub(alphabet, idx, idx)
+		n = math.floor(n / #alphabet) + 7
+	end
+	return "INVITE-" .. table.concat(out)
+end
+function Shared.validInviteCode(code)
+	return type(code) == "string" and string.match(code, "^INVITE%-[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]$") ~= nil
+end
+
+-- ---------------------------------------------------------------- 위인 레벨 · 1~5차 전직
+Shared.JOB_TIERS = {
+	{ n = 1, lv = 10, mul = 1.12, ko = "1차 장수", en = "Tier 1 General" },
+	{ n = 2, lv = 25, mul = 1.26, ko = "2차 명장", en = "Tier 2 Master" },
+	{ n = 3, lv = 45, mul = 1.42, ko = "3차 대원수", en = "Tier 3 Grand Marshal" },
+	{ n = 4, lv = 70, mul = 1.62, ko = "4차 신장", en = "Tier 4 Demigod" },
+	{ n = 5, lv = 100, mul = 1.88, ko = "5차 천하무쌍", en = "Tier 5 Peerless" },
+}
+Shared.JOB_MAX = #Shared.JOB_TIERS
+function Shared.heroLevelFromXp(xp)
+	local v = math.floor(math.sqrt(math.max(0, tonumber(xp) or 0) / 9)) + 1
+	return math.max(1, math.min(100, v))
+end
+function Shared.heroXpNeed(level)
+	local l = math.max(1, math.floor(tonumber(level) or 1))
+	return 9 * (l - 1) * (l - 1)
+end
+function Shared.heroJobMul(job)
+	local j = math.max(0, math.min(Shared.JOB_MAX, math.floor(tonumber(job) or 0)))
+	if j <= 0 then return 1 end
+	return Shared.JOB_TIERS[j].mul
+end
+function Shared.heroJobTier(job)
+	local j = math.max(0, math.min(Shared.JOB_MAX, math.floor(tonumber(job) or 0)))
+	if j <= 0 then return nil end
+	return Shared.JOB_TIERS[j]
+end
+function Shared.heroJobLabel(job, lang)
+	local t = Shared.heroJobTier(job)
+	if not t then return "" end
+	if lang == "en" then return "[" .. t.en .. "]" end
+	return "[" .. t.ko .. "]"
+end
+function Shared.heroNextTier(job)
+	local j = math.max(0, math.min(Shared.JOB_MAX, math.floor(tonumber(job) or 0)))
+	if j >= Shared.JOB_MAX then return nil end
+	return Shared.JOB_TIERS[j + 1]
+end
+function Shared.heroMul(id, golden, job)
+	local hero = Shared.HERO_BY_ID and Shared.HERO_BY_ID[id]
+	if not hero then return 1 end
+	return hero.mul * (golden and 1.6 or 1) * Shared.heroJobMul(job)
+end
+
+-- ---------------------------------------------------------------- V9 HUD 문구
+kv("v9.mode", "모드", "Mode")
+kv("v9.plaza", "광장 로비", "Plaza Lobby")
+kv("v9.battle", "전투 스테이지", "Battle Stage")
+kv("v9.statue", "광장 1위 · 황금 동상", "Plaza #1 · Golden Statue")
+kv("v9.boss", "월드 보스", "World Boss")
+kv("v9.tower", "시련의 탑", "Trial Tower")
+kv("v9.trade", "거래소", "Exchange")
+kv("v9.weekly", "주간 한정", "Limited")
+kv("v9.rebirth", "환생", "Rebirth")
+kv("v9.pass", "기간제 이용권", "Time-limited passes")
+kv("v9.passLeft", "남은 시간: %s", "Time left: %s")
+kv("v9.passNone", "보유하지 않음", "Not active")
+kv("v9.job", "전직", "Promotion")
+kv("v9.jobMax", "최종 전직", "MAX TIER")
+kv("v9.level", "Lv.%d", "Lv.%d")
+kv("v9.invite", "친구 초대", "Friend invite")
+
+-- V9: 서버가 보내는 한국어 문장 → 영어
+local V9_PHRASES = {
+	{ "광장 로비", "Plaza Lobby" },
+	{ "전투 스테이지", "Battle Stage" },
+	{ "월드 보스", "World Boss" },
+	{ "시련의 탑", "Trial Tower" },
+	{ "거래소", "Exchange" },
+	{ "주간 한정", "Limited" },
+	{ "환생!", "Rebirth!" },
+	{ "월드 보스 레이드 시작!", "World boss raid started!" },
+	{ "월드 보스 처치!", "World boss defeated!" },
+	{ "기간제 이용권 시작", "Time-limited pass started" },
+	{ "1일 이용권", "1-Day Pass" },
+	{ "7일 이용권", "7-Day Pass" },
+	{ "1차 장수", "Tier 1 General" },
+	{ "2차 명장", "Tier 2 Master" },
+	{ "3차 대원수", "Tier 3 Grand Marshal" },
+	{ "4차 신장", "Tier 4 Demigod" },
+	{ "5차 천하무쌍", "Tier 5 Peerless" },
+	{ "광장 1위 · 황금 동상", "Plaza #1 · Golden Statue" },
+}
+for _, pair in ipairs(V9_PHRASES) do
+	table.insert(Shared.PHRASES, pair)
+end
+
 return Shared
 ]]></ProtectedString>
 			</Properties>
@@ -2281,6 +2598,14 @@ function Core.newData()
 		-- V8 황금 5번째 칸 · 각성
 		slot5 = false,
 		slot5Source = nil,
+		-- V9 규모 확장 · 리텐션 (아래 Core.v9Fields 와 같은 필드)
+		rebirths = 0, rebirthTokens = 0,
+		towerFloor = 0, towerBest = 0,
+		passes = {}, heroes = {},
+		weekPity = 0, weekPulls = 0, weekIndex = 0,
+		limited = {}, shards = {},
+		inviteCode = nil, inviteFriends = 0, inviteUsed = {},
+		marketBought = {},
 	}
 end
 
@@ -2299,6 +2624,11 @@ function Core.gainMul(pd)
 	if pd.vip > 0 then m = m * 2 end
 	if pd.gatherBuff > 0 then m = m * 2 end
 	if (pd.royalBonus or 0) > 0 then m = m * (1 + pd.royalBonus) end
+	-- V9: 기간제 왕실 후원(+25%) · 환생 금전 배수 · 친구 파티(+15%/명) · 한정 위인 금전 보너스
+	if Core.passActive(pd, "royal") then m = m * 1.25 end
+	m = m * Shared.rebirthMul(pd.rebirths or 0)
+	m = m * Shared.inviteBonus(pd.inviteFriends or 0)
+	if Core.limitedGold then m = m * (1 + Core.limitedGold(pd)) end
 	return m
 end
 function Core.addMoney(pd, amount)
@@ -2371,7 +2701,10 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1)
+	local pdOwner = owner and Core.playerData[owner] or nil
+	local rebirth = Shared.rebirthMul(pdOwner and pdOwner.rebirths or 0)
+	local limited = Core.limitedAtk and Core.limitedAtk(pdOwner) or 0
+	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1) * rebirth * (1 + limited)
 end
 
 -- ---------------------------------------------------------------- V6 장비
@@ -2621,7 +2954,7 @@ end
 -- DataStore 에 쓰는 한 판 스냅샷. 05_Persistence · 10_PvPArena(순위표) · 테스트가 같은 함수를 쓴다.
 function Core.buildSave(pd, data)
 	data = data or {}
-	return {
+	local out = {
 		v = 2,
 		rank = pd.rank or 0,
 		money = pd.money or 0,
@@ -2652,6 +2985,8 @@ function Core.buildSave(pd, data)
 		arena = pd.arena or { points = 0, wins = 0, losses = 0 },
 		arenaVersion = 7,
 	}
+	out = Core.v9SaveInto(out, pd)
+	return out
 end
 
 -- 저장본 → 플레이어 데이터 복원 (새 저장본이면 아무 것도 하지 않는다)
@@ -2703,6 +3038,7 @@ function Core.applySave(pd, data)
 		pd.arena.wins = math.max(0, tonumber(data.arena.wins) or 0)
 		pd.arena.losses = math.max(0, tonumber(data.arena.losses) or 0)
 	end
+	Core.v9ApplyFrom(pd, data)
 	return true
 end
 
@@ -2729,6 +3065,426 @@ function Core.buildMenu(player)
 		}
 	end
 	return out
+end
+
+-- ================================================================ V9 : 규모 확장 · 리텐션
+-- 광장 로비/전투 · 월드 보스 · 황금 동상 · 환생 · 100층 탑 · 주간 한정 · 거래소 · 초대
+-- 기간제 이용권 · 위인 레벨/1~5차 전직. 11_WorldBossRaid / 08_Monetization / 09_Progression 이 쓴다.
+
+-- ---------------------------------------------------------------- 신규 플레이어 필드
+function Core.v9Fields()
+	return {
+		rebirths = 0, rebirthTokens = 0,
+		towerFloor = 0, towerBest = 0,
+		passes = {},            -- [passId] = { until = unix, hours = 24|168 }
+		heroes = {},            -- [heroId] = { xp = 0, job = 0 }
+		weekPity = 0, weekPulls = 0, weekIndex = 0,
+		limited = {},           -- [heroId] = true
+		shards = {},            -- [heroId] = n
+		inviteCode = nil, inviteFriends = 0, inviteUsed = {},
+		marketBought = {},
+	}
+end
+
+function Core.rebirthMul(pd)
+	return Shared.rebirthMul(pd and pd.rebirths or 0)
+end
+Core.v9RebirthMul = Core.rebirthMul
+
+function Core.canRebirth(pd, wave)
+	if not pd then return false, "no-player" end
+	local ok, reason = Shared.canRebirth(wave or Core.world.wave, pd.rebirths)
+	if not ok then return false, reason end
+	if pd.locked then return false, "locked" end
+	return true
+end
+
+-- 환생: 이번 판 금전/웨이브만 초기화, 영구 배수·토큰·황금 칸은 유지
+function Core.doRebirth(pd, wave)
+	local ok, reason = Core.canRebirth(pd, wave)
+	if not ok then return { ok = false, reason = reason, need = Shared.REBIRTH.WAVE, wave = wave or Core.world.wave } end
+	pd.v9 = pd.v9 or Core.v9Fields()
+	pd.rebirths = (pd.rebirths or 0) + 1
+	pd.rebirthTokens = (pd.rebirthTokens or 0) + Shared.REBIRTH.TOKENS
+	pd.jade = math.floor((pd.jade or 0) + Shared.REBIRTH.JADE)
+	local unlocked = false
+	if not pd.slot5 then
+		pd.slot5 = true
+		pd.slot5Source = "rebirth"
+		unlocked = true
+	end
+	pd.money = Shared.CFG.START_MONEY
+	pd.wood = Shared.CFG.START_WOOD
+	pd.stone = Shared.CFG.START_STONE
+	Core.world.wave = 0
+	Core.world.waveOn = false
+	Core.world.spawnQueue = {}
+	Core.world.throneHp = Core.world.throneMax
+	return { ok = true, rebirths = pd.rebirths, mul = Core.rebirthMul(pd), tokens = pd.rebirthTokens,
+		unlockedSlot5 = unlocked, jade = Shared.REBIRTH.JADE }
+end
+
+-- ---------------------------------------------------------------- 위인 레벨 · 전직
+function Core.heroRec(pd, id)
+	if not pd then return { xp = 0, job = 0 } end
+	pd.heroes = pd.heroes or {}
+	local rec = pd.heroes[id]
+	if not rec then rec = { xp = 0, job = 0 }; pd.heroes[id] = rec end
+	rec.xp = math.max(0, tonumber(rec.xp) or 0)
+	rec.job = math.max(0, math.min(Shared.JOB_MAX, tonumber(rec.job) or 0))
+	return rec
+end
+function Core.heroLevel(pd, id)
+	return Shared.heroLevelFromXp(Core.heroRec(pd, id).xp)
+end
+function Core.heroJob(pd, id)
+	return Core.heroRec(pd, id).job
+end
+function Core.heroXpAdd(pd, id, n)
+	if not pd or not Shared.HERO_BY_ID[id] then return nil end
+	local rec = Core.heroRec(pd, id)
+	local before = Shared.heroLevelFromXp(rec.xp)
+	rec.xp = rec.xp + math.max(0, math.floor(tonumber(n) or 0))
+	local after = Shared.heroLevelFromXp(rec.xp)
+	return { lv = after, up = after > before, job = rec.job, xp = rec.xp }
+end
+-- 덱 위인 전원에게 경험치
+function Core.deckXpAdd(pd, n)
+	if not pd or type(pd.deck) ~= "table" then return 0 end
+	local count = 0
+	for _, entry in ipairs(pd.deck) do
+		local id = Shared.heroIdOf and Shared.heroIdOf(entry) or entry
+		if Shared.HERO_BY_ID[id] then
+			Core.heroXpAdd(pd, id, n)
+			count = count + 1
+		end
+	end
+	return count
+end
+function Core.heroCanAdvance(pd, id)
+	local rec = Core.heroRec(pd, id)
+	local nextTier = Shared.heroNextTier(rec.job)
+	if not nextTier then return false end
+	return Shared.heroLevelFromXp(rec.xp) >= nextTier.lv
+end
+function Core.heroAdvance(pd, id)
+	if not pd or not Shared.HERO_BY_ID[id] then return { ok = false, reason = "unknown" } end
+	local rec = Core.heroRec(pd, id)
+	local nextTier = Shared.heroNextTier(rec.job)
+	if not nextTier then return { ok = false, reason = "max" } end
+	local lv = Shared.heroLevelFromXp(rec.xp)
+	if lv < nextTier.lv then return { ok = false, reason = "level", need = nextTier.lv, lv = lv } end
+	rec.job = rec.job + 1
+	return { ok = true, id = id, job = rec.job, tier = nextTier, lv = lv, mul = nextTier.mul }
+end
+
+-- ---------------------------------------------------------------- 기간제 이용권
+function Core.passOf(pd, id)
+	if not pd or not pd.passes then return nil end
+	return pd.passes[id]
+end
+function Core.passLeft(pd, id, now)
+	local p = Core.passOf(pd, id)
+	if type(p) ~= "table" or not p.expiresAt then return 0 end
+	return math.max(0, (tonumber(p.expiresAt) or 0) - (now or os.time()))
+end
+function Core.passActive(pd, id, now)
+	return Core.passLeft(pd, id, now) > 0
+end
+function Core.passGrant(pd, id, hours, now)
+	if not pd then return { ok = false, reason = "no-player" } end
+	if not Shared.PASS_BY_ID[id] then return { ok = false, reason = "unknown" } end
+	local h = tonumber(hours) or 24
+	if h ~= 24 and h ~= 168 then h = 24 end
+	local t = now or os.time()
+	pd.passes = pd.passes or {}
+	local cur = pd.passes[id]
+	local base = (cur and (tonumber(cur.expiresAt) or 0) > t) and cur.expiresAt or t
+	pd.passes[id] = { expiresAt = base + h * 3600, hours = h }
+	return { ok = true, id = id, expiresAt = pd.passes[id].expiresAt, left = pd.passes[id].expiresAt - t, hours = h }
+end
+function Core.passLabel(ms, lang)
+	local m = math.max(0, math.floor((tonumber(ms) or 0) / 60000))
+	local d = math.floor(m / 1440)
+	local h = math.floor((m % 1440) / 60)
+	local mi = m % 60
+	if lang == "en" then
+		if d > 0 then return string.format("%dd %02dh", d, h) end
+		if h > 0 then return string.format("%dh %02dm", h, mi) end
+		return string.format("%dm", mi)
+	end
+	if d > 0 then return string.format("%d일 %02d시간", d, h) end
+	if h > 0 then return string.format("%d시간 %02d분", h, mi) end
+	return string.format("%d분", mi)
+end
+-- G.passes 와 같은 1/0 플래그를 pd 기준으로 다시 만든다 (기존 코드 호환)
+function Core.syncPassFlags(pd, now)
+	if not pd then return end
+	pd.passFlags = pd.passFlags or {}
+	for _, def in ipairs(Shared.PASS_CATALOG) do
+		pd.passFlags[def.id] = Core.passActive(pd, def.id, now) and 1 or 0
+	end
+	if pd.passFlags.goldenslot == 1 and not pd.slot5 then
+		pd.slot5 = true
+		pd.slot5Source = "pass"
+	end
+end
+
+-- ---------------------------------------------------------------- 시련의 탑
+function Core.towerPower(pd)
+	if not pd then return 0 end
+	local gear = Core.gearOf(pd)
+	local base = Shared.arenaPower(pd.deck, pd.cards, gear.equipped, pd.rank)
+	local atkBonus = 0
+	for _, heroId in ipairs(pd.limited and pd.limited or {}) do end
+	for id, owned in pairs(pd.limited or {}) do
+		if owned then
+			local h = Shared.WEEKLY_HEROES
+			for _, hh in ipairs(h) do if hh.id == id then atkBonus = atkBonus + (hh.atk or 0) end end
+		end
+	end
+	return Shared.towerPower(base, pd.rebirths or 0, atkBonus)
+end
+function Core.towerInfo(pd)
+	local cleared = math.max(0, math.min(Shared.TOWER.FLOORS, pd and pd.towerFloor or 0))
+	local nextFloor = math.min(Shared.TOWER.FLOORS, cleared + 1)
+	local maxed = cleared >= Shared.TOWER.FLOORS
+	local req = Shared.towerReq(maxed and Shared.TOWER.FLOORS or nextFloor)
+	local power = Core.towerPower(pd)
+	return { cleared = cleared, best = math.max(cleared, pd and pd.towerBest or 0), max = Shared.TOWER.FLOORS,
+		next = nextFloor, req = req, power = power, can = (not maxed) and power >= req, maxed = maxed,
+		jade = maxed and 0 or Shared.towerJade(nextFloor), gold = maxed and 0 or Shared.towerGold(nextFloor) }
+end
+function Core.towerFight(pd)
+	local info = Core.towerInfo(pd)
+	if info.maxed then return { ok = false, reason = "max", cleared = info.cleared } end
+	if info.power < info.req then
+		return { ok = true, win = false, floor = info.next, cleared = info.cleared, power = info.power, need = info.req }
+	end
+	pd.towerFloor = info.next
+	pd.towerBest = math.max(pd.towerBest or 0, pd.towerFloor)
+	local jade = Shared.towerJade(info.next)
+	pd.jade = math.floor((pd.jade or 0) + jade)
+	pd.money = (pd.money or 0) + Shared.towerGold(info.next)
+	Core.deckXpAdd(pd, 40 + info.next * 4)
+	return { ok = true, win = true, floor = info.next, cleared = pd.towerFloor, best = pd.towerBest,
+		power = info.power, need = info.req, reward = { jade = jade, gold = Shared.towerGold(info.next) } }
+end
+
+-- ---------------------------------------------------------------- 주간 한정 배너
+function Core.weeklyInfo(pd, now)
+	local t = now or os.time()
+	local idx = Shared.weekIndex(t)
+	local hero = Shared.weeklyHero(t)
+	if pd then
+		if (pd.weekIndex or 0) ~= idx then
+			pd.weekIndex = idx
+			pd.weekPity = math.min(pd.weekPity or 0, Shared.WEEKLY.PITY - 1)
+		end
+	end
+	return { week = idx, hero = hero, pity = pd and pd.weekPity or 0, limit = Shared.WEEKLY.PITY,
+		owned = pd and pd.limited and pd.limited[hero.id] and true or false,
+		shards = pd and pd.shards and pd.shards[hero.id] or 0,
+		cost = Shared.WEEKLY.COST, cost10 = Shared.WEEKLY.COST10,
+		nextSec = Shared.weeklyNextSec(t) }
+end
+function Core.weeklySummon(pd, count, rand)
+	if not pd then return { ok = false, reason = "no-player" } end
+	local n = (count == 10) and 10 or ((count == 5) and 5 or 1)
+	local info = Core.weeklyInfo(pd)
+	local cost = (n == 10) and Shared.WEEKLY.COST10 or Shared.WEEKLY.COST * n
+	if (pd.jade or 0) < cost then return { ok = false, reason = "jade", need = cost, jade = math.floor(pd.jade or 0) } end
+	pd.jade = math.floor((pd.jade or 0) - cost)
+	pd.shards = pd.shards or {}
+	pd.limited = pd.limited or {}
+	local got = false
+	local shards = 0
+	for _ = 1, n do
+		pd.weekPity = (pd.weekPity or 0) + 1
+		pd.weekPulls = (pd.weekPulls or 0) + 1
+		shards = shards + 1
+		if pd.weekPity >= Shared.WEEKLY.PITY then
+			if not pd.limited[info.hero.id] then
+				pd.limited[info.hero.id] = true
+				got = true
+			else
+				pd.jade = pd.jade + 150
+				shards = shards + 4
+			end
+			pd.weekPity = 0
+		end
+	end
+	pd.shards[info.hero.id] = (pd.shards[info.hero.id] or 0) + shards
+	if not pd.limited[info.hero.id] and pd.shards[info.hero.id] >= 40 then
+		pd.limited[info.hero.id] = true
+		pd.shards[info.hero.id] = pd.shards[info.hero.id] - 40
+		got = true
+	end
+	return { ok = true, count = n, cost = cost, got = got, heroId = info.hero.id,
+		pity = pd.weekPity, shards = pd.shards[info.hero.id] or 0, jade = math.floor(pd.jade) }
+end
+
+-- ---------------------------------------------------------------- 거래소
+function Core.tradeMarket(day)
+	local R = Random.new((day or os.time()) * 7717 + 31)
+	local list = {}
+	local gearPool = Shared.GEAR or {}
+	local used = {}
+	local i = 0
+	while #list < 3 and #gearPool > 0 and i < 60 do
+		i = i + 1
+		local it = gearPool[R:NextInteger(1, #gearPool)]
+		if it and not used[it.id] then
+			used[it.id] = true
+			list[#list + 1] = { id = "g" .. #list, kind = "gear", itemId = it.id,
+				price = Shared.tradeGearPrice(it.rarity), seller = "광장 상인" }
+		end
+	end
+	local heroPool = {}
+	for _, h in ipairs(Shared.HEROES or {}) do
+		if h.tier ~= "common" then heroPool[#heroPool + 1] = h end
+	end
+	local picked = {}
+	i = 0
+	while #list < Shared.TRADE.LISTINGS and #heroPool > 0 and i < 60 do
+		i = i + 1
+		local h = heroPool[R:NextInteger(1, #heroPool)]
+		if h and not picked[h.id] then
+			picked[h.id] = true
+			list[#list + 1] = { id = "s" .. #list, kind = "shard", itemId = h.id, qty = 1 + R:NextInteger(0, 2),
+				price = Shared.tradeShardPrice(h.tier), seller = "광장 상인" }
+		end
+	end
+	return list
+end
+function Core.tradeBuy(pd, listing, id)
+	if not pd or not listing then return { ok = false, reason = "unknown" } end
+	pd.marketBought = pd.marketBought or {}
+	local key = tostring(id or listing.id)
+	if pd.marketBought[key] then return { ok = false, reason = "sold" } end
+	if (pd.jade or 0) < listing.price then return { ok = false, reason = "jade", need = listing.price } end
+	pd.jade = math.floor((pd.jade or 0) - listing.price)
+	pd.marketBought[key] = true
+	if listing.kind == "gear" then
+		local r = Core.grantGear(pd, listing.itemId, true)
+		return { ok = true, price = listing.price, jade = math.floor(pd.jade), got = { kind = "gear", id = listing.itemId, dup = r and r.dup or false } }
+	end
+	pd.shards = pd.shards or {}
+	pd.shards[listing.itemId] = (pd.shards[listing.itemId] or 0) + (listing.qty or 1)
+	return { ok = true, price = listing.price, jade = math.floor(pd.jade),
+		got = { kind = "shard", id = listing.itemId, n = listing.qty or 1 } }
+end
+function Core.tradeSell(pd, kind, itemId)
+	if not pd then return { ok = false, reason = "no-player" } end
+	if kind == "shard" then
+		pd.shards = pd.shards or {}
+		local n = pd.shards[itemId] or 0
+		local hero = Shared.HERO_BY_ID and Shared.HERO_BY_ID[itemId]
+		if not hero then return { ok = false, reason = "unknown" } end
+		if n <= 0 then return { ok = false, reason = "none" } end
+		local price = math.max(20, math.floor(Shared.tradeShardPrice(hero.tier) * Shared.TRADE.SELL_RATE))
+		pd.shards[itemId] = n - 1
+		pd.jade = math.floor((pd.jade or 0) + price)
+		return { ok = true, price = price, jade = math.floor(pd.jade), left = pd.shards[itemId] }
+	end
+	if kind == "gear" then
+		local it = Shared.GEAR_BY_ID and Shared.GEAR_BY_ID[itemId]
+		if not it then return { ok = false, reason = "unknown" } end
+		local g = Core.gearOf(pd)
+		if not g.owned[itemId] then return { ok = false, reason = "none" } end
+		local price = math.floor(Shared.tradeGearPrice(it.rarity) * Shared.TRADE.SELL_RATE)
+		if g.equipped[it.slot] == itemId then g.equipped[it.slot] = nil end
+		g.owned[itemId] = nil
+		pd.jade = math.floor((pd.jade or 0) + price)
+		return { ok = true, price = price, jade = math.floor(pd.jade) }
+	end
+	return { ok = false, reason = "kind" }
+end
+
+-- ---------------------------------------------------------------- 친구 초대
+function Core.inviteOf(pd, userId)
+	if not pd then return { code = "", friends = 0, bonus = 1 } end
+	if not pd.inviteCode then pd.inviteCode = Shared.inviteCode(userId or 0) end
+	local n = math.max(0, tonumber(pd.inviteFriends) or 0)
+	return { code = pd.inviteCode, friends = n, bonus = Shared.inviteBonus(n),
+		jade = Shared.INVITE.JADE, max = Shared.INVITE.MAX,
+		perAlly = Shared.INVITE.PER_ALLY }
+end
+function Core.inviteAdd(pd, n)
+	if not pd then return nil end
+	pd.inviteFriends = math.min(Shared.INVITE.MAX, (pd.inviteFriends or 0) + math.max(0, math.floor(tonumber(n) or 0)))
+	return Core.inviteOf(pd)
+end
+function Core.redeemInvite(pd, code, ownCode)
+	if not pd then return { ok = false, reason = "no-player" } end
+	local c = tostring(code or ""):upper()
+	if not Shared.validInviteCode(c) then return { ok = false, reason = "format" } end
+	if ownCode and c == tostring(ownCode):upper() then return { ok = false, reason = "self" } end
+	pd.inviteUsed = pd.inviteUsed or {}
+	if pd.inviteUsed[c] then return { ok = false, reason = "used" } end
+	pd.inviteUsed[c] = true
+	pd.inviteFriends = math.min(Shared.INVITE.MAX, (pd.inviteFriends or 0) + 1)
+	pd.jade = math.floor((pd.jade or 0) + Shared.INVITE.JADE)
+	return { ok = true, jade = math.floor(pd.jade), friends = pd.inviteFriends,
+		bonus = Shared.inviteBonus(pd.inviteFriends) }
+end
+
+-- ---------------------------------------------------------------- 파티 보너스 · 한정 위인 보정
+function Core.limitedAtk(pd)
+	local bonus = 0
+	if not pd or not pd.limited then return 0 end
+	for _, h in ipairs(Shared.WEEKLY_HEROES) do
+		if pd.limited[h.id] then bonus = bonus + (h.atk or 0) end
+	end
+	return bonus
+end
+function Core.limitedGold(pd)
+	local bonus = 0
+	if not pd or not pd.limited then return 0 end
+	for _, h in ipairs(Shared.WEEKLY_HEROES) do
+		if pd.limited[h.id] then bonus = bonus + (h.gold or 0) end
+	end
+	return bonus
+end
+
+-- ---------------------------------------------------------------- 저장본 확장
+function Core.v9SaveInto(snap, pd)
+	snap.rebirths = pd.rebirths or 0
+	snap.rebirthTokens = pd.rebirthTokens or 0
+	snap.towerFloor = pd.towerFloor or 0
+	snap.towerBest = pd.towerBest or 0
+	snap.passes = pd.passes or {}
+	snap.heroes = pd.heroes or {}
+	snap.weekPity = pd.weekPity or 0
+	snap.weekPulls = pd.weekPulls or 0
+	snap.weekIndex = pd.weekIndex or 0
+	snap.limited = pd.limited or {}
+	snap.shards = pd.shards or {}
+	snap.inviteCode = pd.inviteCode
+	snap.inviteFriends = pd.inviteFriends or 0
+	snap.inviteUsed = pd.inviteUsed or {}
+	snap.marketBought = pd.marketBought or {}
+	snap.saveVersion = 9
+	return snap
+end
+function Core.v9ApplyFrom(pd, data)
+	if type(data) ~= "table" then return false end
+	pd.rebirths = math.max(0, tonumber(data.rebirths) or 0)
+	pd.rebirthTokens = math.max(0, tonumber(data.rebirthTokens) or 0)
+	pd.towerFloor = math.max(0, math.min(Shared.TOWER.FLOORS, tonumber(data.towerFloor) or 0))
+	pd.towerBest = math.max(pd.towerFloor, math.min(Shared.TOWER.FLOORS, tonumber(data.towerBest) or 0))
+	if type(data.passes) == "table" then pd.passes = data.passes end
+	if type(data.heroes) == "table" then pd.heroes = data.heroes end
+	pd.weekPity = math.max(0, tonumber(data.weekPity) or 0)
+	pd.weekPulls = math.max(0, tonumber(data.weekPulls) or 0)
+	pd.weekIndex = tonumber(data.weekIndex) or 0
+	if type(data.limited) == "table" then pd.limited = data.limited end
+	if type(data.shards) == "table" then pd.shards = data.shards end
+	pd.inviteCode = data.inviteCode
+	pd.inviteFriends = math.max(0, tonumber(data.inviteFriends) or 0)
+	if type(data.inviteUsed) == "table" then pd.inviteUsed = data.inviteUsed end
+	if type(data.marketBought) == "table" then pd.marketBought = data.marketBought end
+	return true
 end
 
 return Core
@@ -6593,6 +7349,19 @@ local function grantProduct(player, key)
 	local pd = Core.getData(player)
 	local item = Shared.DEV_PRODUCTS[key]
 	if not pd or not item then return false, "알 수 없는 상품입니다" end
+	-- V9 기간제 이용권 (1일 / 7일) — 만료되면 다시 구매해 연장한다
+	if item.passId then
+		local r = Core.passGrant(pd, item.passId, item.passHours)
+		Core.syncPassFlags(pd)
+		local def = Shared.PASS_BY_ID[item.passId]
+		local left = Core.passLabel(r.left, "ko")
+		Core.notify(player, string.format("%s 시작 · 남은 시간 %s", def and def.ko or item.passId, left), "gold")
+		Core.hooks.banner("이용권 시작!", string.format("%s · %s", def and def.ko or "", tostring(item.passHours) .. "시간"), "rank")
+		pcall(function() applyWalkSpeed(player) end)
+		pd.purchases = (pd.purchases or 0) + 1
+		Core.syncPlayer(player)
+		return true
+	end
 	if key == "Jade100" or key == "Jade500" then
 		local n = item.jade or 100
 		addJade(pd, n)
@@ -6622,22 +7391,19 @@ end
 local function unlockPass(player, key)
 	local item = Shared.GAMEPASSES[key]
 	if not item then return false end
-	passCache[player.UserId] = passCache[player.UserId] or {}
-	if passCache[player.UserId][key] then
-		Core.notify(player, "이미 보유 중인 게임패스입니다", "warn")
-		return false
-	end	passCache[player.UserId][key] = true
 	local pd = Core.getData(player)
-	if pd then
-		pd.passes = pd.passes or {}
-		pd.passes[key] = true
-		if key == "VIPRoyal" then pd.royalBonus = 0.25 end
+	-- V9: 영구 게임패스를 더 이상 팔지 않는다. 남은 구매는 7일 이용권으로 지급.
+	local passId = Shared.GAMEPASS_LEGACY_MAP and Shared.GAMEPASS_LEGACY_MAP[key] or nil
+	if pd and passId then
+		local r = Core.passGrant(pd, passId, 168)
+		Core.syncPassFlags(pd)
+		Core.notify(player, string.format("%s · 7일 이용권으로 지급 (남은 %s)",
+			Shared.PASS_BY_ID[passId] and Shared.PASS_BY_ID[passId].ko or passId, Core.passLabel(r.left, "ko")), "gold")
+		Core.hooks.banner("이용권 시작!", (Shared.PASS_BY_ID[passId] and Shared.PASS_BY_ID[passId].ko or passId) .. " · 7일", "rank")
+	else
+		Core.notify(player, "이 게임패스는 종료되었습니다 — 상점의 1일/7일 이용권을 이용하세요", "warn")
 	end
-	if key == "DoubleSpeed" then applyWalkSpeed(player) end
-	-- V8 황금 패스: 덱 5번째 칸 해금
-	if key == "GoldenSlot" and pd then Shared.unlockSlot5(pd, "Golden Pass") end
-	Core.hooks.banner("게임패스 해금!", item.name .. " · " .. item.desc, "rank")
-	Core.notify(player, "게임패스 해금: " .. item.name, "gold")
+	if key == "DoubleSpeed" or (passId == "speed") then if applyWalkSpeed then applyWalkSpeed(player) end end
 	Core.syncPlayer(player)
 	return true
 end
@@ -6821,21 +7587,33 @@ end
 -- ---------------------------------------------------------------- 상점 정보
 local function shopPayload(player)
 	local pd = Core.getData(player)
-	local lucky = passOwned(player, "LuckySummon")
+	local lucky = Core.passActive(pd, "lucky")
 	local products, passes = {}, {}
 	for _, key in ipairs(Shared.DEV_PRODUCT_ORDER) do
 		local item = Shared.DEV_PRODUCTS[key]
-		products[#products + 1] = {
-			key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
-			desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
-		}
+		-- V9: 이용권 상품(Pass_*)은 아래 passes 목록에서 1일/7일로 보여 준다
+		if not item.passId then
+			products[#products + 1] = {
+				key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
+				desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
+			}
+		end
 	end
-	for _, key in ipairs(Shared.GAMEPASS_ORDER) do
-		local item = Shared.GAMEPASSES[key]
+	-- V9: 기간제 이용권 5종 — 남은 시간과 1일/7일 상품 키
+	for _, def in ipairs(Shared.PASS_CATALOG) do
+		local left = Core.passLeft(pd, def.id)
+		local tiers = {}
+		for _, hours in ipairs(Shared.PASS_HOURS) do
+			tiers[#tiers + 1] = { hours = hours, key = "Pass_" .. def.id .. "_" .. tostring(hours),
+				jade = (hours == 24) and def.price[1] or def.price[2] }
+		end
 		passes[#passes + 1] = {
-			key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
-			desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
-			owned = passOwned(player, key) and true or false,
+			key = def.id, icon = def.icon, name = def.ko, nameEn = def.en,
+			desc = def.dko, descEn = def.den,
+			owned = Core.passActive(pd, def.id), left = left,
+			leftText = left > 0 and Core.passLabel(left, "ko") or nil,
+			leftTextEn = left > 0 and Core.passLabel(left, "en") or nil,
+			tiers = tiers,
 		}
 	end
 	return {
@@ -7230,6 +8008,25 @@ local function payload(pd)
 		awakenable = Shared.awakenable(pd.cards),
 		awaken = { cards = Shared.AWAKEN.cards, jade = Shared.AWAKEN.jade },
 		heroes = Shared.HEROES,
+		-- V9: 위인 레벨 · 1~5차 전직 · 환생 · 탑 · 모드
+		heroJobs = (function()
+			local out = {}
+			for id, rec in pairs(pd.heroes or {}) do
+				local lv = Shared.heroLevelFromXp(rec.xp or 0)
+				local job = rec.job or 0
+				local nextTier = Shared.heroNextTier(job)
+				out[id] = { lv = lv, job = job, xp = rec.xp or 0,
+					mul = Shared.heroJobMul(job),
+					ko = Shared.heroJobLabel(job, "ko"), en = Shared.heroJobLabel(job, "en"),
+					nextLv = nextTier and nextTier.lv or nil,
+					canAdvance = nextTier ~= nil and lv >= nextTier.lv }
+			end
+			return out
+		end)(),
+		rebirths = pd.rebirths or 0,
+		rebirthMul = Shared.rebirthMul(pd.rebirths or 0),
+		towerFloor = pd.towerFloor or 0,
+		mode = pd.mode or "battle",
 	}
 end
 
@@ -7795,6 +8592,652 @@ Core.arena = {
 }
 
 print("[PalaceDefense] 10_PvPArena 시작 — 1v1 결투장 (전투력·등급·상대 3명·대결 연출)")
+]]></ProtectedString>
+			</Properties>
+		</Item>
+		<Item class="Script" referent="RBX00000000000000000000000000000035">
+			<Properties>
+				<string name="Name">11_WorldBossRaid</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  11_WorldBossRaid  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "11_WorldBossRaid"  (10 뒤)
+
+  V9 규모 확장 · 리텐션
+    · 광장 로비 ↔ 전투 스테이지 — 인플레이스 전환 + SUBPLACE_ID 텔레포트 훅(발행 후 사용)
+    · 광장 1위 황금 동상 — OrderedDataStore 순위표 + 3D 동상 리그 + 머리 위 BillboardGui
+    · 월드 보스 레이드 — 매시 정각 · 서버 공용 보스 HP · 피해 순위 · 1~3위 신화 보물상자
+    · 환생 · 100층 시련의 탑 · 주간 한정 소환 · 거래소 · 친구 초대 (Core V9 함수가 계산)
+  저장은 05_Persistence 가 buildSave/applySave 로 함께 기록한다.
+  Studio(오프라인)에서도 저장 실패만 삼키고 라이드는 그대로 돈다.
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local DataStoreService = game:GetService("DataStoreService")
+local TeleportService = game:GetService("TeleportService")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local V9 = Core.getRemote(Shared.REMOTES.V9)
+local IS_STUDIO = RunService:IsStudio()
+
+-- ---------------------------------------------------------------- 저장소 (없어도 동작)
+local SnapStore, PointStore, BossStore
+do
+	local ok1, s1 = pcall(function() return DataStoreService:GetDataStore("PalaceArenaSnap") end)
+	if ok1 then SnapStore = s1 end
+	local ok2, s2 = pcall(function() return DataStoreService:GetOrderedDataStore("PalaceArenaPoints") end)
+	if ok2 then PointStore = s2 end
+	local ok3, s3 = pcall(function() return DataStoreService:GetDataStore("PalaceWorldBoss") end)
+	if ok3 then BossStore = s3 end
+end
+
+-- ---------------------------------------------------------------- 상태
+Core.v9 = Core.v9 or {}
+Core.v9.mode = Core.v9.mode or "battle"        -- "plaza" | "battle"
+Core.v9.raid = Core.v9.raid or {
+	phase = "idle", hp = 0, maxHp = 0, cycle = -1, t = 0,
+	damage = {},       -- [player] = 숫자
+	rankList = {},
+	lastResult = nil,
+	seed = 0,
+}
+Core.v9.statue = Core.v9.statue or { name = "-", power = 0, userId = 0, deck = {}, updatedAt = 0 }
+Core.v9.statueBoard = Core.v9.statueBoard or {}
+
+local function notify(player, text, kind)
+	Core.notify(player, text, kind)
+end
+
+-- ---------------------------------------------------------------- 광장 모드 전환
+-- 인플레이스 전환이 기본. 발행 후 Shared.PLAZA.SUBPLACE_ID 를 채우면 TeleportService 로 보낸다.
+local function placeOf(pos)
+	return CFrame.new(pos.x, pos.y + 2.6, pos.z)
+end
+
+local function setMode(player, mode)
+	if mode ~= "plaza" and mode ~= "battle" then mode = "battle" end
+	Core.v9.mode = mode
+	local pd = Core.getData(player)
+	if pd then pd.mode = mode end
+	local char = player.Character
+	if char then
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local pos = (mode == "plaza") and Shared.PLAZA.spawn or Shared.PLAZA.battleSpawn
+			hrp.CFrame = placeOf(pos)
+		end
+	end
+	if mode == "plaza" then
+		notify(player, "광장 로비로 이동했습니다 · 황금 동상 · 거래소 · 월드 보스", "gold")
+	else
+		notify(player, "전투 스테이지로 복귀했습니다 · 웨이브 방어 재개", "info")
+	end
+	return mode
+end
+Core.setMode = setMode
+
+-- SUBPLACE_ID 가 있으면 하위 플레이스로 텔레포트 (실패해도 인플레이스로 계속)
+local function tryTeleportSubplace(player)
+	local sub = tonumber(Shared.PLAZA.SUBPLACE_ID) or 0
+	if sub <= 0 then return false end
+	local ok = pcall(function()
+		TeleportService:Teleport(sub, player)
+	end)
+	return ok
+end
+Core.tryTeleportSubplace = tryTeleportSubplace
+
+-- ---------------------------------------------------------------- 3D 황금 동상
+local statueFolder, statueGui, statueTitle, statueSub, statueDeck
+local function buildStatue()
+	local old = workspace:FindFirstChild("PalaceGoldenStatue")
+	if old then old:Destroy() end
+	local folder = Instance.new("Folder")
+	folder.Name = "PalaceGoldenStatue"
+	folder.Parent = workspace
+	local base = Shared.PLAZA.statue
+
+	local function part(name, size, offset, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Size = size
+		p.Position = Vector3.new(base.x + offset.X, base.y + offset.Y, base.z + offset.Z)
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		if shape then p.Shape = shape end
+		p.Parent = folder
+		return p
+	end
+
+	part("Pedestal1", Vector3.new(26, 2, 26), Vector3.new(0, 1, 0), Color3.fromRGB(44, 38, 30), Enum.Material.Slate)
+	part("Pedestal2", Vector3.new(20, 2, 20), Vector3.new(0, 3, 0), Color3.fromRGB(193, 143, 44), Enum.Material.Metal)
+	part("Pedestal3", Vector3.new(15, 2, 15), Vector3.new(0, 5, 0), Color3.fromRGB(240, 192, 82), Enum.Material.Foil)
+	local body = part("Body", Vector3.new(9, 16, 9), Vector3.new(0, 14, 0), Color3.fromRGB(240, 192, 82), Enum.Material.Foil)
+	part("Shoulder", Vector3.new(15, 4, 6), Vector3.new(0, 21, 0), Color3.fromRGB(240, 192, 82), Enum.Material.Foil)
+	local head = part("Head", Vector3.new(5, 5, 5), Vector3.new(0, 25, 0), Color3.fromRGB(245, 205, 96), Enum.Material.Foil, Enum.PartType.Ball)
+	part("Crown", Vector3.new(6, 3, 6), Vector3.new(0, 28, 0), Color3.new(1, 0.85, 0.3), Enum.Material.Neon)
+	part("Sword", Vector3.new(1, 18, 1), Vector3.new(6, 18, 1), Color3.fromRGB(220, 190, 110), Enum.Material.Metal)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 205, 110)
+	light.Range = 40
+	light.Brightness = 2.4
+	light.Parent = body
+
+	-- 머리 위 명판 (이름 · 순위 · 전투력 · 덱 · 장비)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "StatuePlaque"
+	billboard.Size = UDim2.new(0, 300, 0, 110)
+	billboard.StudsOffset = Vector3.new(0, 12, 0)
+	billboard.AlwaysOnTop = true
+	billboard.Parent = head
+
+	local plate = Instance.new("Frame")
+	plate.Size = UDim2.new(1, 0, 1, 0)
+	plate.BackgroundColor3 = Color3.fromRGB(24, 18, 10)
+	plate.BackgroundTransparency = 0.12
+	plate.BorderSizePixel = 0
+	plate.Parent = billboard
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = plate
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 214, 110)
+	stroke.Thickness = 2
+	stroke.Parent = plate
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, -12, 0, 30)
+	title.Position = UDim2.new(0, 6, 0, 4)
+	title.Font = Enum.Font.GothamBlack
+	title.TextScaled = false
+	title.TextSize = 20
+	title.TextColor3 = Color3.fromRGB(255, 226, 160)
+	title.Text = Shared.STATUE.titleKo
+	title.Parent = plate
+
+	local sub = Instance.new("TextLabel")
+	sub.BackgroundTransparency = 1
+	sub.Size = UDim2.new(1, -12, 0, 26)
+	sub.Position = UDim2.new(0, 6, 0, 34)
+	sub.Font = Enum.Font.GothamBold
+	sub.TextSize = 16
+	sub.TextColor3 = Color3.fromRGB(255, 255, 255)
+	sub.Text = "-"
+	sub.Parent = plate
+
+	local deck = Instance.new("TextLabel")
+	deck.BackgroundTransparency = 1
+	deck.Size = UDim2.new(1, -12, 0, 40)
+	deck.Position = UDim2.new(0, 6, 0, 62)
+	deck.Font = Enum.Font.Gotham
+	deck.TextSize = 13
+	deck.TextWrapped = true
+	deck.TextColor3 = Color3.fromRGB(210, 230, 255)
+	deck.Text = ""
+	deck.Parent = plate
+
+	statueFolder = folder
+	statueGui = billboard
+	statueTitle = title
+	statueSub = sub
+	statueDeck = deck
+	return folder
+end
+Core.buildStatue = buildStatue
+
+local function refreshStatueLabels()
+	if not statueSub then return end
+	local st = Core.v9.statue or {}
+	local lang = "ko"
+	statueTitle.Text = (st.userId and st.userId > 0) and Shared.STATUE.titleKo or ("👑 " .. Shared.STATUE.titleKo)
+	statueSub.Text = string.format("%s · ⚔️ %d", tostring(st.name or "-"), tonumber(st.power) or 0)
+	local icons = {}
+	for _, entry in ipairs(st.deck or {}) do
+		local id = type(entry) == "table" and entry.id or entry
+		local hero = Shared.HERO_BY_ID[id]
+		if hero then icons[#icons + 1] = hero.icon end
+	end
+	statueDeck.Text = (#icons > 0 and table.concat(icons, "  ") or "-")
+end
+
+-- 순위표에서 1위를 읽어 동상을 갱신한다 (실패하면 접속자 중 최고 전투력)
+local function refreshChampion()
+	local best = nil
+	if PointStore and SnapStore then
+		local ok, pages = pcall(function() return PointStore:GetSortedAsync(false, 5) end)
+		if ok and pages then
+			local ok2, page = pcall(function() return pages:GetCurrentPage() end)
+			if ok2 and type(page) == "table" then
+				for _, entry in ipairs(page) do
+					local key = "u_" .. tostring(entry.key)
+					local ok3, snap = pcall(function() return SnapStore:GetAsync(key) end)
+					if ok3 and type(snap) == "table" then
+						best = { name = snap.name or "?", power = tonumber(snap.power) or 0,
+							userId = tonumber(entry.key) or 0, deck = snap.deck or {} }
+						break
+					end
+				end
+			end
+		end
+	end
+	if not best then
+		-- 접속자 중 최고 전투력으로 대신한다
+		for _, player in ipairs(Players:GetPlayers()) do
+			local pd = Core.getData(player)
+			if pd then
+				local gear = Core.gearOf(pd)
+				local power = Shared.arenaPower(pd.deck, pd.cards, gear.equipped, pd.rank)
+				if not best or power > best.power then
+					best = { name = player.Name, power = power, userId = player.UserId, deck = pd.deck or {} }
+				end
+			end
+		end
+	end
+	if best then
+		best.updatedAt = os.time()
+		Core.v9.statue = best
+		refreshStatueLabels()
+		V9:FireAllClients({ kind = "statue", statue = best })
+	end
+	return best
+end
+Core.v9RefreshChampion = refreshChampion
+
+-- ---------------------------------------------------------------- 광장 포탈 · 성문 비콘
+local function buildPortal()
+	local old = workspace:FindFirstChild("PalaceBossPortal")
+	if old then old:Destroy() end
+	local folder = Instance.new("Folder")
+	folder.Name = "PalaceBossPortal"
+	folder.Parent = workspace
+	local base = Shared.PLAZA.portal
+	local ring = Instance.new("Part")
+	ring.Name = "PortalRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.Size = Vector3.new(1.2, 16, 16)
+	ring.CFrame = CFrame.new(base.x, base.y + 9, base.z) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Color = Color3.fromRGB(155, 80, 255)
+	ring.Material = Enum.Material.Neon
+	ring.Transparency = 0.15
+	ring.Parent = folder
+	local core = Instance.new("Part")
+	core.Name = "PortalCore"
+	core.Shape = Enum.PartType.Ball
+	core.Anchored = true
+	core.CanCollide = false
+	core.Size = Vector3.new(13, 13, 13)
+	core.CFrame = CFrame.new(base.x, base.y + 9, base.z)
+	core.Color = Color3.fromRGB(80, 20, 140)
+	core.Material = Enum.Material.ForceField
+	core.Transparency = 0.35
+	core.Parent = folder
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(160, 90, 255)
+	light.Range = 34
+	light.Brightness = 3
+	light.Parent = core
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.new(0, 240, 0, 54)
+	gui.StudsOffset = Vector3.new(0, 10, 0)
+	gui.AlwaysOnTop = true
+	gui.Parent = core
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 20
+	label.TextColor3 = Color3.fromRGB(224, 200, 255)
+	label.Text = "👹 " .. "월드 보스"
+	label.Parent = gui
+	return folder
+end
+Core.buildPortal = buildPortal
+
+local function buildGateBeacons()
+	local old = workspace:FindFirstChild("PalaceGateBeacons")
+	if old then old:Destroy() end
+	local folder = Instance.new("Folder")
+	folder.Name = "PalaceGateBeacons"
+	folder.Parent = workspace
+	for i, route in ipairs(Shared.ROUTES or {}) do
+		local start = route[1]
+		local arrow = Instance.new("Part")
+		arrow.Name = "GateBeacon" .. i
+		arrow.Anchored = true
+		arrow.CanCollide = false
+		arrow.Size = Vector3.new(7, 0.6, 14)
+		arrow.Color = Color3.fromRGB(255, 60, 40)
+		arrow.Material = Enum.Material.Neon
+		arrow.Transparency = 0.25
+		arrow.CFrame = CFrame.new(start[1], (start[3] or 0) + 0.8, start[2] + 10)
+		arrow.Parent = folder
+	end
+	return folder
+end
+Core.buildGateBeacons = buildGateBeacons
+
+-- ---------------------------------------------------------------- 월드 보스 레이드
+local function bossName()
+	local cyc = Shared.bossCycleAt(os.time())
+	local nm = Shared.bossName(cyc)
+	return nm, cyc
+end
+
+local function dpsOf(pd)
+	if not pd then return Shared.WORLD_BOSS.DPS_BASE end
+	local gear = Core.gearOf(pd)
+	local power = Shared.arenaPower(pd.deck, pd.cards, gear.equipped, pd.rank)
+	local dps = power * Shared.WORLD_BOSS.DPS_PER_POWER * Shared.rebirthMul(pd.rebirths or 0)
+	return math.max(Shared.WORLD_BOSS.DPS_BASE, math.floor(dps))
+end
+
+local function startRaid()
+	local raid = Core.v9.raid
+	if raid.phase == "live" then return false end
+	local nm, cyc = bossName()
+	local total = 0
+	for _, player in ipairs(Players:GetPlayers()) do total = total + dpsOf(Core.getData(player)) end
+	if total <= 0 then total = Shared.WORLD_BOSS.DPS_BASE * 8 end
+	raid.phase = "live"
+	raid.cycle = cyc
+	raid.bossKo = nm.ko
+	raid.bossEn = nm.en
+	raid.t = 0
+	raid.damage = {}
+	raid.rankList = {}
+	raid.lastResult = nil
+	raid.seed = os.time() % 999983
+	-- 15~25인 규모의 AI 동맹 피해를 함께 계산한다
+	local allies = Shared.WORLD_BOSS.ALLY_MIN + (raid.seed % (Shared.WORLD_BOSS.ALLY_MAX - Shared.WORLD_BOSS.ALLY_MIN + 1))
+	raid.allies = allies
+	raid.alliedDps = math.floor(total * 1.35)
+	raid.maxHp = math.floor((total + raid.alliedDps) * 30)
+	raid.hp = raid.maxHp
+	for _, player in ipairs(Players:GetPlayers()) do raid.damage[player] = 0 end
+	Core.hooks.banner("월드 보스!", string.format("%s · %d인 레이드", nm.ko, allies + #Players:GetPlayers()), "boss")
+	Core.broadcast("월드 보스 레이드 시작! " .. nm.ko, "gold")
+	V9:FireAllClients({ kind = "raid", state = Core.v9RaidPayload and Core.v9RaidPayload() or { phase = "live" } })
+	return true
+end
+Core.v9StartRaid = startRaid
+
+local function raidPayload()
+	local raid = Core.v9.raid
+	local rows = {}
+	for i = 1, math.min(#(raid.rankList or {}), 5) do
+		local row = raid.rankList[i]
+		rows[#rows + 1] = { place = row.place, name = row.name, dmg = math.floor(row.dmg), me = row.me }
+	end
+	return {
+		phase = raid.phase, hp = math.floor(raid.hp), maxHp = math.floor(raid.maxHp),
+		t = math.floor(raid.t), allies = raid.allies or 0,
+		rows = rows, last = raid.lastResult,
+		bossKo = raid.bossKo or "역병 대왕", bossEn = raid.bossEn or "Plague King",
+		nextSec = Shared.WORLD_BOSS.CYCLE - (os.time() % Shared.WORLD_BOSS.CYCLE),
+	}
+end
+Core.v9RaidPayload = raidPayload
+
+local function finishRaid()
+	local raid = Core.v9.raid
+	if raid.phase ~= "live" then return end
+	local killed = raid.hp <= 0
+	raid.hp = math.max(0, raid.hp)
+	local damages = {}
+	for player, dmg in pairs(raid.damage) do
+		damages[#damages + 1] = { name = player.Name, dmg = dmg, me = false, player = player }
+	end
+	-- AI 동맹 피해(1/n 로 쪼갠 가상 참가자)도 순위에 넣는다
+	local nAllies = raid.allies or 18
+	for i = 1, nAllies do
+		damages[#damages + 1] = { name = "동맹 " .. i, dmg = (raid.alliedDps or 0) * (0.5 + ((i * 37) % 100) / 100), me = false }
+	end
+	local rankList = Shared.bossRank(damages)
+	raid.rankList = rankList
+
+	-- 보상: 접속자 각자 자기 순위 기준
+	for _, row in ipairs(rankList) do
+		local p = row.player
+		if p then
+			local pd = Core.getData(p)
+			if pd then
+				local reward = Shared.bossReward(row.place)
+				pd.jade = math.floor((pd.jade or 0) + reward.jade)
+				pd.money = (pd.money or 0) + reward.gold
+				local rec = Core.arenaRecord and Core.arenaRecord(pd) or pd.arena
+				if rec then rec.points = (tonumber(rec.points) or 0) + (reward.arena or 0) end
+				Core.deckXpAdd(pd, 60)
+				if reward.gear and Core.rollGearDrop then pcall(function() Core.rollGearDrop(pd, "mythic") end) end
+				raid.lastResult = { rank = row.place, of = #rankList, jade = reward.jade,
+					gold = reward.gold, arena = reward.arena or 0, tier = reward.tier, kill = killed,
+					bossKo = raid.bossKo, bossEn = raid.bossEn }
+				notify(p, string.format("월드 보스 %d위 · 옥패 +%d · 금전 +%d", row.place, reward.jade, reward.gold), "gold")
+			end
+		end
+	end
+	if killed then
+		Core.hooks.banner("월드 보스 처치!", (raid.bossKo or "역병 대왕") .. " 격파", "jackpot")
+	end
+	raid.phase = killed and "cleared" or "timeout"
+	raid.t = 0
+	pcall(function()
+		if BossStore then
+			BossStore:SetAsync("cycle_" .. tostring(raid.cycle), {
+				boss = raid.bossKo, hp = raid.hp, maxHp = raid.maxHp, kill = killed,
+				at = os.time(), players = #Players:GetPlayers(),
+			})
+		end
+	end)
+	V9:FireAllClients({ kind = "raid", state = raidPayload() })
+end
+Core.v9FinishRaid = finishRaid
+
+-- 라이드 진행 루프 (서버 전용)
+task.spawn(function()
+	while true do
+		task.wait(1)
+		local raid = Core.v9.raid
+		if raid.phase == "live" then
+			raid.t = raid.t + 1
+			local allied = (raid.alliedDps or 0)
+			local myTotal = 0
+			for player in pairs(raid.damage) do
+				local pd = Core.getData(player)
+				local dps = dpsOf(pd)
+				raid.damage[player] = (raid.damage[player] or 0) + dps
+				myTotal = myTotal + dps
+			end
+			raid.hp = raid.hp - (myTotal + allied)
+			if raid.hp <= 0 or raid.t >= Shared.WORLD_BOSS.TIME then
+				finishRaid()
+			end
+		else
+			-- 매시 정각이면 자동으로 열린다
+			local cyc = Shared.bossCycleAt(os.time())
+			local sec = os.time() % Shared.WORLD_BOSS.CYCLE
+			if cyc ~= raid.cycle and sec < 5 then
+				startRaid()
+			end
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- 원격
+local function pushAll(player)
+	local pd = Core.getData(player)
+	if not pd then return end
+	V9:FireClient(player, { kind = "v9", mode = Core.v9.mode or "battle",
+		statue = Core.v9.statue, raid = raidPayload(),
+		rebirth = { rebirths = pd.rebirths or 0, mul = Core.rebirthMul(pd), tokens = pd.rebirthTokens or 0,
+			need = Shared.REBIRTH.WAVE, wave = Core.world.wave },
+		tower = Core.towerInfo(pd),
+		weekly = Core.weeklyInfo(pd),
+		invite = Core.inviteOf(pd, player.UserId),
+	})
+end
+Core.v9Push = pushAll
+
+V9.OnServerEvent:Connect(function(player, action, arg, arg2)
+	if type(action) ~= "string" then return end
+	local pd = Core.getData(player)
+	if not pd then return end
+
+	if action == "Info" then
+		pushAll(player)
+	elseif action == "Mode" then
+		local mode = tostring(arg or "battle")
+		if mode == "plaza" and tryTeleportSubplace(player) then
+			notify(player, "광장 로비로 텔레포트합니다", "gold")
+		else
+			setMode(player, mode)
+		end
+		pushAll(player)
+	elseif action == "BossJoin" then
+		if Core.v9.raid.phase ~= "live" then startRaid() end
+		Core.v9.raid.damage[player] = Core.v9.raid.damage[player] or 0
+		notify(player, "월드 보스 레이드 참가!", "gold")
+		pushAll(player)
+	elseif action == "Rebirth" then
+		local r = Core.doRebirth(pd, Core.world.wave)
+		if r.ok then
+			Core.hooks.banner("환생!", string.format("환생 %d회 · 영구 공격/금전 x%.2f", r.rebirths, r.mul), "jackpot")
+			notify(player, string.format("환생 %d회 · 공격·금전 x%.2f", r.rebirths, r.mul), "gold")
+			if r.unlockedSlot5 then notify(player, "황금 5번째 칸 해금!", "gold") end
+		elseif r.reason == "wave" then
+			notify(player, string.format("%d웨이브부터 환생할 수 있습니다", r.need), "warn")
+		else
+			notify(player, "지금은 환생할 수 없습니다", "warn")
+		end
+		pushAll(player)
+	elseif action == "TowerFight" then
+		local r = Core.towerFight(pd)
+		if r.ok and r.win then
+			notify(player, string.format("시련의 탑 %d층 돌파! 옥패 +%d", r.floor, r.reward.jade), "gold")
+			Core.hooks.banner("시련의 탑", string.format("%d층 돌파", r.floor), "rank")
+		elseif r.ok then
+			notify(player, string.format("전투력 부족 — 요구 ⚔️%d / 현재 ⚔️%d", r.need, r.power), "warn")
+		else
+			notify(player, "이미 100층을 정복했습니다", "gold")
+		end
+		pushAll(player)
+	elseif action == "Weekly" then
+		local r = Core.weeklySummon(pd, tonumber(arg) or 1)
+		if r.ok then
+			if r.got then
+				local hero = Shared.HERO_BY_ID[r.heroId]
+				Core.hooks.banner("한정 신화 강림!", hero and hero.ko or r.heroId, "jackpot")
+				notify(player, "한정 신화 위인 획득! " .. (hero and hero.ko or ""), "gold")
+			else
+				notify(player, string.format("한정 소환 · 조각 %d · 천장 %d/%d", r.shards, r.pity, Shared.WEEKLY.PITY), "info")
+			end
+		else
+			notify(player, string.format("옥패가 부족합니다 (%d)", r.need or 0), "warn")
+		end
+		pushAll(player)
+	elseif action == "TradeBuy" then
+		local listing = nil
+		local list = Core.tradeMarket(os.time() // 86400)
+		for _, row in ipairs(list) do if row.id == tostring(arg or "") then listing = row end end
+		if not listing then
+			-- 남의 매물 id 도 받아들인다 (클라이언트가 목록을 들고 있다)
+			local kind = tostring(arg or ""):sub(1, 1)
+			if kind == "g" or kind == "s" then
+				local itemId = tostring(arg2 or "")
+				listing = { id = tostring(arg), kind = (kind == "g") and "gear" or "shard", itemId = itemId,
+					qty = 1, price = (kind == "g") and 340 or 70 }
+			end
+		end
+		local r = Core.tradeBuy(pd, listing, arg)
+		if r.ok then notify(player, string.format("거래 성사 · 옥패 -%d", r.price), "gold")
+		elseif r.reason == "jade" then notify(player, "옥패가 부족합니다", "warn")
+		else notify(player, "이미 팔린 매물입니다", "warn") end
+		pushAll(player)
+	elseif action == "TradeSell" then
+		local r = Core.tradeSell(pd, tostring(arg or "gear"), tostring(arg2 or ""))
+		if r.ok then notify(player, string.format("판매 완료 · 옥패 +%d", r.price), "gold")
+		else notify(player, "팔 수 없습니다", "warn") end
+		pushAll(player)
+	elseif action == "InviteRedeem" then
+		local own = Core.inviteOf(pd, player.UserId).code
+		local r = Core.redeemInvite(pd, tostring(arg or ""), own)
+		if r.ok then notify(player, string.format("친구 초대 코드 사용! 옥패 +%d", Shared.INVITE.JADE), "gold")
+		elseif r.reason == "used" then notify(player, "이미 사용한 코드입니다", "warn")
+		elseif r.reason == "self" then notify(player, "내 코드는 사용할 수 없습니다", "warn")
+		else notify(player, "코드 형식이 올바르지 않습니다", "warn") end
+		pushAll(player)
+	elseif action == "HeroAdvance" then
+		local r = Core.heroAdvance(pd, tostring(arg or ""))
+		if r.ok then
+			local hero = Shared.HERO_BY_ID[r.id]
+			Core.hooks.banner(r.tier.n .. "차 전직!", (hero and hero.ko or r.id) .. " · " .. r.tier.ko, "rank")
+			notify(player, string.format("%s → %s", hero and hero.ko or r.id, r.tier.ko), "gold")
+		elseif r.reason == "level" then
+			notify(player, string.format("Lv.%d 부터 전직할 수 있습니다", r.need), "warn")
+		else
+			notify(player, "최종 전직입니다", "gold")
+		end
+		pushAll(player)
+	elseif action == "TradeList" then
+		local rows = {}
+		for _, row in ipairs(Core.tradeMarket(os.time() // 86400)) do
+			local name = "?"
+			if row.kind == "gear" then
+				local it = Shared.GEAR_BY_ID and Shared.GEAR_BY_ID[row.itemId]
+				name = it and it.ko or row.itemId
+			else
+				local hero = Shared.HERO_BY_ID and Shared.HERO_BY_ID[row.itemId]
+				name = hero and (hero.ko .. " 조각") or row.itemId
+			end
+			rows[#rows + 1] = { id = row.id, itemId = row.itemId, kind = row.kind, price = row.price,
+				name = name, qty = row.qty or 1, sold = pd.marketBought and pd.marketBought[row.id] or false }
+		end
+		V9:FireClient(player, { kind = "market", list = rows })
+	elseif action == "Statue" then
+		refreshChampion()
+		pushAll(player)
+	end
+end)
+
+-- ---------------------------------------------------------------- 접속 · 주기 갱신
+local function onAdded(player)
+	task.spawn(function()
+		for _ = 1, 100 do
+			if Core.playerData[player] then break end
+			task.wait(0.1)
+		end
+		if not player.Parent then return end
+		Core.syncPassFlags(Core.getData(player))
+		pushAll(player)
+	end)
+end
+Players.PlayerAdded:Connect(onAdded)
+for _, p in ipairs(Players:GetPlayers()) do onAdded(p) end
+
+-- 동상 · 순위표 갱신 루프
+task.spawn(function()
+	while true do
+		task.wait(30)
+		pcall(refreshChampion)
+	end
+end)
+
+buildStatue()
+refreshStatueLabels()
+buildPortal()
+pcall(buildGateBeacons)
+task.spawn(function()
+	task.wait(3)
+	pcall(refreshChampion)
+end)
+
+print("[PalaceDefense] 11_WorldBossRaid 시작 — 광장 로비·황금 동상·월드 보스 (Studio: " .. tostring(IS_STUDIO) .. ")")
 ]]></ProtectedString>
 			</Properties>
 		</Item>
@@ -8611,24 +10054,31 @@ local function renderShopModal()
 			end)
 		end
 
-		-- 게임패스
+		-- V9: 기간제 이용권 (1일 / 7일 · 남은 시간 표시)
 		index = index + 1
 		local head2 = buildRow(index, 24)
 		head2.BackgroundTransparency = 1
-		label(head2, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), T("shop.passes"), UI.gold, 16)
+		label(head2, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), "⏳ " .. T("v9.pass"), UI.gold, 16)
 		for _, item in ipairs(shopData.passes or {}) do
 			index = index + 1
-			local row = buildRow(index, 74)
-			label(row, "Icon", UDim2.new(0, 8, 0, 22), UDim2.new(0, 44, 0, 32), item.icon or "👑", UI.text, 26)
-			label(row, "Name", UDim2.new(0, 58, 0, 6), UDim2.new(1, -170, 0, 26), nameOf(item), UI.gold, 20)
-			label(row, "Desc", UDim2.new(0, 58, 0, 34), UDim2.new(1, -170, 0, 34), descOf(item), UI.dim, 14)
-			if item.owned then
-				local tag = button(row, "Owned", UDim2.new(1, -110, 0, 20), UDim2.new(0, 100, 0, 34), T("shop.owned"), Color3.fromRGB(46, 78, 60), nil)
-				tag.TextColor3 = UI.jade
-			else
-				local btnText = item.sandbox and T("shop.test") or T("shop.buy")
-				button(row, "Buy", UDim2.new(1, -110, 0, 20), UDim2.new(0, 100, 0, 34), btnText, UI.goldDark, function()
-					MON:FireServer("BuyPass", item.key)
+			local row = buildRow(index, 96)
+			label(row, "Icon", UDim2.new(0, 8, 0, 30), UDim2.new(0, 44, 0, 32), item.icon or "👑", UI.text, 26)
+			label(row, "Name", UDim2.new(0, 58, 0, 4), UDim2.new(1, -20, 0, 24), nameOf(item), UI.gold, 19)
+			label(row, "Desc", UDim2.new(0, 58, 0, 28), UDim2.new(1, -20, 0, 20), descOf(item), UI.dim, 14)
+			local leftText = item.leftText
+			if lang == "en" then leftText = item.leftTextEn end
+			label(row, "Left", UDim2.new(0, 58, 0, 48), UDim2.new(1, -20, 0, 18),
+				item.owned and T("v9.passLeft", tostring(leftText or "")) or T("v9.passNone"),
+				item.owned and UI.jade or UI.dim, 13)
+			index = index + 1
+			local row2 = buildRow(index, 36)
+			for tIndex, tier in ipairs(item.tiers or {}) do
+				local hours = tier.hours
+				local label2 = (hours == 24) and ("🌙 " .. T("v9.pass") .. " 1일 · 💠" .. tostring(tier.jade))
+					or ("🌞 " .. T("v9.pass") .. " 7일 · 💠" .. tostring(tier.jade))
+				local x = (tIndex == 1) and UDim2.new(0, 6, 0, 2) or UDim2.new(0.52, 0, 0, 2)
+				button(row2, "Buy" .. tostring(tIndex), x, UDim2.new(0.48, -6, 0, 30), label2, UI.goldDark, function()
+					MON:FireServer("BuyProduct", tier.key)
 				end)
 			end
 		end
@@ -8866,7 +10316,14 @@ local function renderDeckTab(index)
 		label(row, "Icon", UDim2.new(0, 8, 0, 9), UDim2.new(0, 38, 0, 34), c and c.icon or "＋", c and UI.text or UI.dim, 22)
 		label(row, "Name", UDim2.new(0, 50, 0, 7), UDim2.new(1, -160, 0, 22), c and cardName(c) or "-", c and UI.text or UI.dim, 16)
 		if c then
-			label(row, "Mul", UDim2.new(0, 50, 0, 29), UDim2.new(1, -160, 0, 18), T("deck.stat", c.mul), UI.jade, 12)
+			-- V9: 위인 레벨 · 1~5차 전직 배지
+			local hj = (prog.heroJobs or {})[c.id]
+			local jobText = ""
+			if hj then
+				jobText = string.format(" · Lv.%d %s", hj.lv or 1, (lang == "en") and (hj.en or "") or (hj.ko or ""))
+			end
+			label(row, "Mul", UDim2.new(0, 50, 0, 29), UDim2.new(1, -160, 0, 18),
+				T("deck.stat", c.mul) .. jobText, UI.jade, 12)
 			button(row, "Off", UDim2.new(1, -110, 0, 11), UDim2.new(0, 100, 0, 30), T("deck.unequip"), UI.bg2, function()
 				PROG:FireServer("Unequip", c.id)
 			end)
@@ -9306,7 +10763,28 @@ function renderLobbyModal()
 		{ id = "shop", text = T("shop.tabShop") },
 		{ id = "gacha", text = T("shop.tabGacha") },
 	})
-	if lobbyTab == "deck" then
+	-- V9 탭 줄 (광장 · 월드 보스 · 시련의 탑 · 거래소 · 한정)
+	index = index + 1
+	index = tabRow(index, {
+		{ id = "plaza", text = "🏛 " .. T("v9.plaza") },
+		{ id = "boss", text = "👹 " .. T("v9.boss") },
+		{ id = "tower", text = "🗼 " .. T("v9.tower") },
+		{ id = "trade", text = "🤝 " .. T("v9.trade") },
+		{ id = "weekly", text = "🎴 " .. T("v9.weekly") },
+	})
+	if lobbyTab == "plaza" then
+		renderV9PlazaTab(index)
+	elseif lobbyTab == "boss" then
+		v9fire("Info")
+		renderV9BossTab(index)
+	elseif lobbyTab == "tower" then
+		renderV9TowerTab(index)
+	elseif lobbyTab == "trade" then
+		v9fire("TradeList")
+		renderV9TradeTab(index)
+	elseif lobbyTab == "weekly" then
+		renderV9WeeklyTab(index)
+	elseif lobbyTab == "deck" then
 		renderDeckTab(index)
 	elseif lobbyTab == "gear" then
 		renderGearTab(index)
@@ -9713,6 +11191,366 @@ RunService.Heartbeat:Connect(function(dt)
 			skillBtn.BackgroundColor3 = Color3.fromRGB(104, 74, 132)
 		else
 			skillBtn.Text = skillName .. "\n" .. T("hud.sec", tostring(math.ceil(skillCdShown)))
+		end
+	end
+end)
+
+-- ================================================================ V9 클라이언트
+-- 확정 HUD(상단 슬림 필 · 좌하단 미니맵 · 중앙 HP/MP · 우하단 원형 스킬) + 서랍
+-- 광장/전투 모드 · 월드 보스 · 시련의 탑 · 거래소 · 한정 소환 · 위인 전직
+local V9REMOTE = nil
+local V9 = {}
+do
+	local ok, remote = pcall(function() return ReplicatedStorage:WaitForChild("PalaceV9") end)
+	if ok then V9REMOTE = remote end
+end
+V9.state = { mode = "battle", statue = nil, raid = nil, tower = nil, weekly = nil, invite = nil, rebirth = nil }
+
+if V9REMOTE then
+	V9REMOTE.OnClientEvent:Connect(function(payload)
+		if type(payload) ~= "table" then return end
+		if payload.kind == "v9" then
+			V9.state.mode = payload.mode or V9.state.mode
+			V9.state.statue = payload.statue or V9.state.statue
+			V9.state.raid = payload.raid or V9.state.raid
+			V9.state.tower = payload.tower or V9.state.tower
+			V9.state.weekly = payload.weekly or V9.state.weekly
+			V9.state.invite = payload.invite or V9.state.invite
+			V9.state.rebirth = payload.rebirth or V9.state.rebirth
+			if modal.Visible and modalMode == "lobby" then renderLobbyModal() end
+		elseif payload.kind == "raid" then
+			V9.state.raid = payload.state or V9.state.raid
+			if modal.Visible and modalMode == "lobby" and lobbyTab == "boss" then renderLobbyModal() end
+		elseif payload.kind == "statue" then
+			V9.state.statue = payload.statue
+		elseif payload.kind == "market" then
+			V9.state.market = payload.list
+			if modal.Visible and modalMode == "lobby" and lobbyTab == "trade" then renderLobbyModal() end
+		end
+	end)
+end
+
+local function v9fire(action, arg, arg2)
+	if not V9REMOTE then return end
+	V9REMOTE:FireServer(action, arg, arg2)
+end
+
+-- ---------------------------------------------------------------- 확정 HUD
+local clean = Instance.new("ScreenGui")
+clean.Name = "PalaceCleanHUD"
+clean.ResetOnSpawn = false
+clean.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+clean.DisplayOrder = 18
+clean.Parent = playerGui
+
+-- 기존 상단 바·좌우 열은 숨기고 새 레이아웃만 쓴다
+top.Visible = false
+left.Visible = false
+right.Visible = false
+
+local function pill(parent, name, pos, size, text, color, size2)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.BackgroundColor3 = color or Color3.fromRGB(12, 16, 30)
+	b.BackgroundTransparency = 0.12
+	b.BorderSizePixel = 0
+	b.AutoButtonColor = true
+	b.Position = pos
+	b.Size = size
+	b.Font = Enum.Font.GothamBold
+	b.Text = text or ""
+	b.TextColor3 = UI.text
+	b.TextSize = size2 or 15
+	b.Parent = parent
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = b
+	local s = Instance.new("UIStroke")
+	s.Color = UI.gold
+	s.Transparency = 0.55
+	s.Thickness = 1.2
+	s.Parent = b
+	return b
+end
+
+-- ① 상단 슬림 필: WAVE · Gold · Jade · ☰
+local topPill = pill(clean, "TopPill", UDim2.new(0.5, -180, 0, 10), UDim2.new(0, 360, 0, 42), "", Color3.fromRGB(10, 12, 22))
+topPill.Text = ""
+local pillWave = label(topPill, "Wave", UDim2.new(0, 14, 0, 0), UDim2.new(0, 96, 1, 0), "WAVE 1", UI.text, 20)
+local pillMoney = label(topPill, "Money", UDim2.new(0, 112, 0, 0), UDim2.new(0, 96, 1, 0), "🪙 0", UI.gold, 18)
+local pillJade = label(topPill, "Jade", UDim2.new(0, 206, 0, 0), UDim2.new(0, 78, 1, 0), "💠 0", UI.jade, 18)
+local menuBtn = pill(topPill, "Menu", UDim2.new(1, -44, 0, 6), UDim2.new(0, 32, 0, 30), "☰", Color3.fromRGB(48, 38, 22), 18)
+menuBtn.UIStroke.Color = UI.gold
+
+-- ② 좌하단 미니맵 (성문 4곳 · 적/아군 수)
+local minimap = frame(clean, "MiniMap", UDim2.new(0, 16, 1, -300), UDim2.new(0, 150, 0, 150), Color3.fromRGB(8, 12, 10), 0.12)
+glass(minimap, 12, UI.gold, 1.2)
+label(minimap, "N", UDim2.new(1, -22, 0, 4), UDim2.new(0, 18, 0, 18), "N", UI.gold, 14)
+local gateDots = {}
+local gatePos = {
+	{ x = 0.5, y = 0.88, id = "gate" },
+	{ x = 0.86, y = 0.62, id = "east" },
+	{ x = 0.14, y = 0.62, id = "west" },
+	{ x = 0.5, y = 0.12, id = "north" },
+}
+for i, g in ipairs(gatePos) do
+	local dot = frame(minimap, "Gate" .. i, UDim2.new(g.x, -9, g.y, -9), UDim2.new(0, 18, 0, 18), Color3.fromRGB(255, 70, 50), 0.15)
+	corner(dot, 9)
+	gateDots[g.id] = dot
+end
+local mapInfo = label(minimap, "Info", UDim2.new(0, 6, 0.5, -10), UDim2.new(1, -12, 0, 20), "", UI.dim, 13)
+
+-- ③ 하단 중앙: HP · MP · 포션 · 자동 전투
+local bottom = frame(clean, "BottomBar", UDim2.new(0.5, -150, 1, -96), UDim2.new(0, 300, 0, 86), UI.bg, 1)
+bottom.BackgroundTransparency = 1
+local hpTrack = frame(bottom, "HpTrack", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 18), Color3.fromRGB(14, 10, 12), 0.1)
+corner(hpTrack, 9)
+local hpFill2 = frame(hpTrack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(226, 60, 66), 0.05)
+corner(hpFill2, 9)
+local hpLabel = label(hpTrack, "Text", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "1000 / 1000", UI.text, 14)
+local mpTrack = frame(bottom, "MpTrack", UDim2.new(0, 0, 0, 22), UDim2.new(1, 0, 0, 18), Color3.fromRGB(8, 12, 20), 0.1)
+corner(mpTrack, 9)
+local mpFill = frame(mpTrack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(56, 150, 246), 0.05)
+corner(mpFill, 9)
+local mpLabel = label(mpTrack, "Text", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "120 / 120", UI.text, 14)
+
+local autoBtn2 = pill(bottom, "Auto", UDim2.new(0, 96, 0, 46), UDim2.new(0, 106, 0, 30), "⟳ " .. T("hud.auto"), Color3.fromRGB(16, 24, 40), 14)
+autoBtn2.MouseButton1Click:Connect(function()
+	PROG:FireServer("Auto", (not prog.autoSkip))
+end)
+local menuBtn2 = pill(bottom, "Menu2", UDim2.new(0, 208, 0, 46), UDim2.new(0, 86, 0, 30), "☰ " .. "메뉴", Color3.fromRGB(34, 26, 16), 14)
+menuBtn2.UIStroke.Color = UI.gold
+
+-- ④ 우하단 원형 스킬 버튼
+local cluster = frame(clean, "Cluster", UDim2.new(1, -196, 1, -186), UDim2.new(0, 186, 0, 176), UI.bg, 1)
+cluster.BackgroundTransparency = 1
+local function circle(name, pos, size, text, color, cb, size2)
+	local b = pill(cluster, name, pos, size, text, color, size2 or 18)
+	b.UIStroke.Thickness = 2
+	b.MouseButton1Click:Connect(function()
+		local ok2, err = pcall(cb)
+		if not ok2 then warn("[PalaceHUD] " .. tostring(err)) end
+	end)
+	return b
+end
+local heroCircle = circle("Hero", UDim2.new(1, -72, 0, 0), UDim2.new(0, 68, 0, 68), "🏛️", Color3.fromRGB(90, 62, 18), function()
+	PROG:FireServer("HeroBurst")
+end, 26)
+local rankCircle = circle("Rank", UDim2.new(1, -142, 0, 14), UDim2.new(0, 52, 0, 52), "⚡", Color3.fromRGB(16, 62, 90), function()
+	ACTION:FireServer("Skill")
+end, 22)
+rankCircle.UIStroke.Color = UI.neon
+local buildCircle = circle("Build", UDim2.new(1, -56, 0, 110), UDim2.new(0, 50, 0, 50), "🏗️", Color3.fromRGB(70, 50, 26), function()
+	openModal("build")
+end, 20)
+local shopCircle = circle("Shop", UDim2.new(1, -146, 0, 96), UDim2.new(0, 50, 0, 50), "💎", Color3.fromRGB(30, 52, 92), function()
+	openShopModal("shop")
+end, 20)
+local waveCircle = circle("Wave", UDim2.new(1, -110, 0, 54), UDim2.new(0, 52, 0, 52), "▶", Color3.fromRGB(110, 34, 30), function()
+	ACTION:FireServer("WaveStart")
+end, 20)
+
+-- ⑤ 서랍 (☰) — 구역 워프 · 조명 · 언어 · 모드 · V9 바로가기
+local drawer = frame(clean, "Drawer", UDim2.new(1, 0, 0, 0), UDim2.new(0, 250, 1, 0), Color3.fromRGB(10, 12, 20), 0.04)
+drawer.Visible = false
+local drawerList = Instance.new("UIListLayout")
+drawerList.Padding = UDim.new(0, 5)
+drawerList.SortOrder = Enum.SortOrder.LayoutOrder
+drawerList.Parent = drawer
+local dOrder = 0
+local function drawerBtn(text, color, cb)
+	dOrder = dOrder + 1
+	local b = button(drawer, "Dr" .. dOrder, UDim2.new(0, 0, 0, 0), UDim2.new(1, -12, 0, 34), text, color, cb)
+	b.LayoutOrder = dOrder
+	local t = b:FindFirstChildOfClass("TextLabel")
+	return b
+end
+local function toggleDrawer()
+	drawer.Visible = not drawer.Visible
+end
+menuBtn.MouseButton1Click:Connect(toggleDrawer)
+menuBtn2.MouseButton1Click:Connect(toggleDrawer)
+
+local modePill = drawerBtn("🏛 " .. T("v9.plaza") .. " / ⚔ " .. T("v9.battle"), Color3.fromRGB(30, 46, 66), function()
+	v9fire("Mode", (V9.state.mode == "plaza") and "battle" or "plaza")
+end)
+for _, zone in ipairs(Shared.ZONES) do
+	drawerBtn(Shared.zoneName(zone.id, lang), UI.bg2, function() warpTo(zone.id) end)
+end
+local speedDrawer = drawerBtn(T("hud.speed"), Color3.fromRGB(70, 58, 44), function()
+	PROG:FireServer("Speed", ((prog.speed or 1) < 2))
+end)
+local langDrawer = drawerBtn(T("hud.langTo"), Color3.fromRGB(44, 62, 58), function() setLang(lang == "en" and "ko" or "en") end)
+drawerBtn("👹 " .. T("v9.boss"), Color3.fromRGB(50, 24, 60), function() openLobbyModal("boss") end)
+drawerBtn("🗼 " .. T("v9.tower"), Color3.fromRGB(44, 34, 20), function() openLobbyModal("tower") end)
+drawerBtn("🤝 " .. T("v9.trade"), Color3.fromRGB(34, 40, 26), function() openLobbyModal("trade") end)
+drawerBtn("🎴 " .. T("v9.weekly"), Color3.fromRGB(52, 20, 46), function() openLobbyModal("weekly") end)
+
+-- ---------------------------------------------------------------- HUD 갱신
+local hudClock = 0
+RunService.Heartbeat:Connect(function(dt)
+	hudClock = hudClock + dt
+	if hudClock < 0.2 then return end
+	hudClock = 0
+	local hpPct = 0
+	if (state.throneMax or 0) > 0 then
+		hpPct = math.clamp((state.throne or 0) / state.throneMax, 0, 1)
+	end
+	hpFill2.Size = UDim2.new(hpPct, 0, 1, 0)
+	hpLabel.Text = string.format("%d / %d", math.floor(state.throne or 0), math.floor(state.throneMax or 0))
+	mpFill.Size = UDim2.new(0, 0, 1, 0)   -- Roblox 판은 신분 스킬 쿨다운으로 대신 표시
+	local cd = math.max(0, tonumber(state.skillCd) or 0)
+	mpLabel.Text = (cd > 0) and string.format("%s %ds", Shared.skillName(tonumber(state.rank) or 0, lang), math.ceil(cd))
+		or Shared.skillName(tonumber(state.rank) or 0, lang)
+	pillWave.Text = string.format("WAVE %d", tonumber(state.wave) or 0)
+	pillMoney.Text = "🪙 " .. tostring(math.floor(state.money or 0))
+	pillJade.Text = "💠 " .. tostring(math.floor(state.jade or 0))
+	autoBtn2.Text = (prog.autoSkip and "⟳ " or "⟳ ") .. T("hud.auto") .. (prog.autoSkip and " ON" or " OFF")
+	autoBtn2.BackgroundColor3 = prog.autoSkip and Color3.fromRGB(40, 88, 96) or Color3.fromRGB(16, 24, 40)
+	local best = nil
+	local foes = tonumber(state.foes or state.enemies or 0) or 0
+	local allies = tonumber(state.units or 0) or 0
+	mapInfo.Text = string.format("☠ %d   🛡 %d", foes, allies)
+	for id, dot in pairs(gateDots) do
+		dot.BackgroundColor3 = (foes > 0) and Color3.fromRGB(255, 70, 50) or Color3.fromRGB(120, 70, 60)
+		dot.BackgroundTransparency = (foes > 0) and 0.1 or 0.5
+	end
+	local heroCd = tonumber(prog.heroBurstCd) or 0
+	heroCircle.Text = (heroCd > 0) and ("🏛️ " .. math.ceil(heroCd) .. "s") or "🏛️"
+	heroCircle.BackgroundColor3 = (heroCd > 0) and Color3.fromRGB(52, 44, 30) or Color3.fromRGB(90, 62, 18)
+	speedDrawer.Text = T("hud.speed") .. ((prog.speed or 1) > 1 and " ON" or " OFF")
+	modePill.Text = (V9.state.mode == "plaza")
+		and ("🏛 " .. T("v9.plaza") .. " · ▶ " .. T("v9.battle"))
+		or ("⚔ " .. T("v9.battle") .. " · ▶ " .. T("v9.plaza"))
+end)
+
+-- ---------------------------------------------------------------- V9 로비 탭
+function renderV9PlazaTab(index)
+	index = index + 1
+	local row = buildRow(index, 150)
+	local st = V9.state.statue or { name = "-", power = 0, deck = {} }
+	label(row, "Title", UDim2.new(0, 10, 0, 6), UDim2.new(1, -20, 0, 24), "👑 " .. T("v9.statue"), UI.gold, 18)
+	label(row, "Name", UDim2.new(0, 10, 0, 30), UDim2.new(1, -20, 0, 22),
+		tostring(st.name or "-") .. " · ⚔️ " .. tostring(st.power or 0), UI.text, 16)
+	local icons = {}
+	for _, entry in ipairs(st.deck or {}) do
+		local id = type(entry) == "table" and entry.id or entry
+		local hero = Shared.HERO_BY_ID[id]
+		if hero then icons[#icons + 1] = hero.icon end
+	end
+	label(row, "Deck", UDim2.new(0, 10, 0, 54), UDim2.new(1, -20, 0, 22), table.concat(icons, "  "), UI.dim, 16)
+	index = index + 1
+	local row2 = buildRow(index, 44)
+	button(row2, "Battle", UDim2.new(0, 6, 0, 6), UDim2.new(0.48, -8, 0, 32), "▶ " .. T("v9.battle"), UI.goldDark, function()
+		v9fire("Mode", "battle")
+	end)
+	button(row2, "Plaza", UDim2.new(0.52, 0, 0, 6), UDim2.new(0.48, -6, 0, 32), "🏛 " .. T("v9.plaza"), UI.bg2, function()
+		v9fire("Mode", "plaza")
+	end)
+	return index
+end
+
+function renderV9BossTab(index)
+	index = index + 1
+	local raid = V9.state.raid or { phase = "idle", hp = 0, maxHp = 1, rows = {} }
+	local row = buildRow(index, 96)
+	local name = (lang == "en" and raid.bossEn) or raid.bossKo or "역병 대왕"
+	label(row, "Boss", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 24), "👹 " .. name, UI.gold, 18)
+	label(row, "State", UDim2.new(0, 10, 0, 28), UDim2.new(1, -20, 0, 20),
+		string.format("%s · %d/%d", tostring(raid.phase), math.floor(raid.hp or 0), math.floor(raid.maxHp or 1)), UI.dim, 14)
+	local pct = 0
+	if (raid.maxHp or 0) > 0 then pct = math.clamp((raid.hp or 0) / raid.maxHp, 0, 1) end
+	local bar = frame(row, "Bar", UDim2.new(0, 10, 0, 54), UDim2.new(1, -20, 0, 16), UI.bg2, 0.1)
+	corner(bar, 8)
+	local fill = frame(bar, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(pct, 0, 1, 0), Color3.fromRGB(190, 90, 255), 0.05)
+	corner(fill, 8)
+	index = index + 1
+	local row2 = buildRow(index, 40)
+	button(row2, "Join", UDim2.new(0, 6, 0, 4), UDim2.new(1, -12, 0, 32), "👹 " .. T("v9.boss") .. " 참가", UI.goldDark, function()
+		v9fire("BossJoin")
+	end)
+	for i = 1, math.min(#(raid.rows or {}), 5) do
+		index = index + 1
+		local entry = raid.rows[i]
+		local line = buildRow(index, 30)
+		label(line, "Rank", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22),
+			string.format("%d. %s  %d", entry.place or i, tostring(entry.name or ""), math.floor(entry.dmg or 0)), UI.text, 14)
+	end
+	return index
+end
+
+function renderV9TowerTab(index)
+	index = index + 1
+	local t = V9.state.tower or { cleared = 0, best = 0, next = 1, req = 0, power = 0, max = 100 }
+	local row = buildRow(index, 96)
+	label(row, "Tower", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 24), "🗼 " .. T("v9.tower"), UI.gold, 18)
+	label(row, "Info", UDim2.new(0, 10, 0, 30), UDim2.new(1, -20, 0, 20),
+		string.format("%d/%d층 · 요구 ⚔️%d · 현재 ⚔️%d", t.cleared or 0, t.max or 100, t.req or 0, t.power or 0), UI.dim, 14)
+	label(row, "Best", UDim2.new(0, 10, 0, 52), UDim2.new(1, -20, 0, 20),
+		string.format("최고 %d층 · 보상 💠%d", t.best or 0, t.jade or 0), UI.dim, 13)
+	index = index + 1
+	local row2 = buildRow(index, 40)
+	button(row2, "Fight", UDim2.new(0, 6, 0, 4), UDim2.new(1, -12, 0, 32), "▶ " .. T("v9.tower") .. " 도전", UI.goldDark, function()
+		v9fire("TowerFight")
+	end)
+	return index
+end
+
+function renderV9TradeTab(index)
+	index = index + 1
+	local row = buildRow(index, 30)
+	label(row, "Head", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22), "🤝 " .. T("v9.trade"), UI.gold, 17)
+	local market = V9.state.market or {}
+	if #market == 0 then
+		index = index + 1
+		local r0 = buildRow(index, 30)
+		label(r0, "Empty", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22), "-", UI.dim, 14)
+	end
+	for i = 1, math.min(#market, 6) do
+		index = index + 1
+		local item = market[i]
+		local row2 = buildRow(index, 40)
+		label(row2, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(0.6, -14, 0, 20),
+			tostring(item.name or item.id or ""), UI.text, 14)
+		label(row2, "Price", UDim2.new(0.6, 0, 0, 4), UDim2.new(0.2, 0, 0, 20), "💠" .. tostring(item.price or 0), UI.jade, 14)
+		local id = item.id
+		local itemId = item.itemId
+		button(row2, "Buy", UDim2.new(0.8, 0, 0, 4), UDim2.new(0.2, -6, 0, 30), "구매", UI.goldDark, function()
+			v9fire("TradeBuy", id, itemId)
+		end)
+	end
+	return index
+end
+
+function renderV9WeeklyTab(index)
+	index = index + 1
+	local w = V9.state.weekly or { pity = 0, limit = 40 }
+	local hero = w.hero or Shared.WEEKLY_HEROES[1]
+	local row = buildRow(index, 96)
+	label(row, "Hero", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 26),
+		hero.icon .. " " .. ((lang == "en") and hero.en or hero.ko), UI.gold, 18)
+	label(row, "Pity", UDim2.new(0, 10, 0, 32), UDim2.new(1, -20, 0, 20),
+		string.format("%s %d/%d · %s", T("v9.weekly"), w.pity or 0, w.limit or 40,
+			(w.owned and "✅") or ("조각 " .. tostring(w.shards or 0))), UI.dim, 14)
+	label(row, "Desc", UDim2.new(0, 10, 0, 56), UDim2.new(1, -20, 0, 34),
+		(lang == "en") and hero.den or hero.dko, UI.dim, 13)
+	index = index + 1
+	local row2 = buildRow(index, 40)
+	button(row2, "One", UDim2.new(0, 6, 0, 4), UDim2.new(0.48, -8, 0, 32), "1회 · 💠80", UI.goldDark, function()
+		v9fire("Weekly", 1)
+	end)
+	button(row2, "Ten", UDim2.new(0.52, 0, 0, 4), UDim2.new(0.48, -6, 0, 32), "10회 · 💠720", UI.bg2, function()
+		v9fire("Weekly", 10)
+	end)
+	return index
+end
+
+-- 요청 받은 거래 목록을 서버에서 받아 온다 (없으면 빈 목록으로 그린다)
+task.spawn(function()
+	while true do
+		task.wait(120)
+		if not V9.state.market and V9REMOTE then
+			V9REMOTE:FireServer("TradeList")
 		end
 	end
 end)

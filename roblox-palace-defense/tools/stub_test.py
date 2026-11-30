@@ -35,11 +35,31 @@ local function newInstance(cls)
 end
 Instance.new = function(cls) return newInstance(cls) end
 
-Random = { new = function() return { NextInteger = function(_, a, b) return a end } end }
+Random = { new = function(seed)
+  local state = (tonumber(seed) or 1) % 2147483647
+  if state <= 0 then state = state + 2147483646 end
+  local rng = {}
+  function rng:NextInteger(a, b)
+    state = (state * 16807) % 2147483647
+    local r = (state - 1) / 2147483646
+    return math.floor(a + (b - a + 1) * r)
+  end
+  function rng:NextNumber(a, b)
+    state = (state * 16807) % 2147483647
+    local r = (state - 1) / 2147483646
+    return r
+  end
+  return rng
+end }
 Color3 = {}
 Color3.fromRGB = function(r, g, b) return { r = r, g = g, b = b } end
-Enum = { Material = { Neon = "Neon" }, PartType = { Cylinder = "Cylinder", Ball = "Ball" },
+Color3.new = function(r, g, b) return { r = r, g = g, b = b } end
+Enum = { Material = { Neon = "Neon", Slate = "Slate", Metal = "Metal", Foil = "Foil", ForceField = "ForceField", SmoothPlastic = "SmoothPlastic" },
+  PartType = { Cylinder = "Cylinder", Ball = "Ball", Block = "Block" },
+  Font = { GothamBlack = "GothamBlack", GothamBold = "GothamBold", Gotham = "Gotham" },
   ProductPurchaseDecision = { PurchaseGranted = "granted", NotProcessedYet = "not_processed" } }
+UDim = { new = function(a, b) return { a = a, b = b } end }
+UDim2 = { new = function(a, b, c, d) return { a = a, b = b, c = c, d = d } end }
 
 local function vec(x, y, z)
   local v = { X = x or 0, Y = y or 0, Z = z or 0 }
@@ -93,6 +113,7 @@ end
 local DataStoreService = { GetDataStore = function(_, name) return makeStore(name) end }
 
 local RunService = { IsStudio = function() return true end }
+workspace = newInstance("Workspace")
 local MarketplaceService = {
   UserOwnsGamePassAsync = function() return false end,
   PromptProductPurchase = function() end,
@@ -141,6 +162,172 @@ local function makeModel(x, y, z, scale)
     children = {}, PrimaryPart = { Name = "Root" }, attributes = {}, Parent = { Name = "Units" } }, Model)
 end
 _G.makeModel = makeModel
+"""
+
+V9_TEST = r"""
+local Shared = require("Shared")
+local Core = require("Core")
+
+local results = {}
+local function check(name, pass, detail)
+  results[#results + 1] = { name = name, pass = pass and true or false, detail = detail or "" }
+end
+
+check("v9.version", Shared.VERSION == "9.0", Shared.VERSION)
+
+-- 1) 광장 / 전투 모드 · SUBPLACE 훅
+check("v9.plazaSpawn", Shared.PLAZA and Shared.PLAZA.spawn.z == 302 and Shared.PLAZA.battleSpawn.z == 445,
+  tostring(Shared.PLAZA and Shared.PLAZA.spawn.z))
+check("v9.subplaceHook", Shared.PLAZA.SUBPLACE_ID == 0, tostring(Shared.PLAZA.SUBPLACE_ID))
+check("v9.modes", #Shared.MODES == 2 and Shared.MODES[1].id == "plaza" and Shared.MODES[2].id == "battle", "")
+
+-- 2) 월드 보스
+check("v9.bossCycle", Shared.bossCycleAt(3600 * 5 + 10) == 5, tostring(Shared.bossCycleAt(3600 * 5 + 10)))
+local nm1 = Shared.bossName(0)
+local nm2 = Shared.bossName(1)
+check("v9.bossNames", nm1.ko == "역병 대왕" and nm2.ko == "왜구 함대" and nm1.en == "Plague King", nm1.ko .. "/" .. nm2.ko)
+local r1 = Shared.bossReward(1)
+local r2 = Shared.bossReward(2)
+local r5 = Shared.bossReward(5)
+local r30 = Shared.bossReward(30)
+check("v9.bossRewardTop", r1.tier == "mythic" and r1.jade == 300 and r1.gear == true, tostring(r1.jade))
+check("v9.bossRewardMid", r2.tier == "jade" and r5.tier == "arena" and r30.jade == 60, tostring(r5.jade))
+local rank = Shared.bossRank({ { name = "A", dmg = 10 }, { name = "B", dmg = 90, me = true }, { name = "C", dmg = 40 } })
+check("v9.bossRank", rank[1].name == "B" and Shared.myPlace(rank) == 1 and rank[3].name == "A", rank[1].name)
+
+-- 3) 환생
+check("v9.rebirthMul", math.abs(Shared.rebirthMul(4) - 2.0) < 1e-9, tostring(Shared.rebirthMul(4)))
+local owner1 = { UserId = 501, Name = "환생테스터" }
+local pd1 = Core.getData(owner1)
+pd1.slot5 = false
+Core.world.wave = 10
+local bad = Core.doRebirth(pd1, 10)
+check("v9.rebirthLocked", bad.ok == false and bad.reason == "wave", tostring(bad.reason))
+Core.world.wave = 31
+pd1.money = 9999
+local rb = Core.doRebirth(pd1, 31)
+check("v9.rebirthOk", rb.ok == true and rb.rebirths == 1 and math.abs(rb.mul - 1.25) < 1e-9, tostring(rb.mul))
+check("v9.rebirthTokens", rb.tokens == 3 and pd1.rebirthTokens == 3, tostring(rb.tokens))
+check("v9.rebirthSlot5", rb.unlockedSlot5 == true and pd1.slot5 == true, tostring(pd1.slot5))
+check("v9.rebirthReset", pd1.money == Shared.CFG.START_MONEY and Core.world.wave == 0, tostring(pd1.money))
+check("v9.rebirthGainMul", Core.gainMul(pd1) >= 1.25, tostring(Core.gainMul(pd1)))
+
+-- 4) 시련의 탑
+check("v9.towerReq", Shared.towerReq(1) == 170 and Shared.towerReq(100) > Shared.towerReq(50), tostring(Shared.towerReq(100)))
+local pdT = Core.getData({ UserId = 502, Name = "탑테스터" })
+local t0 = Core.towerInfo(pdT)
+check("v9.towerStart", t0.cleared == 0 and t0.next == 1 and t0.max == 100, tostring(t0.req))
+local tf = Core.towerFight(pdT)
+check("v9.towerFight", tf.ok == true and ((tf.win == true and pdT.towerFloor == 1) or (tf.win == false and pdT.towerFloor == 0)), tostring(tf.win))
+pdT.towerFloor = 99
+local tBig = Core.towerInfo(pdT)
+check("v9.towerGate", tBig.req > t0.req and tBig.maxed == false, tostring(tBig.req))
+pdT.towerFloor = 100
+local tMax = Core.towerInfo(pdT)
+check("v9.towerMax", tMax.maxed == true and Core.towerFight(pdT).reason == "max", tostring(tMax.cleared))
+
+-- 5) 주간 한정
+local wk = Shared.weeklyHero(1735689600)
+local wk2 = Shared.weeklyHero(1735689600 + Shared.WEEKLY.WEEK)
+check("v9.weeklyRotate", wk.id ~= wk2.id and wk.tier == "mythic", wk.id .. "/" .. wk2.id)
+local pdW = Core.getData({ UserId = 503, Name = "한정테스터" })
+pdW.jade = 5000
+local wInfo = Core.weeklyInfo(pdW)
+check("v9.weeklyInfo", wInfo.limit == 40 and wInfo.cost == 80 and wInfo.nextSec > 0, tostring(wInfo.limit))
+local wSum = Core.weeklySummon(pdW, 10)
+check("v9.weeklySummon", wSum.ok == true and wSum.count == 10 and wSum.cost == 720, tostring(wSum.cost))
+local got = false
+for _ = 1, 4 do
+  local r = Core.weeklySummon(pdW, 10)
+  if r.got then got = true end
+end
+check("v9.weeklyPity", got == true and pdW.limited[wInfo.hero.id] == true, tostring(pdW.weekPity))
+check("v9.weeklyLimitedAtk", Core.limitedAtk(pdW) > 0, tostring(Core.limitedAtk(pdW)))
+
+-- 6) 거래소
+local market = Core.tradeMarket(20260101)
+check("v9.tradeListings", #market == 6 and market[1].kind == "gear" and market[4].kind == "shard", tostring(#market))
+local pdM = Core.getData({ UserId = 504, Name = "거래테스터" })
+pdM.jade = 3000
+local buy = Core.tradeBuy(pdM, market[1], market[1].id)
+check("v9.tradeBuy", buy.ok == true and buy.price == market[1].price, tostring(buy.price))
+local again = Core.tradeBuy(pdM, market[1], market[1].id)
+check("v9.tradeSold", again.ok == false and again.reason == "sold", tostring(again.reason))
+Core.grantGear(pdM, "iron_sword", true)
+local sell = Core.tradeSell(pdM, "gear", "iron_sword")
+check("v9.tradeSell", sell.ok == true and sell.price > 0, tostring(sell.price))
+pdM.jade = 0
+local poor = Core.tradeBuy(pdM, market[2], market[2].id)
+check("v9.tradeNoJade", poor.ok == false and poor.reason == "jade", tostring(poor.reason))
+
+-- 7) 친구 초대
+local code = Shared.inviteCode(777)
+check("v9.inviteCode", Shared.validInviteCode(code) and code ~= Shared.inviteCode(778), code)
+check("v9.inviteBonus", math.abs(Shared.inviteBonus(2) - 1.30) < 1e-9, tostring(Shared.inviteBonus(2)))
+local pdI = Core.getData({ UserId = 505, Name = "초대테스터" })
+local own = Core.inviteOf(pdI, 505)
+local red = Core.redeemInvite(pdI, "INVITE-QWER", own.code)
+check("v9.inviteRedeem", red.ok == true and pdI.inviteFriends == 1 and red.jade >= Shared.INVITE.JADE, tostring(red.jade))
+local selfRed = Core.redeemInvite(pdI, own.code, own.code)
+check("v9.inviteSelf", selfRed.ok == false and selfRed.reason == "self", tostring(selfRed.reason))
+local dupRed = Core.redeemInvite(pdI, "INVITE-QWER", own.code)
+check("v9.inviteUsed", dupRed.ok == false and dupRed.reason == "used", tostring(dupRed.reason))
+
+-- 8) 기간제 이용권
+local pdP = Core.getData({ UserId = 506, Name = "이용권테스터" })
+local g1 = Core.passGrant(pdP, "speed", 24, 1000000)
+check("v9.pass1d", g1.ok == true and g1.left == 24 * 3600 and g1.expiresAt == 1000000 + 86400, tostring(g1.left))
+local g2 = Core.passGrant(pdP, "speed", 24, 1000000)
+check("v9.passExtend", g2.left == 48 * 3600, tostring(g2.left))
+check("v9.passActive", Core.passActive(pdP, "speed", 1000000 + 3600) == true
+  and Core.passActive(pdP, "speed", 1000000 + 60 * 3600) == false, "")
+check("v9.passLabel", Core.passLabel(23 * 3600 * 1000 + 1800000, "ko") == "23시간 30분"
+  and Core.passLabel(6 * 86400 * 1000 + 23 * 3600 * 1000, "en") == "6d 23h",
+  Core.passLabel(23 * 3600 * 1000 + 1800000, "ko"))
+Core.syncPassFlags(pdP, 1000000)
+check("v9.passFlags", pdP.passFlags.speed == 1, tostring(pdP.passFlags.speed))
+local gOld = Core.passGrant(pdP, "nope", 24)
+check("v9.passUnknown", gOld.ok == false and gOld.reason == "unknown", tostring(gOld.reason))
+
+-- 9) 위인 레벨 · 1~5차 전직
+local pdH = Core.getData({ UserId = 507, Name = "전직테스터" })
+Core.heroXpAdd(pdH, "h_yisunsin", 900)
+check("v9.heroLevel", Core.heroLevel(pdH, "h_yisunsin") >= 10, tostring(Core.heroLevel(pdH, "h_yisunsin")))
+local early = Core.heroAdvance(pdH, "h_yisunsin")
+check("v9.heroAdvance", early.ok == true and early.job == 1 and math.abs(early.mul - 1.12) < 1e-9, tostring(early.job))
+check("v9.heroJobLabel", Shared.heroJobLabel(1, "ko") == "[1차 장수]" and Shared.heroJobLabel(1, "en") == "[Tier 1 General]",
+  Shared.heroJobLabel(1, "ko"))
+check("v9.heroMulJob", math.abs(Shared.heroMul("h_yisunsin", false, 1) - (Shared.HERO_BY_ID.h_yisunsin.mul * 1.12)) < 1e-9,
+  tostring(Shared.heroMul("h_yisunsin", false, 1)))
+Core.heroXpAdd(pdH, "h_yisunsin", 95000)
+local chain = {}
+for _ = 1, 5 do chain[#chain + 1] = Core.heroAdvance(pdH, "h_yisunsin") end
+check("v9.heroJobMax", Core.heroJob(pdH, "h_yisunsin") == 5 and chain[#chain].ok == false, tostring(Core.heroJob(pdH, "h_yisunsin")))
+check("v9.heroNext", Shared.heroNextTier(5) == nil and Shared.heroNextTier(0).lv == 10, "")
+local pdD = Core.getData({ UserId = 508, Name = "덱경험치" })
+pdD.deck = { "h_militia" }
+local add = Core.deckXpAdd(pdD, 120)
+check("v9.deckXp", add == 1 and Core.heroRec(pdD, "h_militia").xp == 120, tostring(add))
+
+-- 10) 저장본
+local snap = Core.buildSave(pdP, {})
+check("v9.saveVersion", snap.saveVersion == 9 and snap.passes ~= nil and snap.heroes ~= nil, tostring(snap.saveVersion))
+check("v9.saveRebirth", snap.rebirths == (pdP.rebirths or 0) and snap.towerFloor == (pdP.towerFloor or 0), "")
+local pdZ = Core.newData()
+Core.v9ApplyFrom(pdZ, { rebirths = 3, towerFloor = 12, towerBest = 15, passes = { speed = { expiresAt = 9999999999, hours = 24 } },
+  heroes = { h_eulji = { xp = 5000, job = 2 } }, inviteFriends = 2 })
+check("v9.applyFields", pdZ.rebirths == 3 and pdZ.towerFloor == 12 and pdZ.inviteFriends == 2, tostring(pdZ.rebirths))
+check("v9.applyPass", Core.passActive(pdZ, "speed", 1000) == true, "")
+check("v9.applyHero", Core.heroJob(pdZ, "h_eulji") == 2 and Core.heroLevel(pdZ, "h_eulji") > 20, tostring(Core.heroLevel(pdZ, "h_eulji")))
+
+-- 11) 동상 · 라이드 보조
+local board = { { name = "가", power = 100 }, { name = "나", power = 900 }, { name = "다", power = 400 } }
+table.sort(board, function(a, b) return a.power > b.power end)
+check("v9.statueTop", board[1].name == "나", board[1].name)
+check("v9.raidHelpers", Core.v9StartRaid ~= nil and Core.v9FinishRaid ~= nil and Core.v9RaidPayload ~= nil
+  and Core.setMode ~= nil and Core.buildStatue ~= nil, "")
+
+return results
 """
 
 MERGE_TEST = r"""
@@ -364,12 +551,16 @@ local unknown = M.processReceipt({ PurchaseId = "rcpt-2", PlayerId = 4242, Produ
 check("monetize.receiptUnknown", unknown == Enum.ProductPurchaseDecision.NotProcessedYet, tostring(unknown))
 Shared.DEV_PRODUCTS.Jade100.id = 0
 
--- 5) 게임패스 해금 → 왕실 후원 +25%, 중복 해금 거부
+-- 5) V9: 영구 게임패스 → 7일 기간제 이용권 (왕실 후원 +25%)
+local beforeGain = Core.gainMul(pd)
 M.unlockPass(player, "VIPRoyal")
-check("monetize.passRoyal", pd.passes.VIPRoyal == true and pd.royalBonus == 0.25, tostring(pd.royalBonus))
-check("monetize.passGain", math.abs(Core.gainMul(pd) - 1.25) < 1e-6, tostring(Core.gainMul(pd)))
-local again = M.unlockPass(player, "VIPRoyal")
-check("monetize.passDuplicate", again == false, tostring(again))
+check("monetize.passRoyal", Core.passActive(pd, "royal") and Core.passLeft(pd, "royal") > 160 * 3600,
+  tostring(Core.passLeft(pd, "royal")))
+check("monetize.passGain", math.abs(Core.gainMul(pd) - beforeGain * 1.25) < 1e-6, tostring(Core.gainMul(pd)))
+local leftOnce = Core.passLeft(pd, "royal")
+M.unlockPass(player, "VIPRoyal")
+check("monetize.passRenew", Core.passLeft(pd, "royal") > leftOnce + 160 * 3600,
+  tostring(Core.passLeft(pd, "royal")))
 
 -- 6) 소환 1회 — 옥패 차감 · 결과 1개 · 천장 +1
 pd.jade = 200
@@ -415,7 +606,12 @@ check("gacha.notEnough", #sent[#sent].results == 0 and pd.jade == 10, tostring(p
 local shop = M.shopPayload(player)
 check("shop.payloadLists", #shop.products == 4 and #shop.passes == 5, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
 check("shop.studioFlag", shop.studio == true, tostring(shop.studio))
-check("shop.passOwned", shop.passes[2].owned == true, tostring(shop.passes[2].key))
+local royalRow = nil
+for _, row in ipairs(shop.passes) do if row.key == "royal" then royalRow = row end end
+check("shop.passOwned", royalRow ~= nil and royalRow.owned == true and royalRow.leftText ~= nil,
+  royalRow and tostring(royalRow.key) or "none")
+check("shop.passTiers", royalRow ~= nil and #royalRow.tiers == 2 and royalRow.tiers[1].hours == 24
+  and royalRow.tiers[2].hours == 168, royalRow and tostring(#royalRow.tiers) or "none")
 check("shop.localized", shop.products[1].nameEn == "100 Jade" and shop.products[1].name == "옥패 100",
   shop.products[1].name .. "/" .. shop.products[1].nameEn)
 
@@ -430,7 +626,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) V5 공용 표 (사파리판과 같은 수치)
-check("v5.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
+check("v5.version", Shared.VERSION == "9.0", tostring(Shared.VERSION))
 check("v5.heroes", #Shared.HEROES >= 12, tostring(#Shared.HEROES))
 check("v5.heroPool", #Shared.heroPoolOf("legendary") >= 3 and #Shared.heroPoolOf("common") >= 3, "")
 check("v5.heroMul", math.abs(Shared.heroMul("h_dragon", false) - 1.75) < 1e-6
@@ -536,7 +732,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) 장비 표 (사파리판과 같은 15종 · 4칸 · 5등급)
-check("v6.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
+check("v6.version", Shared.VERSION == "9.0", tostring(Shared.VERSION))
 check("v6.gearCount", #Shared.GEAR == 18, tostring(#Shared.GEAR))
 check("v6.gearSlots", #Shared.GEAR_SLOTS == 4 and Shared.GEAR_SLOTS[1] == "weapon" and Shared.GEAR_SLOTS[4] == "aura",
   table.concat(Shared.GEAR_SLOTS, ","))
@@ -648,7 +844,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) 버전 · 결투장 등급 5단계
-check("v7.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
+check("v7.version", Shared.VERSION == "9.0", tostring(Shared.VERSION))
 check("v7.tiers", #Shared.ARENA_TIERS == 5 and Shared.ARENA_TIERS[1].ko == "훈련병"
   and Shared.ARENA_TIERS[5].ko == "어사대장" and Shared.ARENA_TIERS[5].en == "Inspector Marshal", tostring(#Shared.ARENA_TIERS))
 check("v7.tierIndex", Shared.arenaTierIndex(0) == 0 and Shared.arenaTierIndex(249) == 0
@@ -812,7 +1008,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) 버전 · 덱 4+1
-check("v8.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
+check("v8.version", Shared.VERSION == "9.0", tostring(Shared.VERSION))
 check("v8.slots", Shared.DECK_SLOT_BASE == 4 and Shared.DECK_SLOT_MAX == 5, tostring(Shared.DECK_SLOT_MAX))
 check("v8.slot5Default", Shared.deckSlotCount({}) == 4 and Shared.deckSlotCount({ slot5 = true }) == 5, "")
 
@@ -971,7 +1167,7 @@ check("v8.duelNewSkills", (seen.hunmin or 0) + (seen.hwarang or 0) + (seen.tange
 -- 9) 저장 · 복원 (slot5)
 arenaPd.slot5 = true
 local snap2 = Core.buildSave(arenaPd, {})
-check("v8.saveSlot5", snap2.slot5 == true and snap2.saveVersion == 8, tostring(snap2.slot5))
+check("v8.saveSlot5", snap2.slot5 == true and snap2.saveVersion == 9, tostring(snap2.slot5))
 local restored = Core.newData()
 Core.applySave(restored, snap2)
 check("v8.restoreSlot5", restored.slot5 == true, tostring(restored.slot5))
@@ -1088,6 +1284,19 @@ def main():
         print("FAIL 09_Progression does not load:", exc)
         return 1
 
+    # 11: V9 광장/동상/월드 보스 (workspace · DataStore 스텁 위에서 로드)
+    wb_src = open(os.path.join(ROOT, "ServerScriptService/11_WorldBossRaid.server.lua"), encoding="utf-8").read()
+    wb_body = wb_src.replace(
+        'local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))',
+        'local Shared = require("Shared")').replace(
+        'local Core = require(script.Parent:WaitForChild("PalaceCore"))',
+        'local Core = require("Core")')
+    try:
+        lua.execute("(function()\n" + wb_body + "\nend)();")
+    except LuaError as exc:
+        print("FAIL 11_WorldBossRaid does not load:", exc)
+        return 1
+
     # 10: V7 결투장 (전투력 · 상대 · 서버 대결 · 보상)
     arena_src = open(os.path.join(ROOT, "ServerScriptService/10_PvPArena.server.lua"), encoding="utf-8").read()
     arena_body = arena_src.replace(
@@ -1102,6 +1311,7 @@ def main():
         return 1
 
     progress = lua.execute(PROGRESS_TEST)
+    v9res = lua.execute(V9_TEST)
     v8res = lua.execute(V8_TEST)
     v6res = lua.execute(V6_TEST)
     v7res = lua.execute(V7_TEST)
@@ -1114,7 +1324,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, progress, v6res, v7res, v8res, extra, monetize, results):
+    for block in (i18n, progress, v6res, v7res, v8res, v9res, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

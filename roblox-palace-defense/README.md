@@ -1,3 +1,29 @@
+# 🏯 궁궐 신분상승 디펜스 — Roblox V9
+
+V8(위인 8인·인연 시너지·황금 5번째 칸·전용 장비·각성) 위에 **V9 규모 확장·리텐션**을 얹었다.
+`PalaceShared.VERSION = "9.0"`.
+
+## V9에 추가된 것
+| 영역 | 내용 | 파일 |
+|---|---|---|
+| 광장 로비 ↔ 전투 스테이지 | 인플레이스 전환 + `Shared.PLAZA.SUBPLACE_ID` 텔레포트 훅(발행 후 사용) | `11_WorldBossRaid` |
+| 월드 보스 레이드 | 매시 정각 · 서버 공용 보스 HP · 피해 순위 · 1~3위 신화 보물상자 · DataStore 기록 | `11_WorldBossRaid` |
+| 광장 1위 황금 동상 | OrderedDataStore/스냅샷 → 3D 동상 + 머리 위 명판(이름·전투력·덱) | `11_WorldBossRaid` |
+| 환생 | 30웨이브부터 · 영구 ATK/금전 +25% · 토큰 · 황금 5번째 칸 | `PalaceCore` / `PalaceShared` |
+| 시련의 탑 100층 | 요구 전투력 · 층 돌파 보상 · 최고 층 영구 저장 | `PalaceCore` |
+| 주간 한정 신화 | 충무공 각성 이순신 / 광개토대왕 · 천장 40 · 조각 | `PalaceCore` |
+| 거래소 · 친구 초대 | 중복 장비·조각 ↔ 옥패 · INVITE 코드 · +15%/명 | `PalaceCore` |
+| 기간제 이용권 | 영구 게임패스 → **1일/7일 이용권** (Developer Product, `expiresAt` DataStore) | `08_Monetization` |
+| 위인 레벨·전직 | Lv.10/25/45/70/100 → 1~5차 전직 · ATK/HP 배수 · 배지 | `PalaceCore` / `04_PalaceClientHUD` |
+| 확정 HUD | 상단 슬림 필 · 서랍(☰) · 좌하단 미니맵 · 중앙 HP/MP · 우하단 원형 스킬 | `04_PalaceClientHUD` |
+
+## 검증
+```
+python3 tools/luau_check.py          # 12 files, 0 problems
+python3 tools/stub_test.py           # 320/320 passed (V9 40+ 항목 포함)
+python3 tools/build_rbxlx.py --verify # 12 scripts, 0 problems
+```
+
 # 🏯 궁궐 신분상승 디펜스 V8 — Roblox Studio 판 (모던 HUD · 위인 8인 · 인연 시너지 · 황금 5번째 칸 · 전용 장비)
 
 `PalaceShared.VERSION = "8.0"` · 테스트 `tools/stub_test.py` 263 checks

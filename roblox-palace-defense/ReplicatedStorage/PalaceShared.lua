@@ -23,6 +23,7 @@ Shared.REMOTES = {
 	IMPACT = "PalaceImpact",   -- 서버 → 클라이언트 (근거리 화면 진동)
 	BANNER = "PalaceBanner",   -- 서버 → 클라이언트 (화면 중앙 대형 금빛 배너: 승급·잭팟·균열)
 	ARENA = "PalaceArena",     -- V7 클라이언트 ↔ 10_PvPArena (결투장 정보 · 도전 · 대결 연출)
+	V9 = "PalaceV9",           -- V9 클라이언트 ↔ 11_WorldBossRaid (광장 · 동상 · 월드 보스 · 환생 · 탑 · 거래 · 한정 · 초대)
 }
 
 Shared.CFG = {
@@ -419,6 +420,11 @@ Shared.REMOTES.MONETIZE = "PalaceMonetize"   -- 클라이언트 ↔ 08_Monetizat
 
 -- ---------------------------------------------------------------- 게임패스 · 개발자 상품
 -- Creator Hub 에서 발행한 실제 ID 로 아래 id 만 바꾸면 된다. 0 = 아직 미발행 (Studio 테스트 모드)
+-- V9: 영구 게임패스는 기간제 이용권으로 대체되었다 (아래 PASS_CATALOG / DEV_PRODUCTS.Pass_*).
+-- 남아 있는 GAMEPASSES 표는 예전 저장본 호환용이며, 구매하면 7일 이용권으로 지급된다.
+Shared.GAMEPASS_LEGACY_MAP = {
+	DoubleSpeed = "speed", VIPRoyal = "royal", LuckySummon = "lucky", GoldenSlot = "goldenslot",
+}
 Shared.GAMEPASSES = {
 	DoubleSpeed = { id = 0, icon = "🏃", name = "질주 옥새", nameEn = "Swift Seal",
 		desc = "이동 속도 2배 (영구)", descEn = "2x walk speed (permanent)" },
@@ -2063,6 +2069,317 @@ local V8_PHRASES = {
 	{ "용포 도포", "Dragon Robe" },
 }
 for _, pair in ipairs(V8_PHRASES) do
+	table.insert(Shared.PHRASES, pair)
+end
+
+-- ================================================================ V9 : 규모 확장 · 리텐션
+-- 광장 로비 ↔ 전투 스테이지 · 월드 보스 레이드 · 광장 황금 동상 · 환생 · 100층 시련의 탑
+-- 주간 한정 신화 배너 · 거래소 · 친구 초대 · 기간제 이용권(1일/7일) · 위인 레벨/1~5차 전직
+-- 사파리판(palace-world/index.html)의 V9 표와 같은 수치를 쓴다.
+Shared.VERSION = "9.0"
+
+-- ---------------------------------------------------------------- 광장 로비 · 전투 스테이지
+Shared.PLAZA = {
+	spawn = { x = -34, y = 1.5, z = 302 },      -- 광장 로비 입장 지점
+	battleSpawn = { x = 0, y = 1.5, z = 445 },  -- 전투 스테이지(정문)
+	statue = { x = 0, y = 0.4, z = 330 },       -- 황금 동상 자리
+	portal = { x = 74, y = 0.4, z = 352 },      -- 월드 보스 포탈
+	SUBPLACE_ID = 0,                            -- 0 = 같은 플레이스(인플레이스 전환). 발행 후 하위 플레이스 ID 로 바꾸면 TeleportService 로 전환
+}
+Shared.MODES = {
+	{ id = "plaza", ko = "광장 로비", en = "Plaza Lobby" },
+	{ id = "battle", ko = "전투 스테이지", en = "Battle Stage" },
+}
+
+-- ---------------------------------------------------------------- 월드 보스 레이드
+Shared.WORLD_BOSS = {
+	CYCLE = 3600,          -- 매시 정각
+	TIME = 70,             -- 레이드 제한 시간(초)
+	ALLY_MIN = 15,         -- AI 동맹 최소 인원 (총 20~30인 느낌)
+	ALLY_MAX = 25,
+	HP_BASE = 26000,       -- 레이드 HP = (동맹 DPS 합 + 내 DPS) × 지속
+	DPS_BASE = 360,        -- 최소 DPS
+	DPS_PER_POWER = 0.9,   -- 전투력 × 0.9 = 내 DPS
+	NAMES = {
+		{ ko = "역병 대왕", en = "Plague King" },
+		{ ko = "왜구 함대", en = "Waegu Armada" },
+	},
+	REWARDS = {
+		{ rank = 1, tier = "mythic", jade = 300, gold = 6000, arena = 20, gear = true },
+		{ rank = 3, tier = "jade", jade = 200, gold = 3600, arena = 12, gear = false },
+		{ rank = 10, tier = "arena", jade = 120, gold = 1800, arena = 6, gear = false },
+		{ rank = 999, tier = "none", jade = 60, gold = 800, arena = 2, gear = false },
+	},
+}
+function Shared.bossCycleAt(unix)
+	return math.floor((unix or os.time()) / Shared.WORLD_BOSS.CYCLE)
+end
+function Shared.bossName(cycle)
+	local list = Shared.WORLD_BOSS.NAMES
+	return list[(math.abs(cycle or 0) % #list) + 1]
+end
+function Shared.bossReward(rank)
+	local r = math.max(1, math.floor(tonumber(rank) or 1))
+	for _, row in ipairs(Shared.WORLD_BOSS.REWARDS) do
+		if r <= row.rank then return row end
+	end
+	return Shared.WORLD_BOSS.REWARDS[#Shared.WORLD_BOSS.REWARDS]
+end
+-- 피해 목록 → 순위 (내림차순). { { name=, dmg=, me= }, ... }
+function Shared.bossRank(damages)
+	local list = {}
+	for i, d in ipairs(damages or {}) do
+		list[#list + 1] = { index = i, name = d.name, dmg = tonumber(d.dmg) or 0, me = d.me and true or false }
+	end
+	table.sort(list, function(a, b)
+		if a.dmg == b.dmg then return a.index < b.index end
+		return a.dmg > b.dmg
+	end)
+	for i, row in ipairs(list) do row.place = i end
+	return list
+end
+function Shared.myPlace(rankList)
+	for _, row in ipairs(rankList or {}) do
+		if row.me then return row.place end
+	end
+	return 0
+end
+
+-- ---------------------------------------------------------------- 광장 1위 황금 동상
+Shared.STATUE = {
+	titleKo = "광장 1위 · 황금 동상",
+	titleEn = "Plaza #1 · Golden Statue",
+	placeKo = "%d위",
+	placeEn = "#%d",
+	powerKo = "전투력 %d",
+	powerEn = "POWER %d",
+	deckKo = "출전 덱",
+	deckEn = "Deck",
+	gearKo = "장비",
+	gearEn = "Gear",
+}
+
+-- ---------------------------------------------------------------- 환생
+Shared.REBIRTH = { WAVE = 30, STEP = 0.25, TOKENS = 3, JADE = 60 }
+function Shared.rebirthMul(n)
+	return 1 + Shared.REBIRTH.STEP * math.max(0, tonumber(n) or 0)
+end
+function Shared.canRebirth(wave, rebirths)
+	if (tonumber(rebirths) or 0) >= 50 then return false, "max" end
+	if (tonumber(wave) or 0) < Shared.REBIRTH.WAVE then return false, "wave" end
+	return true
+end
+
+-- ---------------------------------------------------------------- 시련의 탑 100층
+Shared.TOWER = { FLOORS = 100, BASE = 170, STEP = 14, CURVE = 1.5, EXP = 1.3 }
+function Shared.towerReq(floor)
+	local f = math.max(1, math.floor(tonumber(floor) or 1))
+	return math.floor(Shared.TOWER.BASE + (f - 1) * Shared.TOWER.STEP + ((f - 1) ^ Shared.TOWER.EXP) * Shared.TOWER.CURVE + 0.5)
+end
+function Shared.towerJade(floor)
+	local f = math.max(1, math.floor(tonumber(floor) or 1))
+	return 20 + math.floor(f / 5) * 12 + ((f % 10 == 0) and 80 or 0)
+end
+function Shared.towerGold(floor)
+	return 400 + math.max(1, math.floor(tonumber(floor) or 1)) * 90
+end
+function Shared.towerPower(power, rebirths, atkBonus)
+	local p = (tonumber(power) or 0) * Shared.rebirthMul(rebirths) * (1 + (tonumber(atkBonus) or 0))
+	return math.floor(p + 0.5)
+end
+
+-- ---------------------------------------------------------------- 기간제 이용권 (1일 / 7일)
+Shared.PASS_HOURS = { 24, 168 }
+Shared.PASS_CATALOG = {
+	{ id = "speed", icon = "🏃", ko = "질주 옥새", en = "Swift Seal",
+		dko = "이동 속도 2배", den = "2x move speed", price = { 120, 640 } },
+	{ id = "auto", icon = "🪵", ko = "자동 채집", en = "Auto Gather",
+		dko = "자동 채집 · 채집 대기 제거", den = "Auto gather · no gather cooldown", price = { 120, 640 } },
+	{ id = "royal", icon = "👑", ko = "왕실 후원", en = "Royal Patron",
+		dko = "금전·경험치 +25%", den = "+25% gold & EXP", price = { 150, 780 } },
+	{ id = "lucky", icon = "🍀", ko = "행운의 옥패", en = "Lucky Jade",
+		dko = "천장 30회 · 전설 1.5배", den = "Pity 30 · 1.5x legendary", price = { 150, 780 } },
+	{ id = "goldenslot", icon = "🌟", ko = "황금 패스", en = "Golden Pass",
+		dko = "덱 5번째 황금 칸", den = "5th golden deck slot", price = { 200, 980 } },
+}
+Shared.PASS_BY_ID = {}
+for _, def in ipairs(Shared.PASS_CATALOG) do Shared.PASS_BY_ID[def.id] = def end
+
+-- 개발자 상품(1회 구매 후 계속 갱신 가능) — Studio/웹 테스트는 id=0
+Shared.DEV_PRODUCTS.Pass1Day = {
+	id = 0, icon = "🌙", name = "1일 이용권", nameEn = "1-Day Pass", passHours = 24,
+	desc = "24시간 동안 선택한 이용권 효과", descEn = "24 hours of the selected pass",
+}
+Shared.DEV_PRODUCTS.Pass7Day = {
+	id = 0, icon = "🌞", name = "7일 이용권", nameEn = "7-Day Pass", passHours = 168,
+	desc = "168시간 동안 선택한 이용권 효과", descEn = "168 hours of the selected pass",
+}
+-- 이용권 5종 × 1일/7일 = 10개 상품 (Developer Product → 계속 갱신 가능)
+for _, def in ipairs(Shared.PASS_CATALOG) do
+	for _, hours in ipairs(Shared.PASS_HOURS) do
+		local key = "Pass_" .. def.id .. "_" .. tostring(hours)
+		Shared.DEV_PRODUCTS[key] = {
+			id = 0, icon = def.icon, passId = def.id, passHours = hours,
+			name = def.ko .. " " .. ((hours == 24) and "1일 이용권" or "7일 이용권"),
+			nameEn = def.en .. " " .. ((hours == 24) and "1-Day Pass" or "7-Day Pass"),
+			desc = def.dko .. " · " .. tostring(hours) .. "시간",
+			descEn = def.den .. " · " .. tostring(hours) .. "h",
+			jade = (hours == 24) and def.price[1] or def.price[2],
+		}
+	end
+end
+Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive", "GearChest" }
+for _, def in ipairs(Shared.PASS_CATALOG) do
+	for _, hours in ipairs(Shared.PASS_HOURS) do
+		table.insert(Shared.DEV_PRODUCT_ORDER, "Pass_" .. def.id .. "_" .. tostring(hours))
+	end
+end
+
+-- ---------------------------------------------------------------- 주간 한정 신화 배너
+Shared.WEEKLY = { COST = 80, COST10 = 720, PITY = 40, WEEK = 604800, EPOCH = 1735689600 }
+Shared.WEEKLY_HEROES = {
+	{ id = "h_awaken_yisunsin", tier = "mythic", icon = "🐉", mul = 2.35, atk = 0.12, gold = 0.10,
+		ko = "충무공 각성 이순신", en = "Adm. Yi Sun-sin · Awakened",
+		dko = "한정 신화 · 명량의 대승을 이끈 각성한 충무공", den = "Limited mythic · the awakened admiral of Myeongnyang" },
+	{ id = "h_gwanggaeto", tier = "mythic", icon = "🏹", mul = 2.42, atk = 0.14, gold = 0.08,
+		ko = "한정 신화 · 광개토대왕", en = "Limited mythic · Gwanggaeto the Great",
+		dko = "한정 신화 · 영토를 넓힌 정복 군주", den = "Limited mythic · the conquering king" },
+}
+function Shared.weekIndex(unix)
+	return math.floor(((unix or os.time()) - Shared.WEEKLY.EPOCH) / Shared.WEEKLY.WEEK)
+end
+function Shared.weeklyHero(unix)
+	local list = Shared.WEEKLY_HEROES
+	local i = math.abs(Shared.weekIndex(unix)) % #list
+	return list[i + 1]
+end
+function Shared.weeklyNextSec(unix)
+	local t = unix or os.time()
+	local idx = Shared.weekIndex(t)
+	return (idx + 1) * Shared.WEEKLY.WEEK + Shared.WEEKLY.EPOCH - t
+end
+
+-- ---------------------------------------------------------------- 거래소
+Shared.TRADE = {
+	LISTINGS = 6,
+	GEAR_PRICE = { common = 90, rare = 170, epic = 340, legendary = 680, mythic = 1200 },
+	SHARD_PRICE = { common = 25, rare = 40, epic = 70, legendary = 130, mythic = 240 },
+	SELL_RATE = 0.7,
+}
+function Shared.tradeGearPrice(rarity)
+	local p = Shared.TRADE.GEAR_PRICE[rarity] or 90
+	return math.floor(p + 0.5)
+end
+function Shared.tradeShardPrice(tier)
+	local p = Shared.TRADE.SHARD_PRICE[tier] or 40
+	return math.floor(p + 0.5)
+end
+
+-- ---------------------------------------------------------------- 친구 초대
+Shared.INVITE = { PER_ALLY = 0.15, JADE = 120, MAX = 5 }
+function Shared.inviteBonus(friends)
+	local n = math.max(0, math.min(Shared.INVITE.MAX, tonumber(friends) or 0))
+	return 1 + Shared.INVITE.PER_ALLY * n
+end
+function Shared.inviteCode(userId)
+	local n = math.abs(math.floor(tonumber(userId) or 0))
+	local alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	local out = {}
+	for i = 1, 4 do
+		local idx = (n % #alphabet) + 1
+		out[i] = string.sub(alphabet, idx, idx)
+		n = math.floor(n / #alphabet) + 7
+	end
+	return "INVITE-" .. table.concat(out)
+end
+function Shared.validInviteCode(code)
+	return type(code) == "string" and string.match(code, "^INVITE%-[A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]$") ~= nil
+end
+
+-- ---------------------------------------------------------------- 위인 레벨 · 1~5차 전직
+Shared.JOB_TIERS = {
+	{ n = 1, lv = 10, mul = 1.12, ko = "1차 장수", en = "Tier 1 General" },
+	{ n = 2, lv = 25, mul = 1.26, ko = "2차 명장", en = "Tier 2 Master" },
+	{ n = 3, lv = 45, mul = 1.42, ko = "3차 대원수", en = "Tier 3 Grand Marshal" },
+	{ n = 4, lv = 70, mul = 1.62, ko = "4차 신장", en = "Tier 4 Demigod" },
+	{ n = 5, lv = 100, mul = 1.88, ko = "5차 천하무쌍", en = "Tier 5 Peerless" },
+}
+Shared.JOB_MAX = #Shared.JOB_TIERS
+function Shared.heroLevelFromXp(xp)
+	local v = math.floor(math.sqrt(math.max(0, tonumber(xp) or 0) / 9)) + 1
+	return math.max(1, math.min(100, v))
+end
+function Shared.heroXpNeed(level)
+	local l = math.max(1, math.floor(tonumber(level) or 1))
+	return 9 * (l - 1) * (l - 1)
+end
+function Shared.heroJobMul(job)
+	local j = math.max(0, math.min(Shared.JOB_MAX, math.floor(tonumber(job) or 0)))
+	if j <= 0 then return 1 end
+	return Shared.JOB_TIERS[j].mul
+end
+function Shared.heroJobTier(job)
+	local j = math.max(0, math.min(Shared.JOB_MAX, math.floor(tonumber(job) or 0)))
+	if j <= 0 then return nil end
+	return Shared.JOB_TIERS[j]
+end
+function Shared.heroJobLabel(job, lang)
+	local t = Shared.heroJobTier(job)
+	if not t then return "" end
+	if lang == "en" then return "[" .. t.en .. "]" end
+	return "[" .. t.ko .. "]"
+end
+function Shared.heroNextTier(job)
+	local j = math.max(0, math.min(Shared.JOB_MAX, math.floor(tonumber(job) or 0)))
+	if j >= Shared.JOB_MAX then return nil end
+	return Shared.JOB_TIERS[j + 1]
+end
+function Shared.heroMul(id, golden, job)
+	local hero = Shared.HERO_BY_ID and Shared.HERO_BY_ID[id]
+	if not hero then return 1 end
+	return hero.mul * (golden and 1.6 or 1) * Shared.heroJobMul(job)
+end
+
+-- ---------------------------------------------------------------- V9 HUD 문구
+kv("v9.mode", "모드", "Mode")
+kv("v9.plaza", "광장 로비", "Plaza Lobby")
+kv("v9.battle", "전투 스테이지", "Battle Stage")
+kv("v9.statue", "광장 1위 · 황금 동상", "Plaza #1 · Golden Statue")
+kv("v9.boss", "월드 보스", "World Boss")
+kv("v9.tower", "시련의 탑", "Trial Tower")
+kv("v9.trade", "거래소", "Exchange")
+kv("v9.weekly", "주간 한정", "Limited")
+kv("v9.rebirth", "환생", "Rebirth")
+kv("v9.pass", "기간제 이용권", "Time-limited passes")
+kv("v9.passLeft", "남은 시간: %s", "Time left: %s")
+kv("v9.passNone", "보유하지 않음", "Not active")
+kv("v9.job", "전직", "Promotion")
+kv("v9.jobMax", "최종 전직", "MAX TIER")
+kv("v9.level", "Lv.%d", "Lv.%d")
+kv("v9.invite", "친구 초대", "Friend invite")
+
+-- V9: 서버가 보내는 한국어 문장 → 영어
+local V9_PHRASES = {
+	{ "광장 로비", "Plaza Lobby" },
+	{ "전투 스테이지", "Battle Stage" },
+	{ "월드 보스", "World Boss" },
+	{ "시련의 탑", "Trial Tower" },
+	{ "거래소", "Exchange" },
+	{ "주간 한정", "Limited" },
+	{ "환생!", "Rebirth!" },
+	{ "월드 보스 레이드 시작!", "World boss raid started!" },
+	{ "월드 보스 처치!", "World boss defeated!" },
+	{ "기간제 이용권 시작", "Time-limited pass started" },
+	{ "1일 이용권", "1-Day Pass" },
+	{ "7일 이용권", "7-Day Pass" },
+	{ "1차 장수", "Tier 1 General" },
+	{ "2차 명장", "Tier 2 Master" },
+	{ "3차 대원수", "Tier 3 Grand Marshal" },
+	{ "4차 신장", "Tier 4 Demigod" },
+	{ "5차 천하무쌍", "Tier 5 Peerless" },
+	{ "광장 1위 · 황금 동상", "Plaza #1 · Golden Statue" },
+}
+for _, pair in ipairs(V9_PHRASES) do
 	table.insert(Shared.PHRASES, pair)
 end
 

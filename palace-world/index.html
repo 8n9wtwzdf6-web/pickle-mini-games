@@ -953,7 +953,7 @@
   .tchip.on{background:linear-gradient(180deg,rgba(46,140,210,.95),rgba(9,26,58,.95)) padding-box,var(--v8edge) border-box;border:1px solid transparent;}
   /* --- 가이드: 떠 있는 컴팩트 필 --- */
   #guide{
-    left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 214px);
+    left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 252px);
     width:auto;max-width:min(340px,calc(100% - 24px));padding:5px 7px 5px 9px;border-radius:99px;gap:6px;
     background:linear-gradient(100deg,rgba(12,22,48,.92),rgba(6,10,24,.9)) padding-box,linear-gradient(135deg,rgba(120,235,255,.5),rgba(255,214,106,.35)) border-box;
     border:1px solid transparent;
@@ -1116,6 +1116,338 @@
     #guide{top:calc(env(safe-area-inset-top) + 122px);}
   }
 </style>
+<style>
+  /* ============================================================ V9 · 광장 로비 · 월드 보스 · 시련의 탑 · 거래소 · 한정 */
+  #modeBar{display:flex;gap:4px;}
+  .mchip{
+    padding:3px 7px;border-radius:8px;flex:none;font-size:8.5px;font-weight:800;letter-spacing:-.2px;
+    background:rgba(12,20,42,.75);border:1px solid rgba(120,200,255,.22);color:#bcd6ea;
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-family:inherit;
+  }
+  .mchip.on{background:linear-gradient(180deg,rgba(46,140,210,.95),rgba(9,26,58,.95));color:#eaf7ff;
+    border-color:rgba(150,230,255,.6);box-shadow:0 0 12px -6px rgba(56,230,255,.9);}
+  #plazaHud{
+    display:none;position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 196px);
+    z-index:8;padding:8px 9px;gap:6px;flex-direction:column;
+    background:linear-gradient(180deg,rgba(24,18,10,.9),rgba(10,8,16,.92)) padding-box,
+      linear-gradient(135deg,rgba(255,214,106,.55),rgba(180,120,255,.4)) border-box;
+    border:1px solid transparent;border-radius:14px;
+  }
+  #plazaHud.on{display:flex;}
+  .plTop{display:flex;align-items:center;gap:7px;}
+  .plCrown{font-size:16px;filter:drop-shadow(0 0 6px rgba(255,200,80,.9));}
+  .plTx{display:flex;flex-direction:column;line-height:1.15;}
+  .plTx b{font-size:9.5px;color:#ffd97a;letter-spacing:.2px;}
+  .plTx span{font-size:8px;color:#cbb894;}
+  .plHeroes{display:flex;gap:3px;align-items:center;flex-wrap:wrap;}
+  .plHeroes span{font-size:11px;filter:drop-shadow(0 1px 2px #000);}
+  .plHeroes span.ge{font-size:9px;opacity:.95;}
+  .plBtns{display:flex;gap:4px;flex-wrap:wrap;}
+  .plBtn{
+    flex:1 1 auto;min-width:56px;padding:6px 4px;border-radius:9px;font-family:inherit;
+    font-size:8.5px;font-weight:800;letter-spacing:-.2px;color:#e9dcc2;
+    background:rgba(30,22,14,.85);border:1px solid rgba(231,189,116,.3);
+  }
+  .plBtn.boss{background:linear-gradient(180deg,#4a1d64,#2a0f3c);border-color:rgba(190,120,255,.55);color:#ecd6ff;}
+  .plBtn.battle{background:linear-gradient(180deg,#8a6a2c,#5d451c);border-color:#e7bd74;color:#ffeccb;}
+  body.plaza #acts, body.plaza #toolbar, body.plaza #speedRow, body.plaza #warpBar{display:none;}
+  /* --- V9 탭 줄 --- */
+  .v9tabs{margin:2px 0 6px;}
+  .stab9{
+    flex:1 1 0;padding:7px 4px;border-radius:9px;border:1px solid rgba(180,140,255,.28);
+    background:rgba(22,16,30,.75);color:#c3b0d8;font-weight:800;font-size:11px;cursor:pointer;font-family:inherit;
+  }
+  .stab9.on{background:linear-gradient(180deg,#5a3a96,#2c1c50);color:#f0e4ff;border-color:#b98cff;}
+  /* --- 황금 동상 카드 --- */
+  .statueCard{
+    border-radius:13px;padding:9px 10px;margin:6px 0 8px;
+    background:linear-gradient(160deg,rgba(60,40,10,.9),rgba(20,14,8,.92)) padding-box,
+      linear-gradient(135deg,rgba(255,214,106,.85),rgba(150,90,20,.4)) border-box;
+    border:1px solid transparent;box-shadow:inset 0 1px 0 rgba(255,235,180,.16);
+  }
+  .scTop{display:flex;align-items:center;gap:8px;}
+  .scCrown{font-size:19px;filter:drop-shadow(0 0 8px rgba(255,200,80,.95));}
+  .scTop div{display:flex;flex-direction:column;line-height:1.2;flex:1;min-width:0;}
+  .scTop b{font-size:9px;color:#ffd97a;letter-spacing:.3px;}
+  .scTop span{font-size:11.5px;color:#fff2d6;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .scTop em{font-size:12px;font-style:normal;font-weight:900;color:#8df3ff;}
+  .scHeroes{display:flex;gap:4px;margin-top:6px;}
+  .scHeroes span{position:relative;font-size:15px;}
+  .scHeroes i{position:absolute;right:-2px;top:-3px;font-size:7px;color:#ffd660;font-style:normal;}
+  .scGear{display:flex;gap:4px;margin-top:5px;}
+  .scGear span{font-size:10px;opacity:.95;padding:1px 3px;border-radius:5px;background:rgba(255,220,150,.08);}
+  .scGear span.dim{font-size:8px;color:#a08e6e;background:none;}
+  .scGear .g-legendary{box-shadow:0 0 6px -2px #ffc44a;}
+  .scGear .g-mythic{box-shadow:0 0 7px -1px #ff86d6;}
+  .plBoard{display:flex;flex-direction:column;gap:3px;margin:4px 0 8px;}
+  .plRow{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:8px;background:rgba(28,22,16,.6);
+    font-size:10px;color:#d8c9ad;}
+  .plRow.me{background:linear-gradient(90deg,rgba(255,214,106,.2),rgba(28,22,16,.6));border:1px solid rgba(255,214,106,.45);color:#fff2d6;}
+  .plNo{width:18px;text-align:center;font-size:10px;}
+  .plIc{font-size:11px;}
+  .plNm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
+  .plPow{font-size:9.5px;color:#8df3ff;}
+  /* --- 월드 보스 --- */
+  .bossCard{
+    border-radius:13px;padding:9px 10px;margin:6px 0 8px;
+    background:linear-gradient(160deg,rgba(46,16,60,.92),rgba(14,8,20,.94)) padding-box,
+      linear-gradient(135deg,rgba(190,120,255,.8),rgba(255,80,80,.35)) border-box;
+    border:1px solid transparent;
+  }
+  .bossCard.live{box-shadow:0 0 22px -12px rgba(190,120,255,.95);}
+  .bcTop{display:flex;align-items:center;gap:8px;}
+  .bcIc{font-size:20px;filter:drop-shadow(0 0 8px rgba(190,120,255,.9));}
+  .bcTx{display:flex;flex-direction:column;line-height:1.2;}
+  .bcTx b{font-size:12px;color:#f0dbff;}
+  .bcTx span{font-size:8.5px;color:#b9a3cf;}
+  .bcBar{position:relative;height:18px;border-radius:9px;margin:7px 0 5px;overflow:hidden;
+    background:rgba(10,4,16,.9);border:1px solid rgba(190,120,255,.35);}
+  .bcBar i{display:block;height:100%;border-radius:9px;
+    background:linear-gradient(90deg,#ff5a5a,#c02cff,#8a3cff);transition:width .25s linear;}
+  .bcBar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:9px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;}
+  .bcMeta{display:flex;gap:8px;font-size:8.5px;color:#c8b6dd;}
+  .bossBoard{display:flex;flex-direction:column;gap:3px;margin:4px 0 8px;}
+  .bossRow{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:8px;background:rgba(22,12,32,.7);font-size:10px;color:#d9c8ea;}
+  .bossRow.me{background:linear-gradient(90deg,rgba(255,120,220,.22),rgba(22,12,32,.7));border:1px solid rgba(255,150,230,.45);}
+  .bNo{width:18px;text-align:center;}
+  .bIc{font-size:11px;}
+  .bNm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
+  .bDmg{font-size:9.5px;color:#ffd0f2;}
+  /* --- 시련의 탑 --- */
+  .towerHead{display:flex;justify-content:space-between;gap:8px;margin:6px 0 4px;}
+  .twF,.twP{display:flex;flex-direction:column;line-height:1.2;}
+  .twF b,.twP b{font-size:12px;color:#ffe0a0;}
+  .twP b{color:#8df3ff;text-align:right;}
+  .twF span,.twP span{font-size:8px;color:#bda98a;}
+  .twBar{height:9px;border-radius:99px;background:rgba(10,8,16,.9);overflow:hidden;border:1px solid rgba(231,189,116,.25);margin-bottom:7px;}
+  .twBar i{display:block;height:100%;background:linear-gradient(90deg,#7f5bd6,#ffd660);}
+  .twGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:2.5px;margin:2px 0 8px;}
+  .fl{font-size:7px;text-align:center;padding:3px 0;border-radius:4px;background:rgba(28,22,16,.65);color:#a4937a;}
+  .fl.done{background:linear-gradient(180deg,#8a6a2c,#5d451c);color:#ffeccb;}
+  .fl.next{background:linear-gradient(180deg,#5a3a96,#2c1c50);color:#fff;border:1px solid #b98cff;}
+  /* --- 거래소 --- */
+  .tradeList{display:flex;flex-direction:column;gap:4px;margin:4px 0 8px;}
+  .tradeRow{display:flex;align-items:center;gap:7px;padding:5px 7px;border-radius:9px;background:rgba(28,22,16,.62);}
+  .tradeRow.sold{opacity:.45;}
+  .trIc{font-size:15px;width:22px;text-align:center;}
+  .trIc.r-mythic{filter:drop-shadow(0 0 5px #ff86d6);}
+  .trIc.r-legendary{filter:drop-shadow(0 0 5px #ffc44a);}
+  .trTx{flex:1;min-width:0;line-height:1.2;}
+  .trNm{font-size:10px;color:#f3e9d6;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .trSub{font-size:8px;color:#b3a084;}
+  /* --- 한정 배너 --- */
+  .wkCard{border-radius:13px;padding:9px 10px;margin:6px 0 6px;
+    background:linear-gradient(160deg,rgba(70,20,90,.92),rgba(16,8,24,.94)) padding-box,
+      linear-gradient(135deg,rgba(255,140,230,.85),rgba(120,60,255,.5)) border-box;border:1px solid transparent;}
+  .wkTop{display:flex;align-items:center;gap:8px;}
+  .wkIc{font-size:21px;filter:drop-shadow(0 0 8px rgba(255,140,230,.9));}
+  .wkTx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2;}
+  .wkTx b{font-size:12px;color:#ffe4fa;}
+  .wkTx span{font-size:8px;color:#c9a9d8;}
+  .wkTag{font-size:7.5px;font-weight:900;padding:2px 5px;border-radius:99px;color:#2a0a24;
+    background:linear-gradient(180deg,#ffd6f4,#ff86d6);}
+  .wkMeta{display:flex;gap:8px;font-size:8.5px;color:#dcc0ea;margin-top:6px;}
+  .wkBar{height:7px;border-radius:99px;background:rgba(10,4,16,.9);overflow:hidden;margin-top:5px;border:1px solid rgba(255,140,230,.3);}
+  .wkBar i{display:block;height:100%;background:linear-gradient(90deg,#8a3cff,#ff86d6);}
+  .invBox{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;margin:4px 0;
+    background:rgba(28,22,16,.68);border:1px dashed rgba(231,189,116,.45);}
+  .ivCode{font-size:11px;font-weight:900;letter-spacing:.6px;color:#ffe6a8;}
+  .ivMeta{font-size:8px;color:#bda98a;}
+  .card.gold{border-color:rgba(255,214,106,.6);}
+</style>
+<style>
+  /* ============================================================ V9-UX · 깔끔 HUD · 서랍 · 지도 · PVP 피규어 */
+  body.cleanHud #topLeft{display:none;}
+  #cleanDock{
+    position:absolute;right:8px;top:calc(env(safe-area-inset-top) + 214px);z-index:11;
+    display:flex;flex-direction:column;gap:6px;
+  }
+  .cdBtn{
+    width:30px;height:30px;border-radius:9px;font-size:13px;line-height:1;padding:0;
+    color:#dcecff;font-family:inherit;
+    background:linear-gradient(180deg,rgba(18,30,60,.9),rgba(8,12,26,.92)) padding-box,linear-gradient(135deg,rgba(120,235,255,.5),rgba(255,214,106,.3)) border-box;
+    border:1px solid transparent;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    box-shadow:0 6px 18px -12px #000;
+  }
+  .cdBtn.on{background:linear-gradient(180deg,rgba(46,140,210,.95),rgba(9,26,58,.95));color:#fff;}
+  /* --- 서랍 --- */
+  #drawer{
+    position:absolute;right:0;top:0;bottom:0;width:min(310px,84vw);z-index:22;
+    transform:translateX(104%);transition:transform .28s cubic-bezier(.2,.8,.3,1);
+    background:linear-gradient(180deg,rgba(14,12,20,.97),rgba(8,7,12,.98));
+    border-left:1px solid rgba(231,189,116,.35);
+    box-shadow:-18px 0 40px -22px #000;
+    display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 10px 12px;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+  }
+  #drawer.on{transform:translateX(0);}
+  .drTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+  .drTop b{font-size:11px;letter-spacing:.6px;color:#ffd97a;font-weight:900;}
+  .drClose{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.08);color:#f0e4cf;
+    border:1px solid rgba(231,189,116,.3);font-size:12px;font-family:inherit;}
+  .drBody{display:flex;flex-direction:column;gap:9px;}
+  .drSec{display:flex;flex-direction:column;gap:6px;padding:7px;border-radius:11px;
+    background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);}
+  .drSec > *{position:static !important;width:auto !important;height:auto !important;
+    left:auto !important;right:auto !important;top:auto !important;bottom:auto !important;
+    transform:none !important;margin:0 !important;}
+  #drawer #zonePanel{width:100% !important;max-width:168px;}
+  #drawer #warpBar{max-width:236px;}
+  #drawer #lightBar,#drawer #modeBar{display:flex;flex-wrap:wrap;gap:6px;}
+  #drawer #warpBar{display:flex;flex-wrap:wrap;gap:6px;padding:0;background:none;border:0;}
+  #drawer #acts{display:flex;gap:6px;transform:none;justify-content:flex-start;}
+  #drawer #acts .abtn{
+    position:static !important;width:44px !important;height:44px !important;right:auto !important;bottom:auto !important;
+    transform:none !important;border-radius:11px;
+  }
+  #drawer #acts .abtn .lb{font-size:7.5px;}
+  #drawer #hintBar{display:block;font-size:8.5px;color:#a4937a;line-height:1.4;text-align:center;}
+  #drawer #synRow{display:flex;flex-wrap:wrap;gap:4px;overflow:visible;}
+  .drHead{font-size:9px;font-weight:900;letter-spacing:.6px;color:#8fd8ff;margin:2px 0 0;}
+  .drQuick{display:flex;flex-direction:column;gap:5px;}
+  .drBtn{
+    text-align:left;padding:9px 10px;border-radius:10px;font-family:inherit;font-size:11px;font-weight:800;
+    color:#efe3ca;background:rgba(30,24,16,.85);border:1px solid rgba(231,189,116,.26);
+  }
+  .drTip{font-size:8px;color:#8f8168;line-height:1.5;margin:2px 0 0;}
+  /* --- 지도 확대 --- */
+  #mapWrap.big{width:min(300px,76vw) !important;height:min(300px,76vw) !important;z-index:20;
+    box-shadow:0 0 40px -10px rgba(255,120,80,.55);border-color:rgba(255,140,90,.8);}
+  /* --- PVP 피규어 캔버스 --- */
+  #duelStage{position:relative;display:flex;align-items:center;justify-content:center;}
+  #duelCanvas{width:100%;height:auto;display:block;border-radius:12px;
+    border:1px solid rgba(231,189,116,.35);background:#0d1024;}
+</style>
+<style>
+  /* ============================================================ V9 HUD · 확정 시안 (상단 필 · 하단 그룹) */
+  body.cleanHud #hpStrip, body.cleanHud #statStrip, body.cleanHud #toolbar,
+  body.cleanHud #speedRow, body.cleanHud #topLeft{display:none !important;}
+  /* --- 상단 슬림 필 --- */
+  #topPill{
+    position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 8px);
+    z-index:12;display:flex;align-items:center;gap:9px;padding:7px 8px 7px 14px;border-radius:99px;
+    background:linear-gradient(180deg,rgba(16,14,22,.92),rgba(6,5,10,.94)) padding-box,
+      linear-gradient(135deg,rgba(255,214,106,.75),rgba(120,200,255,.35)) border-box;
+    border:1px solid transparent;box-shadow:0 10px 26px -18px #000, inset 0 1px 0 rgba(255,235,200,.14);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);white-space:nowrap;
+  }
+  #topPill .pWave{font-size:12px;font-weight:900;letter-spacing:.4px;color:#eaf4ff;}
+  #topPill .pWave i{font-size:8.5px;opacity:.6;font-style:normal;letter-spacing:.6px;margin-right:3px;}
+  #topPill .pSep{width:1px;height:14px;background:rgba(255,255,255,.16);}
+  #topPill .pCash{display:flex;align-items:center;gap:3px;font-size:11.5px;font-weight:800;color:#ffe6a8;}
+  #topPill .pCash.j{color:#8fe3cd;}
+  #topPill .pCash em{font-style:normal;font-size:9px;opacity:.85;}
+  #pillMenu{
+    width:28px;height:28px;border-radius:50%;padding:0;font-size:13px;font-family:inherit;
+    background:linear-gradient(180deg,rgba(60,48,30,.95),rgba(24,18,12,.95));color:#ffe6b4;
+    border:1px solid rgba(255,214,106,.5);
+  }
+  /* --- 하단 중앙: HP · MP · 포션 · 자동 전투 --- */
+  #bottomCenter{
+    position:absolute;left:124px;right:150px;
+    bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:10;
+    display:flex;flex-direction:column;align-items:stretch;gap:4px;
+  }
+  .bcRow{display:flex;align-items:center;gap:6px;width:100%;}
+  .bcIco{font-size:11px;width:14px;text-align:center;}
+  .bcTrack{position:relative;flex:1;height:15px;border-radius:99px;overflow:hidden;
+    background:rgba(10,8,14,.9);border:1px solid rgba(255,255,255,.14);}
+  .bcTrack i{display:block;height:100%;width:100%;border-radius:99px;transition:width .18s linear;}
+  .bcHp i{background:linear-gradient(90deg,#ff4a5a,#ff9a6a);}
+  .bcMp i{background:linear-gradient(90deg,#2f8cff,#6fe4ff);}
+  .bcVal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:8.5px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000;letter-spacing:.2px;}
+  .bcRow2{display:flex;align-items:center;gap:5px;margin-top:1px;}
+  .potion{
+    position:relative;width:32px;height:32px;border-radius:50%;padding:0;font-size:13px;line-height:1;font-family:inherit;flex:none;
+    background:radial-gradient(circle at 50% 34%,rgba(70,26,26,.95),rgba(18,10,10,.98));
+    border:1.5px solid rgba(255,140,130,.55);box-shadow:0 6px 16px -10px #000;
+  }
+  .potion.mp{background:radial-gradient(circle at 50% 34%,rgba(22,44,90,.95),rgba(8,12,24,.98));border-color:rgba(130,200,255,.55);}
+  .potion span{position:absolute;right:-2px;bottom:-2px;min-width:15px;height:15px;border-radius:99px;
+    background:#1a1410;border:1px solid rgba(255,220,160,.5);color:#ffe6a8;font-size:8px;font-weight:900;
+    display:flex;align-items:center;justify-content:center;}
+  .autoPill{
+    padding:4px 6px;border-radius:99px;font-size:8px;font-weight:800;font-family:inherit;letter-spacing:-.3px;
+    flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    color:#cfe6ff;background:rgba(14,22,40,.9);border:1px solid rgba(120,200,255,.34);
+  }
+  .autoPill.on{color:#0b1220;background:linear-gradient(180deg,#8fe6ff,#3fb6e8);border-color:#bff2ff;}
+  /* --- 하단 우측: 원형 스킬 버튼 --- */
+  #bottomRight{
+    position:absolute;right:6px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:10;
+    width:146px;height:146px;
+  }
+  .rbtn{
+    position:absolute;border-radius:50%;padding:0;font-family:inherit;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 32%,rgba(64,44,20,.95),rgba(20,14,8,.98));
+    border:2px solid rgba(255,214,106,.65);
+    box-shadow:0 0 18px -8px rgba(255,190,80,.9), inset 0 1px 0 rgba(255,240,200,.2);
+    font-size:17px;color:#ffe6b4;
+  }
+  .rbtn .cd{
+    position:absolute;right:-3px;bottom:-2px;font-size:9px;font-weight:900;color:#ffe6a8;
+    background:rgba(10,8,6,.92);border:1px solid rgba(255,214,106,.5);border-radius:99px;
+    padding:1px 4px;min-width:18px;text-align:center;
+  }
+  .rbtn .cd.zero{display:none;}
+  .rbtn.hero{right:2px;top:2px;width:54px;height:54px;font-size:21px;
+    border-color:rgba(255,214,106,.95);background:radial-gradient(circle at 50% 32%,rgba(96,66,18,.95),rgba(30,20,8,.98));}
+  .rbtn.rank{right:62px;top:12px;width:42px;height:42px;font-size:17px;
+    border-color:rgba(120,235,255,.9);box-shadow:0 0 18px -8px rgba(80,220,255,.95);
+    background:radial-gradient(circle at 50% 32%,rgba(16,60,86,.95),rgba(6,16,26,.98));}
+  .rbtn.build{right:0;top:92px;width:42px;height:42px;font-size:16px;}
+  .rbtn.shop{right:66px;top:90px;width:40px;height:40px;font-size:15px;
+    border-color:rgba(140,200,255,.8);}
+  .rbtn.main{right:30px;top:50px;width:40px;height:40px;font-size:15px;
+    border-color:rgba(255,150,120,.85);background:radial-gradient(circle at 50% 32%,rgba(120,32,26,.95),rgba(30,10,8,.98));}
+  .rbtn:active{transform:scale(.94);}
+  /* --- 미니맵: 좌측 하단, 조이스틱 위 --- */
+  body.cleanHud #mapWrap{
+    left:10px;right:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 200px);
+    width:112px;height:112px;
+  }
+  #mapWrap.big{left:50%;top:50%;bottom:auto;right:auto;transform:translate(-50%,-50%);
+    width:min(320px,84vw) !important;height:min(320px,84vw) !important;}
+  @media (max-height:720px){
+    body.cleanHud #mapWrap{bottom:calc(env(safe-area-inset-bottom) + 170px);width:96px;height:96px;}
+    #bottomRight{transform:scale(.9);transform-origin:bottom right;}
+  }
+  @media (max-width:360px){
+    #bottomCenter{left:112px;right:134px;}
+    #bottomRight{transform:scale(.88);transform-origin:bottom right;}
+    .bcTrack{height:13px;}
+  }
+</style>
+<style>
+  /* V9-PROG · 기간제 이용권 · 위인 전직 배지 */
+  .passCard{border-radius:12px;padding:7px 8px;background:rgba(26,20,14,.78);border:1px solid rgba(231,189,116,.26);}
+  .passCard.on{border-color:rgba(140,240,210,.55);background:linear-gradient(160deg,rgba(16,44,38,.85),rgba(12,16,14,.9));}
+  .pcTop{display:flex;align-items:center;gap:7px;}
+  .pcIc{font-size:17px;}
+  .pcTx{flex:1;min-width:0;}
+  .pcTx .nm{font-size:10.5px;font-weight:800;color:#f3e9d6;}
+  .pcTx .ds{font-size:8px;color:#b3a084;}
+  .pcTag{font-size:7px;font-weight:900;padding:1px 4px;border-radius:99px;background:#6ef2c8;color:#0d2a22;}
+  .pcTime{font-size:8.5px;color:#ffd97a;margin:4px 0 3px;}
+  .pcBtns{display:flex;gap:5px;}
+  .pcBtns .buy{flex:1;font-size:9px;padding:7px 4px;}
+  .jobBadge{font-size:8px;font-weight:900;padding:1px 5px;border-radius:99px;color:#1a1024;
+    background:linear-gradient(180deg,#d8c6ff,#a97cff);}
+  .jobBadge.j3{background:linear-gradient(180deg,#ffe6a8,#ffc44a);}
+  .jobBadge.j4{background:linear-gradient(180deg,#ffd0f2,#ff86d6);}
+  .jobBadge.j5{background:linear-gradient(180deg,#fff,#ffd66a,#ff86d6);}
+  .heroLv{display:flex;align-items:center;gap:5px;margin:3px 0 2px;font-size:8px;color:#8fd8ff;}
+  .heroLv i{flex:1;height:4px;border-radius:99px;background:rgba(10,8,14,.9);overflow:hidden;display:block;}
+  .heroLv i b{display:block;height:100%;background:linear-gradient(90deg,#3fb6e8,#8fe6ff);}
+  .heroLv em{font-style:normal;font-size:7.5px;color:#a4937a;}
+  .buy.adv{background:linear-gradient(180deg,#6a3fb8,#3b1f6e);border-color:#b98cff;color:#f2e6ff;}
+  #cutscene .cJob{position:relative;font-size:12px;font-weight:900;letter-spacing:.08em;color:#ffd97a;
+    text-shadow:0 0 12px rgba(255,200,80,.8);}
+  #cutscene .cJob.j4,#cutscene .cJob.j5{color:#ffd0f2;text-shadow:0 0 14px rgba(255,140,230,.85);}
+</style>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -1156,6 +1488,7 @@
     <button class="lchip" id="bSound" title="효과음 켜기/끄기">🔊</button>
     <button class="lchip" id="bLang" title="KR / EN">EN</button>
   </div>
+  <div id="modeBar" class="iconDock"></div>
 </div>
 
 <div id="mapWrap" class="panel">
@@ -1187,6 +1520,7 @@
   <span class="cSil" id="cutIcon">⚓</span>
   <span class="cKicker" id="cutKicker">위인 강림</span>
   <span class="cName" id="cutName"></span>
+  <span class="cJob" id="cutJob"></span>
   <span class="cQuote" id="cutQuote"></span>
   <span class="cTap">TAP</span>
 </div>
@@ -1227,6 +1561,8 @@
 </div>
 
 <div id="hintBar">드래그 시점 · 조이스틱 이동 · 🏗️건설 🪵채집 💎상점</div>
+
+<div id="plazaHud" class="panel"></div>
 
 <div id="modal"></div>
 
@@ -2111,6 +2447,995 @@ var V7 = { points: 0, wins: 0, losses: 0, last: null, playing: false, timers: []
 var ARENA_KEY = 'palace_def_arena_v7';
 var ARENA_SEED = 20261130;
 
+/* =========================================================================
+   V9 · 규모 확장 & 리텐션 (Scale & Retention)
+     · 광장 로비 ↔ 전투 스테이지 분리 (Plaza Lobby / Battle Stage)
+     · 월드 보스 레이드 — 15~25인 AI 동맹과 함께 20~30인 레이드 (피해 순위 보상)
+     · 광장 1위 황금 동상 (Golden Statue) — 이름·등급·덱·장비 명판
+     · 환생 (Rebirth) — +25% ATK/금전 영구 배수 · 환생 토큰 · 황금 5번째 칸 해금
+     · 시련의 탑 100층 (Trial Tower) — 최고 층 영구 보관
+     · 주간 한정 신화 위인 배너 (충무공 각성 이순신 / 광개토대왕) · 천장 카운터
+     · 거래소 (중복 장비·조각 ↔ 옥패) · 친구 초대 (+15% 금전/EXP per ally)
+   로블록스판 PalaceShared V9 · 11_WorldBossRaid 와 같은 표와 수치를 쓴다.
+   ========================================================================= */
+var V9_VERSION = '9.0';
+var V9_KEY = 'palace_def_v9';
+var V9_CFG = {
+  REBIRTH_WAVE: 30, REBIRTH_STEP: 0.25, REBIRTH_TOKENS: 3, REBIRTH_TOKEN_JADE: 60,
+  TOWER_MAX: 100, TOWER_BASE: 170, TOWER_STEP: 14, TOWER_CURVE: 1.5, TOWER_EXP: 1.3,
+  BOSS_CYCLE: 3600, BOSS_TIME: 70, BOSS_ALLY_MIN: 15, BOSS_ALLY_MAX: 25,
+  WEEKLY_COST: 80, WEEKLY_COST10: 720, WEEKLY_PITY: 40, WEEK_MS: 604800000, WEEK_EPOCH: 1735689600000,
+  INVITE_JADE: 120, PARTY_BONUS: 0.15, PARTY_MAX: 5,
+  PLAZA_X: 0, PLAZA_Z: 706, BATTLE_X: 0, BATTLE_Z: 930
+};
+var V9 = {
+  mode: 'battle', rebirths: 0, tokens: 0,
+  tower: 0, towerBest: 0,
+  shards: {}, limited: {}, weekly: { week: -1, pity: 0, pulls: 0 },
+  invite: { code: '', friends: 0, used: {} },
+  market: null, marketDay: 0, bought: {},
+  boss: { phase: 'idle', hp: 0, maxHp: 0, t: 0, cycle: 0, dealt: 0, allies: [], myRank: 0, last: null, dur: 0 },
+  savedPos: null,
+  /* V9: 기간제 패스 · 위인 레벨/전직 · 마나 · 포션 */
+  passes: {}, heroes: {}, mp: 120, mpMax: 120, potions: { hp: 5, mp: 5 }, hudT: 0
+};
+function v9save() {
+  try {
+    localStorage.setItem(V9_KEY, JSON.stringify({
+      v: 9, rebirths: V9.rebirths, tokens: V9.tokens,
+      tower: V9.tower, towerBest: V9.towerBest,
+      shards: V9.shards, limited: V9.limited, weekly: V9.weekly,
+      invite: V9.invite, market: V9.market, marketDay: V9.marketDay, bought: V9.bought,
+      passes: V9.passes, heroes: V9.heroes, mp: V9.mp, potions: V9.potions
+    }));
+  } catch (e) {}
+}
+function v9load() {
+  try {
+    var raw = JSON.parse(localStorage.getItem(V9_KEY) || '{}');
+    if (!raw || typeof raw !== 'object') return;
+    V9.rebirths = Math.max(0, raw.rebirths | 0);
+    V9.tokens = Math.max(0, raw.tokens | 0);
+    V9.tower = Math.max(0, Math.min(V9_CFG.TOWER_MAX, raw.tower | 0));
+    V9.towerBest = Math.max(V9.tower, Math.min(V9_CFG.TOWER_MAX, raw.towerBest | 0));
+    if (raw.shards && typeof raw.shards === 'object') V9.shards = raw.shards;
+    if (raw.limited && typeof raw.limited === 'object') V9.limited = raw.limited;
+    if (raw.weekly && typeof raw.weekly === 'object') {
+      V9.weekly.week = raw.weekly.week === undefined ? -1 : (raw.weekly.week | 0);
+      V9.weekly.pity = Math.max(0, raw.weekly.pity | 0);
+      V9.weekly.pulls = Math.max(0, raw.weekly.pulls | 0);
+    }
+    if (raw.invite && typeof raw.invite === 'object') {
+      V9.invite.code = raw.invite.code || '';
+      V9.invite.friends = Math.max(0, raw.invite.friends | 0);
+      if (raw.invite.used && typeof raw.invite.used === 'object') V9.invite.used = raw.invite.used;
+    }
+    if (raw.market && raw.market.length) { V9.market = raw.market; V9.marketDay = raw.marketDay | 0; }
+    if (raw.bought && typeof raw.bought === 'object') V9.bought = raw.bought;
+    if (raw.passes && typeof raw.passes === 'object') V9.passes = raw.passes;
+    if (raw.heroes && typeof raw.heroes === 'object') V9.heroes = raw.heroes;
+    if (typeof raw.mp === 'number') V9.mp = Math.max(0, Math.min(V9.mpMax, raw.mp));
+    if (raw.potions && typeof raw.potions === 'object') {
+      V9.potions = { hp: Math.max(0, raw.potions.hp | 0), mp: Math.max(0, raw.potions.mp | 0) };
+    }
+  } catch (e) {}
+}
+v9load();
+
+/* ---------------------------------------------------------- 1. 환생 (Rebirth) */
+function rebirthMul() { return 1 + V9_CFG.REBIRTH_STEP * V9.rebirths; }
+function v9limitedAtk() {
+  var b = 0;
+  for (var i = 0; i < V9_WEEKLY_HEROES.length; i++) {
+    var h = V9_WEEKLY_HEROES[i];
+    if (V9.limited[h.id]) b += (h.atk || 0);
+  }
+  return b;
+}
+function v9limitedGold() {
+  var b = 0;
+  for (var i = 0; i < V9_WEEKLY_HEROES.length; i++) {
+    var h = V9_WEEKLY_HEROES[i];
+    if (V9.limited[h.id]) b += (h.gold || 0);
+  }
+  return b;
+}
+function v9partyMul() {
+  var n = Math.min(V9_CFG.PARTY_MAX, V9.invite.friends || 0);
+  return 1 + V9_CFG.PARTY_BONUS * n;
+}
+function v9rebirthInfo() {
+  return {
+    rebirths: V9.rebirths, mul: rebirthMul(), tokens: V9.tokens,
+    wave: G.wave, need: V9_CFG.REBIRTH_WAVE,
+    can: G.wave >= V9_CFG.REBIRTH_WAVE,
+    atk: V9_CFG.REBIRTH_STEP, gold: V9_CFG.REBIRTH_STEP, slot5: slot5Unlocked()
+  };
+}
+function v9rebirth() {
+  if (G.wave < V9_CFG.REBIRTH_WAVE) return { ok: false, reason: 'wave', need: V9_CFG.REBIRTH_WAVE, wave: G.wave };
+  var before = { money: Math.round(G.money), wave: G.wave, mul: rebirthMul() };
+  V9.rebirths += 1;
+  V9.tokens += V9_CFG.REBIRTH_TOKENS;
+  G.jade += V9_CFG.REBIRTH_TOKEN_JADE;
+  var unlocked = false;
+  if (!slot5Unlocked()) { unlockSlot5(S('환생', 'rebirth')); unlocked = true; }
+  /* 이번 판 진행만 초기화한다 — 영구 도감·장비·결투장·탑은 그대로 */
+  G.wave = 0; G.waveOn = false; G.spawnQ = []; G.cd = 0; G.cleared = 0;
+  G.money = 150; G.wood = 16; G.stone = 10;
+  G.throneHp = G.throneMax;
+  for (var i = ENEMIES.length - 1; i >= 0; i--) { if (!ENEMIES[i].dead) damageEnemy(ENEMIES[i], 99999); }
+  v9save();
+  bigBanner(S('환생!', 'REBIRTH!'), S('영구 공격·금전 +25% · 환생 토큰 +' + V9_CFG.REBIRTH_TOKENS,
+    'Permanent ATK & gold +25% · +' + V9_CFG.REBIRTH_TOKENS + ' tokens'), 'jackpot', 3.2);
+  toast(S('환생 ' + V9.rebirths + '회 · 공격·금전 x' + rebirthMul().toFixed(2),
+    'Rebirth ' + V9.rebirths + ' · ATK & gold x' + rebirthMul().toFixed(2)), 'gold');
+  return { ok: true, rebirths: V9.rebirths, mul: rebirthMul(), tokens: V9.tokens,
+    unlockedSlot5: unlocked, jade: V9_CFG.REBIRTH_TOKEN_JADE, before: before };
+}
+
+/* ---------------------------------------------------------- 2. 시련의 탑 100층 */
+function v9towerReq(floor) {
+  var f = Math.max(1, floor | 0);
+  return Math.round(V9_CFG.TOWER_BASE + (f - 1) * V9_CFG.TOWER_STEP +
+    Math.pow(f - 1, V9_CFG.TOWER_EXP) * V9_CFG.TOWER_CURVE);
+}
+function v9towerPower() { return Math.round(myArenaPower() * rebirthMul() * (1 + v9limitedAtk())); }
+function v9towerJade(floor) { return 20 + Math.floor(floor / 5) * 12 + (floor % 10 === 0 ? 80 : 0); }
+function v9towerGold(floor) { return 400 + floor * 90; }
+function v9towerInfo() {
+  var cleared = V9.tower, next = Math.min(V9_CFG.TOWER_MAX, cleared + 1);
+  var maxed = cleared >= V9_CFG.TOWER_MAX;
+  var req = maxed ? v9towerReq(V9_CFG.TOWER_MAX) : v9towerReq(next);
+  var power = v9towerPower();
+  return {
+    cleared: cleared, best: V9.towerBest, max: V9_CFG.TOWER_MAX,
+    next: next, req: req, power: power, can: maxed ? false : power >= req, maxed: maxed,
+    jade: maxed ? 0 : v9towerJade(next), gold: maxed ? 0 : v9towerGold(next),
+    mul: rebirthMul()
+  };
+}
+function v9towerFight() {
+  var info = v9towerInfo();
+  if (info.maxed) return { ok: false, reason: 'max', cleared: V9.tower };
+  if (info.power < info.req) {
+    return { ok: true, win: false, floor: info.next, cleared: V9.tower, power: info.power, need: info.req,
+      reward: null };
+  }
+  V9.tower = info.next;
+  V9.towerBest = Math.max(V9.towerBest, V9.tower);
+  if (typeof v9heroXpAdd === 'function') {
+    var dhT = deckHeroes();
+    for (var xT = 0; xT < dhT.length; xT++) v9heroXpAdd(dhT[xT].id, 40 + info.next * 4);
+  }
+  var rw = { jade: v9towerJade(info.next), gold: v9towerGold(info.next) };
+  G.jade += rw.jade; G.money += rw.gold;
+  if (info.next % 10 === 0) rollGearDrop(info.next >= 60 ? 'mythic' : (info.next >= 30 ? 'legendary' : 'epic'), false);
+  v9save();
+  if (info.next % 10 === 0 || info.next === 1) {
+    bigBanner(S('시련의 탑 ' + info.next + '층', 'Trial Tower · Floor ' + info.next),
+      S('최고 기록 ' + V9.towerBest + '층 · 옥패 +' + rw.jade, 'Best ' + V9.towerBest + ' · +' + rw.jade + ' jade'),
+      'rank', 2.6);
+  }
+  toast(S('시련의 탑 ' + info.next + '층 돌파! 💠+' + rw.jade, 'Floor ' + info.next + ' cleared! +' + rw.jade + ' jade'), 'gold');
+  return { ok: true, win: true, floor: info.next, cleared: V9.tower, best: V9.towerBest,
+    power: info.power, need: info.req, reward: rw };
+}
+
+/* ---------------------------------------------------------- 3. 광장 1위 황금 동상 */
+function v9statueBoard() {
+  var out = [], i;
+  for (i = 0; i < ARENA_RIVALS.length; i++) {
+    var r = ARENA_RIVALS[i];
+    out.push({
+      id: r.id, ko: r.ko, en: r.en, ic: r.ic, rank: r.rank,
+      power: Math.round(arenaRivalPower(r) * 1.0), me: false,
+      deck: (r.deck || []).slice(), gear: r.gear || {}
+    });
+  }
+  out.push({
+    id: 'me', ko: '나', en: 'You', ic: '🎖️', rank: G.rank,
+    power: Math.round(myArenaPower() * rebirthMul() * (1 + v9limitedAtk())), me: true,
+    deck: V5.deck.slice(), gear: V6.eq
+  });
+  out.sort(function (a, b) { return b.power - a.power; });
+  for (i = 0; i < out.length; i++) out[i].place = i + 1;
+  return out;
+}
+function v9statueData() {
+  var board = v9statueBoard();
+  var c = board[0];
+  var heroes = [], gear = [];
+  for (var i = 0; i < c.deck.length; i++) {
+    var id = arenaHeroId(c.deck[i]), h = HERO_BY_ID[id];
+    if (h) heroes.push({ id: id, ko: h.nm.ko, en: h.nm.en, ic: h.ic,
+      g: !!((c.deck[i] && c.deck[i].g) || (V5.cards[id] && V5.cards[id].g)) });
+  }
+  for (var s = 0; s < GEAR_SLOTS.length; s++) {
+    var it = gearById((c.gear || {})[GEAR_SLOTS[s]]);
+    if (it) gear.push({ id: it.id, ko: it.nm.ko, en: it.nm.en, ic: it.ic, slot: it.slot, rarity: it.rarity });
+  }
+  return {
+    name: { ko: c.ko, en: c.en }, nameKo: c.ko, nameEn: c.en, ic: c.ic,
+    power: c.power, place: c.place, me: !!c.me, rank: c.rank,
+    tier: { ko: ARENA_TIERS[arenaTierIndex(V7.points)].ko, en: ARENA_TIERS[arenaTierIndex(V7.points)].en },
+    heroes: heroes, gear: gear, board: board, updated: Date.now()
+  };
+}
+function v9statuePlaqueText() {
+  var d = v9statueData();
+  return (LANG === 'en' ? d.nameEn : d.nameKo) + ' · ' + S('전투력 ', 'POWER ') + d.power;
+}
+
+/* ---------------------------------------------------------- 4. 월드 보스 레이드 */
+var V9_ALLIES = [
+  { ko: '김돌쇠', en: 'Dolsoe Kim' }, { ko: '박만복', en: 'Manbok Park' },
+  { ko: '이천용', en: 'Cheonyong Lee' }, { ko: '최영 장군', en: 'Gen. Choi Yeong' },
+  { ko: '하륜', en: 'Ha Ryun' }, { ko: '무명 별감', en: 'Nameless Inspector' },
+  { ko: '어우동', en: 'Udong Eo' }, { ko: '홍길동', en: 'Gildong Hong' },
+  { ko: '전우치', en: 'Uchi Jeon' }, { ko: '임꺽정', en: 'Ggukjeong Lim' },
+  { ko: '사명당', en: 'Samyeongdang' }, { ko: '유정', en: 'Yujeong' }
+];
+function v9bossCycleAt(ms) { return Math.floor(((ms || Date.now()) / 1000) / V9_CFG.BOSS_CYCLE); }
+function v9bossNextMs() {
+  var t = Date.now();
+  return (Math.floor(t / 1000 / V9_CFG.BOSS_CYCLE) + 1) * V9_CFG.BOSS_CYCLE * 1000;
+}
+function v9raidDps() { return Math.max(360, Math.round(myArenaPower() * rebirthMul() * (1 + v9limitedAtk()) * 0.9)); }
+function v9bossReward(rank) {
+  if (rank === 1) return { tier: 'mythic', jade: 300, gold: 6000, arena: 20, chest: 'mythic', gear: true };
+  if (rank <= 3) return { tier: 'jade', jade: 200, gold: 3600, arena: 12, chest: 'jade', gear: false };
+  if (rank <= 10) return { tier: 'arena', jade: 120, gold: 1800, arena: 6, chest: 'arena', gear: false };
+  return { tier: 'none', jade: 60, gold: 800, arena: 2, chest: null, gear: false };
+}
+function v9raidStart(seed) {
+  var b = V9.boss;
+  if (b.phase === 'live') return { ok: false, reason: 'live', hp: Math.round(b.hp) };
+  var sd = (seed | 0) || (Date.now() % 999983);
+  var rnd = arenaRng(sd);
+  var dps = v9raidDps();
+  var n = V9_CFG.BOSS_ALLY_MIN + Math.floor(rnd() * (V9_CFG.BOSS_ALLY_MAX - V9_CFG.BOSS_ALLY_MIN + 1));
+  var allies = [], total = 0;
+  for (var i = 0; i < n; i++) {
+    var nm = V9_ALLIES[i % V9_ALLIES.length];
+    var a = Math.round(260 + rnd() * 1440);
+    allies.push({ i: i, ko: nm.ko, en: nm.en, dps: a, dealt: 0, ic: HEROES[i % HEROES.length].ic });
+    total += a;
+  }
+  var dur = 24 + rnd() * 10;
+  b.phase = 'live'; b.seed = sd; b.dur = Math.round(dur * 10) / 10;
+  b.allies = allies; b.dealt = 0; b.t = 0; b.myRank = 0;
+  b.maxHp = Math.round((total + dps) * dur);
+  b.hp = b.maxHp;
+  b.cycle = v9bossCycleAt();
+  b.bossKo = (b.cycle % 2 === 0) ? '역병 대왕' : '왜구 함대';
+  b.bossEn = (b.cycle % 2 === 0) ? 'Plague King' : 'Waegu Armada';
+  b.last = null;
+  if (typeof v9buildBoss === 'function') v9buildBoss(true);
+  if (typeof v9renderBossHud === 'function') v9renderBossHud();
+  return { ok: true, maxHp: b.maxHp, allies: n, dps: dps, dur: b.dur, boss: { ko: b.bossKo, en: b.bossEn } };
+}
+function v9raidSim(sec) {
+  var b = V9.boss;
+  if (b.phase !== 'live') return { live: false, phase: b.phase };
+  var dt = 1 / 30, left = Math.max(0, sec || 1);
+  var myDps = v9raidDps();
+  while (left > 0 && b.phase === 'live') {
+    var step = Math.min(dt, left);
+    left -= step;
+    v9raidStep(step, myDps);
+  }
+  return { live: b.phase === 'live', phase: b.phase, hp: Math.round(b.hp), dealt: Math.round(b.dealt),
+    myRank: b.myRank, last: b.last };
+}
+function v9raidStep(dt, myDps) {
+  var b = V9.boss;
+  if (b.phase !== 'live') return;
+  b.t += dt;
+  var dmg = myDps * dt;
+  b.dealt += dmg;
+  for (var i = 0; i < b.allies.length; i++) {
+    var a = b.allies[i];
+    var v = a.dps * dt * (0.94 + ((Math.sin(b.t * 1.7 + i) + 1) % 2) * 0.06);
+    a.dealt += v;
+    dmg += v;
+  }
+  b.hp -= dmg;
+  if (b.hp <= 0 || b.t >= V9_CFG.BOSS_TIME) v9raidFinish();
+}
+function v9raidFinish() {
+  var b = V9.boss;
+  if (b.phase !== 'live') return null;
+  b.hp = Math.max(0, b.hp);
+  var rows = [{ ko: '나', en: 'You', dps: v9raidDps(), dealt: b.dealt, ic: '🎖️', me: true }];
+  for (var i = 0; i < b.allies.length; i++) rows.push({ ko: b.allies[i].ko, en: b.allies[i].en, dps: b.allies[i].dps, dealt: b.allies[i].dealt, ic: b.allies[i].ic, me: false });
+  rows.sort(function (a, c) { return c.dealt - a.dealt; });
+  for (var k = 0; k < rows.length; k++) rows[k].place = k + 1;
+  var me = rows[0];
+  for (var m = 0; m < rows.length; m++) if (rows[m].me) me = rows[m];
+  var reward = v9bossReward(me.place);
+  b.phase = b.hp <= 0 ? 'cleared' : 'timeout';
+  b.myRank = me.place;
+  b.rows = rows;
+  G.jade += reward.jade; G.money += reward.gold;
+  V7.points += reward.arena;
+  if (typeof v9heroXpAdd === 'function') {
+    var dhB = deckHeroes();
+    for (var xB = 0; xB < dhB.length; xB++) v9heroXpAdd(dhB[xB].id, 60);
+  }
+  var gearGot = null;
+  if (reward.gear) {
+    var g = rollGearDrop('mythic', false);
+    if (g) gearGot = { ko: g.item.nm.ko, en: g.item.nm.en, ic: g.item.ic, dup: !!g.dup };
+  }
+  b.last = { rank: me.place, of: rows.length, dealt: Math.round(b.dealt), jade: reward.jade,
+    gold: reward.gold, arena: reward.arena, tier: reward.tier, gear: gearGot,
+    bossKo: b.bossKo, bossEn: b.bossEn, kill: b.phase === 'cleared' };
+  arenaSave();
+  v9save();
+  if (typeof v9buildBoss === 'function') v9buildBoss(false);
+  if (me.place <= 3) {
+    bigBanner(S('월드 보스 ' + me.place + '위!', 'WORLD BOSS RANK ' + me.place + '!'),
+      S('피해 ' + Math.round(b.dealt).toLocaleString() + ' · 옥패 +' + reward.jade,
+        Math.round(b.dealt).toLocaleString() + ' dmg · +' + reward.jade + ' jade'), 'jackpot', 3.4);
+  } else {
+    toast(S('월드 보스 ' + me.place + '위 · 💠+' + reward.jade, 'World boss rank ' + me.place + ' · +' + reward.jade + ' jade'), 'gold');
+  }
+  return b.last;
+}
+function v9bossInfo() {
+  var b = V9.boss;
+  var rows = [];
+  if (b.rows && (b.phase === 'cleared' || b.phase === 'timeout')) {
+    for (var i = 0; i < Math.min(5, b.rows.length); i++) rows.push(b.rows[i]);
+  }
+  return {
+    phase: b.phase, hp: Math.round(b.hp), maxHp: Math.round(b.maxHp), t: Math.round(b.t * 10) / 10,
+    dealt: Math.round(b.dealt), myRank: b.myRank, allies: b.allies.length, rows: rows,
+    cycle: v9bossCycleAt(), nextIn: Math.max(0, Math.round((v9bossNextMs() - Date.now()) / 1000)),
+    last: b.last, boss: { ko: b.bossKo || '역병 대왕', en: b.bossEn || 'Plague King' },
+    dps: v9raidDps(), hpPct: b.maxHp ? Math.max(0, Math.min(100, Math.round(b.hp / b.maxHp * 100))) : 0
+  };
+}
+
+/* ---------------------------------------------------------- 5. 주간 한정 신화 배너 */
+var V9_WEEKLY_HEROES = [
+  { id: 'h_awaken_yisunsin', tier: 'mythic', ic: '🐉', mul: 2.35, atk: 0.12, gold: 0.10,
+    nm: { ko: '충무공 각성 이순신', en: 'Adm. Yi Sun-sin · Awakened' },
+    ds: { ko: '한정 신화 · 명량의 대승을 이끈 각성한 충무공', en: 'Limited mythic · the awakened admiral of Myeongnyang' } },
+  { id: 'h_gwanggaeto', tier: 'mythic', ic: '🏹', mul: 2.42, atk: 0.14, gold: 0.08,
+    nm: { ko: '한정 신화 · 광개토대왕', en: 'Limited mythic · Gwanggaeto the Great' },
+    ds: { ko: '한정 신화 · 영토를 넓힌 정복 군주', en: 'Limited mythic · the conquering king' } }
+];
+function v9weekIndex(ms) { return Math.floor(((ms || Date.now()) - V9_CFG.WEEK_EPOCH) / V9_CFG.WEEK_MS); }
+function v9weeklyHeroAt(ms) { return V9_WEEKLY_HEROES[Math.abs(v9weekIndex(ms)) % V9_WEEKLY_HEROES.length]; }
+function v9weeklyInfo() {
+  var idx = v9weekIndex(), hero = v9weeklyHeroAt(), other = V9_WEEKLY_HEROES[(Math.abs(idx) + 1) % V9_WEEKLY_HEROES.length];
+  if (V9.weekly.week !== idx) { V9.weekly.week = idx; V9.weekly.pity = Math.min(V9.weekly.pity, V9_CFG.WEEKLY_PITY - 1); v9save(); }
+  var nextMs = (idx + 1) * V9_CFG.WEEK_MS + V9_CFG.WEEK_EPOCH;
+  return {
+    week: idx, heroId: hero.id, hero: hero, next: other, pity: V9.weekly.pity,
+    limit: V9_CFG.WEEKLY_PITY, pulls: V9.weekly.pulls, owned: !!V9.limited[hero.id],
+    cost: V9_CFG.WEEKLY_COST, cost10: V9_CFG.WEEKLY_COST10,
+    nextMs: Math.max(0, nextMs - Date.now()),
+    shards: V9.shards[hero.id] || 0
+  };
+}
+function v9weeklySummon(n) {
+  var count = (n === 10) ? 10 : ((n === 5) ? 5 : 1);
+  var info = v9weeklyInfo();
+  var cost = (count === 10) ? V9_CFG.WEEKLY_COST10 : V9_CFG.WEEKLY_COST * count;
+  if (G.jade < cost) return { ok: false, reason: 'jade', need: cost, jade: Math.round(G.jade) };
+  var hero = info.hero, results = [], got = false, shards = 0;
+  G.jade -= cost;
+  for (var i = 0; i < count; i++) {
+    V9.weekly.pity += 1;
+    V9.weekly.pulls += 1;
+    shards += 1;
+    if (V9.weekly.pity >= V9_CFG.WEEKLY_PITY) {
+      if (!V9.limited[hero.id]) { V9.limited[hero.id] = 1; got = true; }
+      else { G.jade += 150; shards += 4; }
+      V9.weekly.pity = 0;
+      results.push({ kind: 'hero', heroId: hero.id, pity: true });
+    } else {
+      results.push({ kind: 'shard', heroId: hero.id, n: 1 });
+    }
+  }
+  V9.shards[hero.id] = (V9.shards[hero.id] || 0) + shards;
+  if (!V9.limited[hero.id] && V9.shards[hero.id] >= 40) {
+    V9.limited[hero.id] = 1; got = true; V9.shards[hero.id] -= 40;
+  }
+  v9save();
+  if (got) {
+    bigBanner(S('한정 신화 강림!', 'LIMITED MYTHIC!'), pick(hero.nm), 'jackpot', 3.4);
+    showCutscene ? null : null;
+  }
+  return { ok: true, count: count, cost: cost, got: got, heroId: hero.id,
+    pity: V9.weekly.pity, shards: V9.shards[hero.id] || 0, jade: Math.round(G.jade),
+    results: results, limited: !!V9.limited[hero.id] };
+}
+
+/* ---------------------------------------------------------- 6. 거래소 (중복 장비·조각 ↔ 옥패) */
+var V9_SELLERS = [
+  { ko: '김돌쇠', en: 'Dolsoe Kim' }, { ko: '박만복', en: 'Manbok Park' },
+  { ko: '이천용', en: 'Cheonyong Lee' }, { ko: '하륜', en: 'Ha Ryun' },
+  { ko: '최영 장군', en: 'Gen. Choi Yeong' }, { ko: '어우동', en: 'Udong Eo' },
+  { ko: '홍길동', en: 'Gildong Hong' }, { ko: '전우치', en: 'Uchi Jeon' }
+];
+function v9marketDay() { var d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+function v9gearPrice(rarity) {
+  return { common: 90, rare: 170, epic: 340, legendary: 680, mythic: 1200 }[rarity] || 90;
+}
+function v9shardPrice(hero) {
+  return { epic: 70, legendary: 130, mythic: 240, rare: 40, common: 25 }[hero.tier] || 40;
+}
+function v9marketList() {
+  var day = v9marketDay();
+  if (V9.market && V9.marketDay === day && V9.market.length) return V9.market;
+  var rnd = arenaRng(day * 7717 + 31);
+  var list = [], used = {}, picked = [], i;
+  var gearPool = GEAR.slice();
+  for (i = 0; i < 3; i++) {
+    var gi = Math.floor(rnd() * gearPool.length), it = gearPool[gi];
+    if (used[it.id]) { i--; continue; }
+    used[it.id] = 1;
+    list.push({ id: 'g' + i, kind: 'gear', itemId: it.id, price: Math.round(v9gearPrice(it.rarity) * (0.85 + rnd() * 0.35)),
+      seller: V9_SELLERS[Math.floor(rnd() * V9_SELLERS.length)] });
+  }
+  var heroPool = HEROES.filter(function (h) { return h.tier !== 'common'; });
+  for (i = 0; i < 3; i++) {
+    var h = heroPool[Math.floor(rnd() * heroPool.length)];
+    if (picked.indexOf(h.id) >= 0) { i--; continue; }
+    picked.push(h.id);
+    list.push({ id: 's' + i, kind: 'shard', itemId: h.id, qty: 1 + Math.floor(rnd() * 3),
+      price: Math.round(v9shardPrice(h) * (0.9 + rnd() * 0.4)), seller: V9_SELLERS[Math.floor(rnd() * V9_SELLERS.length)] });
+  }
+  V9.market = list; V9.marketDay = day; V9.bought = {}; v9save();
+  return list;
+}
+function v9marketView() {
+  var list = v9marketList(), out = [];
+  for (var i = 0; i < list.length; i++) {
+    var L = list[i], row = { id: L.id, kind: L.kind, price: L.price, seller: L.seller, sold: !!V9.bought[L.id] };
+    if (L.kind === 'gear') {
+      var it = gearById(L.itemId);
+      row.itemId = L.itemId; row.slot = it.slot; row.rarity = it.rarity;
+      row.ko = it.nm.ko; row.en = it.nm.en; row.ic = it.ic; row.qty = 1;
+      row.rarityKo = (GEAR_RARITY[it.rarity] || {}).ko; row.rarityEn = (GEAR_RARITY[it.rarity] || {}).en;
+    } else {
+      var h = HERO_BY_ID[L.itemId];
+      row.itemId = L.itemId; row.qty = L.qty; row.tier = h.tier;
+      row.ko = h.nm.ko + ' 조각'; row.en = h.nm.en + ' shard'; row.ic = h.ic;
+      row.rarityKo = (GACHA.TIERS[h.tier] || {}).ko; row.rarityEn = (GACHA.TIERS[h.tier] || {}).en;
+    }
+    out.push(row);
+  }
+  return out;
+}
+function v9marketBuy(id) {
+  var list = v9marketList(), L = null;
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) L = list[i];
+  if (!L) return { ok: false, reason: 'unknown' };
+  if (V9.bought[id]) return { ok: false, reason: 'sold' };
+  if (G.jade < L.price) return { ok: false, reason: 'jade', need: L.price, jade: Math.round(G.jade) };
+  G.jade -= L.price;
+  V9.bought[id] = 1;
+  var got = null;
+  if (L.kind === 'gear') {
+    var r = grantGear(L.itemId, true);
+    got = { kind: 'gear', id: L.itemId, dup: !!(r && r.dup) };
+  } else {
+    V9.shards[L.itemId] = (V9.shards[L.itemId] || 0) + (L.qty || 1);
+    got = { kind: 'shard', id: L.itemId, n: L.qty || 1 };
+  }
+  v9save();
+  toast(S('거래 성사 · 💠-' + L.price, 'Trade done · -' + L.price + ' jade'), 'gold');
+  return { ok: true, price: L.price, jade: Math.round(G.jade), got: got };
+}
+function v9marketSell(kind, itemId) {
+  if (kind === 'shard') {
+    var n = V9.shards[itemId] || 0;
+    var h = HERO_BY_ID[itemId];
+    if (!h) return { ok: false, reason: 'unknown' };
+    if (n <= 0) return { ok: false, reason: 'none' };
+    var price = Math.max(20, Math.round(v9shardPrice(h) * 0.7));
+    V9.shards[itemId] = n - 1;
+    G.jade += price;
+    v9save();
+    return { ok: true, jade: Math.round(G.jade), price: price, left: V9.shards[itemId] };
+  }
+  if (kind === 'gear') {
+    var it = gearById(itemId);
+    if (!it) return { ok: false, reason: 'unknown' };
+    if (!gearOwned(itemId)) return { ok: false, reason: 'none' };
+    var p2 = Math.round(v9gearPrice(it.rarity) * 0.7);
+    if (V6.eq[it.slot] === itemId) { V6.eq[it.slot] = null; }
+    delete V6.owned[itemId];
+    v6saveGear();
+    if (typeof applyGearVisuals === 'function') applyGearVisuals();
+    G.jade += p2;
+    v9save();
+    return { ok: true, jade: Math.round(G.jade), price: p2 };
+  }
+  return { ok: false, reason: 'kind' };
+}
+
+/* ---------------------------------------------------------- 7. 친구 초대 (파티 보너스) */
+function v9inviteCode() {
+  if (!V9.invite.code) {
+    var s = '';
+    for (var i = 0; i < 4; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.charAt(Math.floor(Math.random() * 32));
+    V9.invite.code = 'INVITE-' + s;
+    v9save();
+  }
+  return V9.invite.code;
+}
+function v9inviteInfo() {
+  var n = V9.invite.friends || 0;
+  return {
+    code: v9inviteCode(), friends: n, bonus: v9partyMul(),
+    perAlly: V9_CFG.PARTY_BONUS, jade: V9_CFG.INVITE_JADE,
+    used: Object.keys(V9.invite.used || {}), max: V9_CFG.PARTY_MAX,
+    gold: Math.round((v9partyMul() - 1) * 100), exp: Math.round((v9partyMul() - 1) * 100)
+  };
+}
+function v9inviteAdd(n) {
+  V9.invite.friends = Math.min(V9_CFG.PARTY_MAX, (V9.invite.friends || 0) + Math.max(0, n | 0));
+  v9save();
+  return v9inviteInfo();
+}
+function v9inviteRedeem(code) {
+  var c = String(code || '').trim().toUpperCase();
+  if (!/^INVITE-[A-Z0-9]{4,8}$/.test(c)) return { ok: false, reason: 'format' };
+  if (c === v9inviteCode().toUpperCase()) return { ok: false, reason: 'self' };
+  if (V9.invite.used[c]) return { ok: false, reason: 'used' };
+  V9.invite.used[c] = 1;
+  V9.invite.friends = Math.min(V9_CFG.PARTY_MAX, (V9.invite.friends || 0) + 1);
+  G.jade += V9_CFG.INVITE_JADE;
+  v9save();
+  toast(S('친구 초대 코드 사용! 💠+' + V9_CFG.INVITE_JADE + ' · 파티 금전·EXP +' +
+    Math.round(V9_CFG.PARTY_BONUS * V9.invite.friends * 100) + '%',
+    'Invite code redeemed! +' + V9_CFG.INVITE_JADE + ' jade · party gold & EXP +' +
+    Math.round(V9_CFG.PARTY_BONUS * V9.invite.friends * 100) + '%'), 'gold');
+  return { ok: true, jade: Math.round(G.jade), friends: V9.invite.friends, bonus: v9partyMul() };
+}
+
+/* ---------------------------------------------------------- 8. 광장 로비 ↔ 전투 스테이지 */
+function v9renderModeBar() {
+  var bar = document.getElementById('modeBar');
+  if (!bar) return;
+  bar.innerHTML = '<button class="mchip' + (V9.mode === 'plaza' ? ' on' : '') + '" data-a="mode" data-v="plaza">🏛 ' +
+    S('광장', 'Plaza') + '</button><button class="mchip' + (V9.mode === 'battle' ? ' on' : '') + '" data-a="mode" data-v="battle">⚔ ' +
+    S('전투', 'Battle') + '</button>';
+}
+function v9renderPlazaHud() {
+  var box = document.getElementById('plazaHud');
+  if (!box) return;
+  if (V9.mode !== 'plaza') { box.classList.remove('on'); return; }
+  var st = v9statueData();
+  var nm = (LANG === 'en' ? st.nameEn : st.nameKo);
+  var html = '<div class="plTop"><span class="plCrown">👑</span><div class="plTx">' +
+    '<b>' + S('광장 로비 · 1위 황금 동상', 'PLAZA LOBBY · GOLDEN STATUE') + '</b>' +
+    '<span>' + nm + ' · ⚔️ ' + st.power + ' · ' + S('신분 ', 'rank ') + (st.rank + 1) + '</span></div></div>';
+  html += '<div class="plHeroes">';
+  for (var i = 0; i < st.heroes.length; i++) html += '<span>' + st.heroes[i].ic + '</span>';
+  for (var g = 0; g < st.gear.length; g++) html += '<span class="ge">' + st.gear[g].ic + '</span>';
+  html += '</div>';
+  html += '<div class="plBtns">' +
+    '<button class="plBtn" data-a="plazatab" data-v="weekly">🎴 ' + S('한정 소환', 'Limited') + '</button>' +
+    '<button class="plBtn" data-a="plazatab" data-v="trade">🤝 ' + S('거래소', 'Trade') + '</button>' +
+    '<button class="plBtn" data-a="plazatab" data-v="arena">⚔️ ' + S('결투장', 'Arena') + '</button>' +
+    '<button class="plBtn boss" data-a="plazatab" data-v="boss">👹 ' + S('월드 보스', 'World Boss') + '</button>' +
+    '<button class="plBtn" data-a="plazatab" data-v="tower">🗼 ' + S('시련의 탑', 'Tower') + '</button>' +
+    '<button class="plBtn battle" data-a="mode" data-v="battle">▶ ' + S('전투 입장', 'Enter Battle') + '</button>' +
+    '</div>';
+  box.innerHTML = html;
+  box.classList.add('on');
+}
+function v9SetMode(m, silent) {
+  var mode = (m === 'plaza') ? 'plaza' : 'battle';
+  var prev = V9.mode;
+  if (mode === prev) { v9renderModeBar(); v9renderPlazaHud(); return mode; }
+  V9.mode = mode;
+  document.body.classList.toggle('plaza', mode === 'plaza');
+  if (mode === 'plaza') {
+    V9.savedPos = { x: player.x, z: player.z };
+    player.x = V9_CFG.PLAZA_X; player.z = V9_CFG.PLAZA_Z; player.y = 0.2; player.vy = 0;
+    camYaw = Math.PI; camPitch = 0.20; camDistTarget = 30; camDist = 30;
+    if (typeof v9buildStatue === 'function') { var sg = v9buildStatue(); sg.visible = true; }
+    if (typeof v9buildPortal === 'function') { var pg = v9buildPortal(); pg.visible = true; }
+    if (!silent) bigBanner(S('광장 로비', 'PLAZA LOBBY'),
+      S('1위 황금 동상 · 거래소 · 월드 보스 · 시련의 탑', 'Golden statue · trade · world boss · tower'), 'rank', 2.4);
+  } else {
+    var sp = V9.savedPos;
+    player.x = sp ? sp.x : V9_CFG.BATTLE_X;
+    player.z = sp && Math.abs(sp.z) > 0 ? sp.z : V9_CFG.BATTLE_Z;
+    player.y = 0.2; player.vy = 0;
+    camDistTarget = 15; camDist = 15;
+    if (typeof v9buildStatue === 'function' && statueRig) statueRig.visible = false;
+    if (typeof v9buildPortal === 'function' && portalRig) portalRig.visible = false;
+    if (typeof v9buildBoss === 'function') v9buildBoss(false);
+    V9.savedPos = null;
+    if (!silent) bigBanner(S('전투 스테이지', 'BATTLE STAGE'),
+      S('웨이브를 막아 어좌를 지켜라', 'Hold the throne against the waves'), 'boss', 2.2);
+  }
+  v9renderModeBar();
+  v9renderPlazaHud();
+  if (modalOpen) openModal(shopPanel(shopTab));
+  return mode;
+}
+
+/* ---------------------------------------------------------- 9. 3D — 황금 동상 · 보스 포탈 */
+var statueRig = null, portalRig = null, bossRig = null, statuePlate = null;
+function v9statueTexture() {
+  var c = cvs(512, 128), x = c.getContext('2d');
+  x.clearRect(0, 0, 512, 128);
+  var g = x.createLinearGradient(0, 0, 512, 0);
+  g.addColorStop(0, 'rgba(20,14,8,0)'); g.addColorStop(0.15, 'rgba(36,24,10,0.92)');
+  g.addColorStop(0.85, 'rgba(36,24,10,0.92)'); g.addColorStop(1, 'rgba(20,14,8,0)');
+  x.fillStyle = g; x.fillRect(0, 12, 512, 104);
+  x.strokeStyle = '#ffd97a'; x.lineWidth = 3; x.strokeRect(10, 14, 492, 100);
+  var d = v9statueData();
+  x.textAlign = 'center'; x.fillStyle = '#ffe6a8';
+  x.font = 'bold 34px system-ui,sans-serif';
+  x.fillText(LANG === 'en' ? d.nameEn : d.nameKo, 256, 56);
+  x.fillStyle = '#ffc44a'; x.font = 'bold 24px system-ui,sans-serif';
+  x.fillText(S('#1 · 전투력 ', '#1 · POWER ') + d.power, 256, 96);
+  return toTex(c);
+}
+function v9buildStatue() {
+  if (statueRig) return statueRig;
+  var g = new THREE.Group();
+  var gold = new THREE.MeshStandardMaterial({ color: 0xf0c052, roughness: 0.2, metalness: 0.92,
+    emissive: 0x8a5a0c, emissiveIntensity: 0.55 });
+  var goldDim = new THREE.MeshStandardMaterial({ color: 0xc18f2c, roughness: 0.34, metalness: 0.8 });
+  var dark = new THREE.MeshStandardMaterial({ color: 0x2a241c, roughness: 0.92 });
+  function add(mesh, x, y, z, ry) { mesh.position.set(x || 0, y || 0, z || 0); if (ry) mesh.rotation.y = ry; g.add(mesh); return mesh; }
+  add(new THREE.Mesh(new THREE.BoxGeometry(13, 1.1, 13), dark), 0, 0.55);
+  add(new THREE.Mesh(new THREE.BoxGeometry(10.4, 1.0, 10.4), goldDim), 0, 1.6);
+  add(new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.0, 8.2), gold), 0, 2.6);
+  /* 도포(아래로 퍼지는 옷자락) → 어깨 → 머리 → 관 */
+  add(new THREE.Mesh(new THREE.CylinderGeometry(1.55, 3.3, 7.6, 18), gold), 0, 6.9);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.1, 1.5, 16), goldDim), 0, 11.0);
+  add(new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.5, 2.4), gold), 0, 11.5);
+  add(new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 14), gold), 0, 13.2);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.3, 0.9, 14), goldDim), 0, 14.1);
+  add(new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.5, 12), gold), 0, 14.9);
+  /* 팔 · 검 · 망토 */
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 5.2, 10), gold), -2.9, 8.9).rotation.z = 0.22;
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 5.0, 10), gold), 2.9, 9.0).rotation.z = -0.3;
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 7.4, 0.34), goldDim), 4.2, 9.6, 0.5).rotation.z = 0.12;
+  add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.4, 0.5), gold), 4.2, 13.2, 0.5);
+  add(new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.4, 0.3), goldDim), 0, 7.6, -1.85).rotation.x = -0.07;
+  var beamMat = new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.16,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, opacity: 0.1 });
+  var beam = add(new THREE.Mesh(new THREE.CylinderGeometry(1.7, 3.4, 16, 24, 1, true), beamMat), 0, 12.0);
+  beam.userData.beam = true;
+  var ringMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+  add(new THREE.Mesh(new THREE.RingGeometry(6.2, 7.4, 40), ringMat), 0, 0.24).rotation.x = -Math.PI / 2;
+  statuePlate = new THREE.Sprite(new THREE.SpriteMaterial({ map: v9statueTexture(), transparent: true, depthWrite: false }));
+  statuePlate.scale.set(15, 3.75, 1);
+  statuePlate.position.set(0, 18.6, 0);
+  g.add(statuePlate);
+  g.position.set(0, 0.2, 672);
+  g.scale.setScalar(1.2);
+  g.visible = false;
+  scene.add(g);
+  solid(0, 672, 15, 15, 4.2, 0);
+  statueRig = g;
+  return g;
+}
+function v9refreshStatuePlaque() {
+  if (!statuePlate) return;
+  var old = statuePlate.material.map;
+  statuePlate.material.map = v9statueTexture();
+  statuePlate.material.needsUpdate = true;
+  if (old && old.dispose) old.dispose();
+}
+function v9buildPortal() {
+  if (portalRig) return portalRig;
+  var g = new THREE.Group();
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.7, 12, 40), MATS.gold);
+  ring.position.y = 6.6; g.add(ring);
+  var swirlMat = new THREE.MeshBasicMaterial({ color: 0x8a3cff, transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  var swirl = new THREE.Mesh(new THREE.CircleGeometry(6.0, 32), swirlMat);
+  swirl.position.y = 6.6; g.add(swirl);
+  for (var i = 0; i < 4; i++) {
+    var t = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 4.6, 8), MATS.woodDark);
+    t.position.set(Math.cos(i * Math.PI / 2) * 8.4, 2.3, Math.sin(i * Math.PI / 2) * 8.4);
+    g.add(t);
+    var f = new THREE.Mesh(new THREE.SphereGeometry(0.8, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xb57bff }));
+    f.position.set(Math.cos(i * Math.PI / 2) * 8.4, 5.0, Math.sin(i * Math.PI / 2) * 8.4);
+    g.add(f);
+  }
+  var plate = new THREE.Sprite(new THREE.SpriteMaterial({ map: v9portalTexture(), transparent: true, depthWrite: false }));
+  plate.scale.set(17, 4.2, 1); plate.position.set(0, 12.4, 0); g.add(plate);
+  g.position.set(96, 0.2, 690);
+  g.visible = false;
+  scene.add(g);
+  portalRig = g;
+  return g;
+}
+function v9portalTexture() {
+  var c = cvs(512, 128), x = c.getContext('2d');
+  x.clearRect(0, 0, 512, 128);
+  x.fillStyle = 'rgba(18,8,30,0.92)'; x.fillRect(8, 14, 496, 100);
+  x.strokeStyle = '#b57bff'; x.lineWidth = 4; x.strokeRect(8, 14, 496, 100);
+  x.textAlign = 'center'; x.fillStyle = '#e8d2ff'; x.font = 'bold 40px system-ui,sans-serif';
+  x.fillText(S('월드 보스', 'WORLD BOSS'), 256, 68);
+  x.fillStyle = '#c9a2ff'; x.font = 'bold 22px system-ui,sans-serif';
+  x.fillText(S('매시 정각 · 20~30인 레이드', 'Hourly · 20-30 player raid'), 256, 100);
+  return toTex(c);
+}
+function v9buildBoss(on) {
+  if (on) {
+    if (!bossRig) {
+      var g = new THREE.Group();
+      var dark = new THREE.MeshStandardMaterial({ color: 0x2c1b3c, roughness: 0.9, emissive: 0x4a1060, emissiveIntensity: 0.5 });
+      var eye = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+      var body = new THREE.Mesh(new THREE.SphereGeometry(7.5, 18, 14), dark);
+      body.scale.set(1, 1.25, 0.9); g.add(body);
+      var head = new THREE.Mesh(new THREE.SphereGeometry(3.6, 16, 12), dark);
+      head.position.set(0, 8.6, 0); g.add(head);
+      var e1 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), eye); e1.position.set(-1.2, 9.0, 3.2); g.add(e1);
+      var e2 = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), eye); e2.position.set(1.2, 9.0, 3.2); g.add(e2);
+      var crown = new THREE.Mesh(new THREE.ConeGeometry(3.2, 3.4, 8), MATS.gold);
+      crown.position.set(0, 11.8, 0); g.add(crown);
+      for (var i = 0; i < 2; i++) {
+        var arm = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.7, 7.5, 8), dark);
+        arm.position.set(i ? 8.2 : -8.2, 1.4, 0); arm.rotation.z = i ? -0.5 : 0.5; g.add(arm);
+      }
+      var aura = new THREE.Mesh(new THREE.RingGeometry(8.4, 10.6, 36),
+        new THREE.MeshBasicMaterial({ color: 0x9b3bff, transparent: true, opacity: 0.45,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      aura.rotation.x = -Math.PI / 2; aura.position.y = -6.5; g.add(aura);
+      g.position.set(96, 22, 690);
+      g.visible = true;
+      scene.add(g);
+      bossRig = g;
+    }
+    bossRig.visible = true;
+  } else if (bossRig) {
+    bossRig.visible = false;
+  }
+}
+
+/* ---------------------------------------------------------- 10. 틱 (동상·포탈·레이드) */
+var v9TickT = 0;
+function v9tick(dt) {
+  v9TickT += dt;
+  /* V9: 마나 자연 회복 · 기간제 패스 만료 반영 · 하단 HUD 동기화 */
+  V9.mp = Math.min(V9.mpMax, (V9.mp || 0) + 7 * dt);
+  V9.hudT = (V9.hudT || 0) + dt;
+  if (V9.hudT > 0.2) { V9.hudT = 0; v9syncPasses(); v9hudSync(); }
+  if (statueRig && statueRig.visible) {
+    statueRig.rotation.y += dt * 0.22;
+    if (statuePlate) statuePlate.position.y = 18.6 + Math.sin(v9TickT * 1.5) * 0.35;
+    for (var i = 0; i < statueRig.children.length; i++) {
+      var ch = statueRig.children[i];
+      if (ch.userData && ch.userData.beam) ch.material.opacity = 0.12 + Math.sin(v9TickT * 2.1) * 0.06;
+    }
+  }
+  if (portalRig && portalRig.visible) {
+    portalRig.rotation.y += dt * 0.6;
+    var sw = portalRig.children[1];
+    if (sw && sw.material) sw.material.opacity = 0.42 + Math.sin(v9TickT * 3.1) * 0.16;
+  }
+  if (bossRig && bossRig.visible) {
+    bossRig.position.y = 22 + Math.sin(v9TickT * 0.9) * 1.6;
+    bossRig.rotation.y = Math.sin(v9TickT * 0.4) * 0.3;
+  }
+  if (typeof v9fxTick === 'function') { v9fxTick(dt); v9gateTick(dt); v9duelTick(dt); }
+  if (V9.boss.phase === 'live') {
+    v9raidStep(dt, v9raidDps());
+    var chip = document.getElementById('bossChip');
+    if (chip) chip.textContent = '👹 ' + Math.max(0, Math.round(V9.boss.hp)).toLocaleString();
+    if (V9.boss.phase === 'live' && v9TickT > 0.2 && modalOpen && shopTab === 'boss') { v9TickT = 0; v9refreshBossModal(); }
+  }
+}
+
+/* ---------------------------------------------------------- 11. V9 탭 · 패널 */
+var V9_TABS = ['plaza', 'boss', 'tower', 'trade', 'weekly'];
+function v9TabBtn(id, ko, en) {
+  return '<button class="stab9' + (shopTab === id ? ' on' : '') + '" data-a="shoptab" data-v="' + id + '">' + S(ko, en) + '</button>';
+}
+function v9Tabs() {
+  return '<div class="stabs v9tabs">' + v9TabBtn('plaza', '광장', 'Plaza') + v9TabBtn('boss', '월드 보스', 'World Boss') +
+    v9TabBtn('tower', '시련의 탑', 'Tower') + v9TabBtn('trade', '거래소', 'Trade') +
+    v9TabBtn('weekly', '한정', 'Limited') + '</div>';
+}
+function v9PlazaPanel() {
+  var st = v9statueData(), html = '';
+  var nm = LANG === 'en' ? st.nameEn : st.nameKo;
+  html += '<p class="sub">' + S('광장 로비에서는 1위 동상을 감상하고 가챠·거래소·결투장·월드 보스·시련의 탑으로 바로 들어갑니다. 전투 스테이지로 돌아가면 웨이브 방어가 이어집니다.',
+    'In the Plaza Lobby you inspect the #1 statue and jump into gacha, trade, arena, world boss and the trial tower. Return to the Battle Stage to resume wave defense.') + '</p>';
+  html += '<div class="statueCard"><div class="scTop"><span class="scCrown">👑</span><div><b>' +
+    S('1위 · 황금 동상', '#1 · GOLDEN STATUE') + '</b><span>' + nm + '</span></div>' +
+    '<em>⚔️ ' + st.power + '</em></div>';
+  html += '<div class="scHeroes">';
+  for (var i = 0; i < st.heroes.length; i++) html += '<span title="' + (LANG === 'en' ? st.heroes[i].en : st.heroes[i].ko) + '">' +
+    st.heroes[i].ic + (st.heroes[i].g ? '<i>★</i>' : '') + '</span>';
+  html += '</div><div class="scGear">';
+  for (var g = 0; g < st.gear.length; g++) html += '<span class="g-' + st.gear[g].rarity + '">' + st.gear[g].ic + '</span>';
+  if (!st.gear.length) html += '<span class="dim">' + S('장비 없음', 'No gear') + '</span>';
+  html += '</div>' + (st.me ? '<p class="note" style="margin:4px 0 0">🌟 ' +
+    S('현재 1위입니다 — 동상이 당신의 이름을 새겼습니다', 'You are #1 — the statue bears your name') + '</p>' : '') + '</div>';
+  html += '<p class="statHead">' + S('동상 명판 경쟁', 'STATUE STANDINGS') + '</p><div class="plBoard">';
+  for (var b = 0; b < st.board.length; b++) {
+    var r = st.board[b];
+    html += '<div class="plRow' + (r.me ? ' me' : '') + '"><span class="plNo">' + (r.place <= 3 ? ['🥇', '🥈', '🥉'][r.place - 1] : r.place) + '</span>' +
+      '<span class="plIc">' + r.ic + '</span><span class="plNm">' + (LANG === 'en' ? r.en : r.ko) + '</span>' +
+      '<span class="plPow">⚔️ ' + r.power + '</span></div>';
+  }
+  html += '</div>';
+  html += '<div class="mrow"><button class="buy" data-a="mode" data-v="battle">▶ ' +
+    S('전투 스테이지 입장', 'Enter Battle Stage') + '</button></div>';
+  html += '<div class="mrow"><button class="buy alt" data-a="plazatab" data-v="boss">👹 ' + S('월드 보스', 'World Boss') + '</button>' +
+    '<button class="buy alt" data-a="plazatab" data-v="tower">🗼 ' + S('시련의 탑', 'Tower') + '</button></div>';
+  html += '<div class="mrow"><button class="buy alt" data-a="plazatab" data-v="trade">🤝 ' + S('거래소', 'Trade') + '</button>' +
+    '<button class="buy alt" data-a="shoptab" data-v="gacha">🎰 ' + S('옥패 소환', 'Jade summon') + '</button></div>';
+  return html;
+}
+function v9BossRowHtml(r, mine) {
+  return '<div class="bossRow' + (mine ? ' me' : '') + '"><span class="bNo">' + (r.place <= 3 ? ['🥇', '🥈', '🥉'][r.place - 1] : r.place) + '</span>' +
+    '<span class="bIc">' + (r.ic || '🛡️') + '</span><span class="bNm">' + (LANG === 'en' ? r.en : r.ko) + '</span>' +
+    '<span class="bDmg">' + Math.round(r.dealt).toLocaleString() + '</span></div>';
+}
+function v9BossPanel() {
+  var b = v9bossInfo();
+  var bossName = LANG === 'en' ? b.boss.en : b.boss.ko;
+  var html = '<p class="sub">' + S('매시 정각에 열리는 20~30인 협동 레이드입니다. 15~25명의 AI 동맹이 위인 스킬을 쏟아붓고, 당신의 5인 덱도 함께 싸웁니다. 피해 순위 1~3위에게 신화 보물상자·옥패·결투장 점수가 들어갑니다.',
+    'A 20-30 player co-op raid that opens every hour. 15-25 AI allies unleash hero skills alongside your 5-hero deck. Top 1-3 damage earns a Mythic Chest, jade and arena points.') + '</p>';
+  html += '<div class="bossCard' + (b.phase === 'live' ? ' live' : '') + '">';
+  var timeTxt = (b.phase === 'live')
+    ? S('남은 시간 ' + Math.max(0, V9_CFG.BOSS_TIME - b.t) + '초', 'time left ' + Math.max(0, V9_CFG.BOSS_TIME - b.t) + 's')
+    : S('다음 레이드 ' + Math.max(0, Math.floor(b.nextIn / 60)) + '분 후 (' + (b.nextIn % 60) + '초)',
+        'next raid in ' + Math.max(0, Math.floor(b.nextIn / 60)) + 'm ' + (b.nextIn % 60) + 's');
+  html += '<div class="bcTop"><span class="bcIc">👹</span><div class="bcTx"><b>' + bossName + '</b><span>' +
+    S('월드 보스 · ', 'WORLD BOSS · ') + timeTxt + '</span></div></div>';
+  html += '<div class="bcBar"><i id="bossHpFill" style="width:' + b.hpPct + '%"></i><span id="bossHpTx">' +
+    b.hp.toLocaleString() + ' / ' + b.maxHp.toLocaleString() + '</span></div>';
+  html += '<div class="bcMeta"><span>' + S('참가 ', 'Raiders ') + (b.allies + 1) + S('명', '') + '</span><span>' +
+    S('내 피해 ', 'My damage ') + b.dealt.toLocaleString() + '</span><span>' +
+    S('내 순위 ', 'Rank ') + (b.myRank ? b.myRank + S('위', '') : '-') + '</span></div>';
+  html += '</div>';
+  if (b.phase === 'live') {
+    html += '<div class="mrow"><button class="buy dim">' + S('레이드 진행 중…', 'Raid in progress…') + '</button></div>';
+  } else {
+    html += '<div class="mrow"><button class="buy" data-a="raidstart">👹 ' + S('즉시 입장 · 레이드 시작', 'Enter now · start raid') + '</button></div>';
+  }
+  var rows = b.rows.length ? b.rows : (b.last ? [] : []);
+  if (rows.length) {
+    html += '<p class="statHead">' + S('피해 순위 TOP 5', 'DAMAGE RANKING · TOP 5') + '</p><div class="bossBoard" id="bossBoard">';
+    for (var i = 0; i < rows.length; i++) html += v9BossRowHtml(rows[i], rows[i].me);
+    html += '</div>';
+  }
+  if (b.last) {
+    var L2 = b.last;
+    html += '<div class="card' + (L2.rank <= 3 ? ' gold' : '') + '"><div class="ico">' + (L2.tier === 'mythic' ? '🏆' : (L2.tier === 'jade' ? '💠' : '🎖️')) + '</div>' +
+      '<div class="tx"><div class="nm">' + S('지난 레이드 결과 · ' + L2.rank + '위 / ' + L2.of + '명',
+        'Last raid · rank ' + L2.rank + ' of ' + L2.of) + '</div>' +
+      '<div class="ds">' + S('피해 ', 'Damage ') + L2.dealt.toLocaleString() + ' · 💠+' + L2.jade + ' · ' + L2.gold.toLocaleString() + S('냥', ' gold') +
+      (L2.arena ? ' · ⚔️+' + L2.arena : '') + (L2.gear ? ' · 🎁 ' + (LANG === 'en' ? L2.gear.en : L2.gear.ko) : '') + '</div></div></div>';
+  }
+  html += '<p class="note">' + S('보상: 1위 신화 보물상자(신화 장비 확정) · 2~3위 옥패 200 · 4~10위 옥패 120 · 그 외 옥패 60',
+    'Rewards: #1 Mythic Chest (guaranteed mythic gear) · #2-3 200 jade · #4-10 120 jade · others 60 jade') + '</p>';
+  return html;
+}
+function v9refreshBossModal() {
+  if (!modalOpen || shopTab !== 'boss') return;
+  var b = v9bossInfo();
+  var fill = document.getElementById('bossHpFill'), tx = document.getElementById('bossHpTx');
+  if (fill) fill.style.width = b.hpPct + '%';
+  if (tx) tx.textContent = b.hp.toLocaleString() + ' / ' + b.maxHp.toLocaleString();
+}
+function v9TowerPanel() {
+  var t = v9towerInfo(), html = '';
+  html += '<p class="sub">' + S('1층부터 100층까지 이어지는 무한 시련의 탑입니다. 전투력(덱·장비·신분·환생·한정 위인)이 요구 전투력 이상이면 다음 층을 돌파하고 최고 기록이 영구 저장됩니다.',
+    'An endless trial from floor 1 to 100. Clear the next floor when your combat power (deck, gear, rank, rebirth, limited heroes) meets the requirement; your best floor is saved forever.') + '</p>';
+  html += '<div class="towerHead"><div class="twF"><b>' + S('현재 ', 'NOW ') + t.cleared + S('층', 'F') + '</b><span>' +
+    S('최고 ', 'BEST ') + t.best + S('층 / 100층', 'F / 100') + '</span></div>' +
+    '<div class="twP"><b>⚔️ ' + t.power + '</b><span>' + S('요구 ', 'Need ') + t.req + '</span></div></div>';
+  html += '<div class="twBar"><i style="width:' + Math.max(2, Math.min(100, Math.round(t.cleared / 100 * 100))) + '%"></i></div>';
+  html += '<div class="twGrid">';
+  for (var f = 1; f <= 100; f++) {
+    var cls = f <= t.cleared ? 'done' : (f === t.next ? 'next' : '');
+    html += '<span class="fl ' + cls + '" title="' + S(f + '층 · 요구 ⚔️' + v9towerReq(f), 'F' + f + ' · need ' + v9towerReq(f)) + '">' + f + '</span>';
+  }
+  html += '</div>';
+  if (t.maxed) html += '<p class="note" style="color:#ffd66a">🏆 ' + S('100층 정복 완료 — 시련의 탑 정상에 섰습니다', 'Floor 100 conquered — you stand atop the Trial Tower') + '</p>';
+  html += '<div class="mrow"><button class="buy' + (t.can ? '' : ' dim') + '" data-a="towerfight">' +
+    (t.maxed ? S('100층 완료', 'Floor 100 done') : S('▶ ' + t.next + '층 도전', '▶ Challenge floor ' + t.next)) + '</button></div>';
+  html += '<p class="note">' + S('층 돌파 보상: 옥패 ' + t.jade + ' · ' + t.gold + '냥 · 10층마다 장비 확정 드롭',
+    'Floor rewards: ' + t.jade + ' jade · ' + t.gold + ' gold · gear every 10 floors') + '</p>';
+  html += '<p class="note">' + S('환생 ' + V9.rebirths + '회 → 전투력 x' + rebirthMul().toFixed(2) + ' 적용 중',
+    'Rebirth x' + V9.rebirths + ' → combat power x' + rebirthMul().toFixed(2)) + '</p>';
+  return html;
+}
+function v9TradePanel() {
+  var rows = v9marketView(), html = '';
+  html += '<p class="sub">' + S('광장 거래소입니다. 하루마다 새 매물이 올라오고, 중복 장비·위인 조각을 옥패로 바꿀 수 있습니다.',
+    'The plaza exchange. New listings every day; turn duplicate gear and hero shards into jade.') + '</p>';
+  html += '<p class="sub" style="margin:2px 0 6px"><b>💠 ' + S('보유 옥패 ', 'Your jade ') + Math.round(G.jade) + '</b></p>';
+  html += '<p class="statHead">' + S('오늘의 매물', "TODAY'S LISTINGS") + '</p><div class="tradeList">';
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    html += '<div class="tradeRow' + (r.sold ? ' sold' : '') + '"><span class="trIc r-' + (r.rarity || r.tier) + '">' + r.ic + '</span>' +
+      '<div class="trTx"><div class="trNm">' + (LANG === 'en' ? r.en : r.ko) + (r.qty > 1 ? ' ×' + r.qty : '') + '</div>' +
+      '<div class="trSub">' + (LANG === 'en' ? (r.rarityEn || '') : (r.rarityKo || '')) + ' · ' +
+      S('판매자 ', 'seller ') + (LANG === 'en' ? r.seller.en : r.seller.ko) + '</div></div>' +
+      (r.sold ? '<button class="buy dim">' + S('판매 완료', 'SOLD') + '</button>' :
+        '<button class="buy' + (G.jade >= r.price ? '' : ' dim') + '" data-a="tradebuy" data-v="' + r.id + '">💠 ' + r.price + '</button>') +
+      '</div>';
+  }
+  html += '</div>';
+  html += '<p class="statHead">' + S('내 물건 팔기', 'SELL YOURS') + '</p>';
+  var any = false, shardIds = Object.keys(V9.shards);
+  html += '<div class="tradeList">';
+  for (var s = 0; s < shardIds.length; s++) {
+    var id = shardIds[s], h = HERO_BY_ID[id];
+    if (!h || !V9.shards[id]) continue;
+    any = true;
+    html += '<div class="tradeRow"><span class="trIc">' + h.ic + '</span><div class="trTx"><div class="trNm">' +
+      (LANG === 'en' ? h.nm.en : h.nm.ko) + S(' 조각 ×', ' shard ×') + V9.shards[id] + '</div>' +
+      '<div class="trSub">' + S('조각 1개 → 💠', '1 shard → ') + Math.max(20, Math.round(v9shardPrice(h) * 0.7)) + '</div></div>' +
+      '<button class="buy alt" data-a="tradesell" data-v="shard:' + id + '">' + S('팔기', 'Sell') + '</button></div>';
+  }
+  var gearIds = Object.keys(V6.owned || {});
+  for (var g = 0; g < gearIds.length; g++) {
+    var it = gearById(gearIds[g]);
+    if (!it) continue;
+    any = true;
+    html += '<div class="tradeRow"><span class="trIc r-' + it.rarity + '">' + it.ic + '</span><div class="trTx"><div class="trNm">' + pick(it.nm) +
+      (V6.eq[it.slot] === it.id ? ' <span style="color:#6ef2c8;font-size:9px">' + S('장착 중', 'EQUIPPED') + '</span>' : '') + '</div>' +
+      '<div class="trSub">' + pick(GEAR_RARITY[it.rarity]) + ' · ' + S('판매가 💠', 'sells for ') +
+      Math.round(v9gearPrice(it.rarity) * 0.7) + '</div></div>' +
+      '<button class="buy alt" data-a="tradesell" data-v="gear:' + it.id + '">' + S('팔기', 'Sell') + '</button></div>';
+  }
+  if (!any) html += '<p class="note">' + S('팔 수 있는 조각·장비가 없습니다. 한정 소환과 월드 보스에서 조각을 모아 보세요.',
+    'Nothing to sell yet. Gather shards from the limited banner and world boss.') + '</p>';
+  html += '</div>';
+  html += '<p class="note">' + S('거래는 옥패만 씁니다(현금 결제 없음) · 매물은 매일 자정에 새로 뜹니다',
+    'Trades use jade only (no real money) · listings refresh at midnight') + '</p>';
+  return html;
+}
+function v9WeeklyPanel() {
+  var w = v9weeklyInfo(), hero = w.hero, html = '';
+  var left = Math.max(w.limit - w.pity, 0);
+  var hh = Math.floor(w.nextMs / 3600000), mm = Math.floor((w.nextMs % 3600000) / 60000);
+  html += '<div class="wkCard"><div class="wkTop"><span class="wkIc">' + hero.ic + '</span>' +
+    '<div class="wkTx"><b>' + pick(hero.nm) + '</b><span>' + pick(hero.ds) + '</span></div>' +
+    '<span class="wkTag">' + S('주간 한정', 'LIMITED') + '</span></div>';
+  html += '<div class="wkMeta"><span>' + S('남은 기간 ', 'Ends in ') + hh + S('시간 ', 'h ') + mm + S('분', 'm') + '</span>' +
+    '<span>' + S('천장 ', 'Pity ') + w.pity + ' / ' + w.limit + '</span>' +
+    '<span>' + (w.owned ? '✅ ' + S('보유', 'OWNED') : S('조각 ', 'Shards ') + w.shards) + '</span></div>';
+  html += '<div class="wkBar"><i style="width:' + Math.min(100, Math.round(w.pity / w.limit * 100)) + '%"></i></div></div>';
+  html += '<p class="sub">' + S('다음 ' + left + '회 안에 한정 신화 위인 확정. 한 번 뽑을 때마다 조각 1개, 조각 40개를 모아도 확정 획득합니다.',
+    'Guaranteed within ' + left + ' more pulls. Each pull gives a shard; 40 shards also unlock the hero.') + '</p>';
+  html += '<div class="mrow"><button class="buy" data-a="weekly" data-v="1">' + S('1회 · 💠' + w.cost, 'x1 · ' + w.cost + ' jade') + '</button>' +
+    '<button class="buy alt" data-a="weekly" data-v="10">' + S('10회 · 💠' + w.cost10, 'x10 · ' + w.cost10 + ' jade') + '</button></div>';
+  html += '<p class="statHead">' + S('한정 위인 효과', 'LIMITED BONUS') + '</p>';
+  for (var i = 0; i < V9_WEEKLY_HEROES.length; i++) {
+    var h2 = V9_WEEKLY_HEROES[i], on = !!V9.limited[h2.id];
+    html += '<div class="card' + (on ? ' gold' : ' locked') + '"><div class="ico">' + h2.ic + '</div><div class="tx">' +
+      '<div class="nm">' + pick(h2.nm) + (on ? ' <span style="color:#ffd66a">✅ ' + S('보유', 'OWNED') + '</span>' : '') + '</div>' +
+      '<div class="ds">' + pick(h2.ds) + ' · ' + S('공격 +' + Math.round(h2.atk * 100) + '% · 금전 +' + Math.round(h2.gold * 100) + '%',
+        'ATK +' + Math.round(h2.atk * 100) + '% · gold +' + Math.round(h2.gold * 100) + '%') + '</div></div></div>';
+  }
+  html += '<p class="statHead">' + S('친구 초대 · 파티 보너스', 'FRIEND INVITE · PARTY BONUS') + '</p>';
+  var inv = v9inviteInfo();
+  html += '<div class="invBox"><div class="ivCode">' + inv.code + '</div>' +
+    '<div class="ivMeta">' + S('친구 ', 'Allies ') + inv.friends + ' / ' + inv.max + ' · ' +
+    S('금전·EXP +', 'gold & EXP +') + Math.round((inv.bonus - 1) * 100) + '%</div></div>';
+  html += '<div class="mrow"><button class="buy alt" data-a="inviteadd">🤝 ' + S('친구 1명 초대', 'Invite one ally') + '</button></div>';
+  html += '<p class="note">' + S('친구 한 명마다 금전·EXP +15% (최대 5명) · 초대 코드를 받으면 옥패 +120',
+    'Each ally gives +15% gold & EXP (up to 5) · redeeming a code grants 120 jade') + '</p>';
+  return html;
+}
+
+
 function arenaTierIndex(points) {
   var p = Math.max(0, Number(points) || 0), idx = 0;
   for (var i = 0; i < ARENA_TIERS.length; i++) if (p >= ARENA_TIERS[i].pts) idx = i;
@@ -2137,7 +3462,8 @@ function arenaPower(deck, cards, gear, rank) {
     var entry = deck[i], id = arenaHeroId(entry);
     if (!HERO_BY_ID[id]) continue;
     var h = HERO_BY_ID[id];
-    power += ARENA_CFG.HERO_POWER * h.mul * (arenaHeroGolden(entry, cards, id) ? 1.6 : 1);
+    power += ARENA_CFG.HERO_POWER * h.mul * (arenaHeroGolden(entry, cards, id) ? 1.6 : 1) *
+      ((typeof v9jobMul === 'function') ? v9jobMul(id) : 1);
   }
   var st = { atk: 0, rng: 0, spd: 0, crit: 0 };
   gear = gear || {};
@@ -2160,8 +3486,10 @@ function arenaSide(deck, cards, gear, rank, tag) {
   for (var i = 0; i < Math.min(deck.length, deckSlotCount()); i++) {
     var entry = deck[i], id = arenaHeroId(entry), h = HERO_BY_ID[id];
     if (!h) continue;
-    var mul = h.mul * (arenaHeroGolden(entry, cards, id) ? 1.6 : 1);
+    var mul = h.mul * (arenaHeroGolden(entry, cards, id) ? 1.6 : 1) *
+      ((typeof v9jobMul === 'function') ? v9jobMul(id) : 1);
     heroes.push({ id: id, ic: h.ic, mul: mul, golden: arenaHeroGolden(entry, cards, id),
+      job: (typeof v9heroJob === 'function') ? v9heroJob(id) : 0,
       skill: h.sk || null, skillCd: 0 });
     sumMul += mul;
   }
@@ -2396,8 +3724,11 @@ function heroSummonPool(tier) {
 }
 
 /* ---- 황금 5번째 덱 칸 ---- */
-function deckSlotCount() { return V5.slot5 ? DECK_SLOT_MAX : DECK_SLOT_BASE; }
-function slot5Unlocked() { return !!V5.slot5; }
+function deckSlotCount() { return slot5Unlocked() ? DECK_SLOT_MAX : DECK_SLOT_BASE; }
+function slot5Unlocked() {
+  /* V9: 영구 해금 or 기간제 황금 패스(1일/7일) */
+  return !!V5.slot5 || (typeof v9passActive === 'function' && v9passActive('goldenslot'));
+}
 function unlockSlot5(src) {
   if (V5.slot5) return { ok: false, reason: 'owned', slots: DECK_SLOT_MAX };
   V5.slot5 = 1;
@@ -2618,6 +3949,13 @@ function showCutscene(id) {
   if (nm) nm.textContent = pick(h.nm);
   if (qt) qt.textContent = pick(heroQuote(id));
   if (kb) kb.textContent = S('위인 강림', 'GREAT FIGURE') + ' · ' + pick(tier);
+  var jb = document.getElementById('cutJob');
+  if (jb) {
+    var jt = v9heroJob(id);
+    jb.textContent = jt > 0 ? v9jobLabel(id) + ' · Lv.' + v9heroLevel(id) : '';
+    jb.className = 'cJob' + (jt ? ' j' + jt : '');
+    jb.style.display = jt > 0 ? '' : 'none';
+  }
   if (typeof SFX !== 'undefined' && SFX.fanfare) SFX.fanfare();
   return true;
 }
@@ -2668,6 +4006,10 @@ function arenaFight(key, seed, roll) {
   var change = arenaApplyRecord(V7, duel.win, reward);
   G.jade += reward.jade;
   G.money += reward.gold;
+  if (typeof v9heroXpAdd === 'function') {
+    var dhP = deckHeroes();
+    for (var xP = 0; xP < dhP.length; xP++) v9heroXpAdd(dhP[xP].id, duel.win ? 45 : 15);
+  }
   arenaSave();
   var res = {
     win: duel.win, events: duel.events, actions: duel.actions,
@@ -2676,7 +4018,8 @@ function arenaFight(key, seed, roll) {
     rewards: reward, jadeGain: G.jade - jadeBefore, goldGain: G.money - goldBefore,
     points: V7.points, wins: V7.wins, losses: V7.losses,
     tierBefore: change.tierBefore, tierAfter: change.tierAfter, tierUp: change.up,
-    opponent: op, mine: mine, theirs: theirs, seed: usedSeed
+    opponent: op, mine: mine, theirs: theirs, seed: usedSeed,
+    myGear: V6.eq, theirGear: op.gear || {}
   };
   V7.last = res;
   return res;
@@ -2692,7 +4035,9 @@ function heroMul(id) {
   var h = HERO_BY_ID[id];
   if (!h) return 1;
   var c = V5.cards[id];
-  return h.mul * (c && c.g ? 1.6 : 1);
+  /* V9: 1~5차 전직 배수 (전직 전에는 1) */
+  var job = (typeof v9jobMul === 'function') ? v9jobMul(id) : 1;
+  return h.mul * (c && c.g ? 1.6 : 1) * job;
 }
 function grantHero(id, golden) {
   if (!HERO_BY_ID[id]) return null;
@@ -2748,6 +4093,8 @@ function summonDeck(force) {
       u.skill = HERO_SKILLS[h.sk];
       u.skillCd = (4 + Math.random() * 3) * syn.cd;
     }
+    /* V9 ③ 위인 임팩트: 1.35배 · 진영 오라 · 이름 태그 */
+    if (typeof v9heroDress === 'function') v9heroDress(u, h, g);
     burst(u.x, 1.6, u.z, g ? 0xffd24a : 0x9ad8ff, 14, 5);
     spawned.push(h.unit);
   }
@@ -5216,6 +6563,8 @@ function drawMap() {
   mctx.beginPath();
   mctx.arc(px, py, 1.8, 0, Math.PI * 2);
   mctx.fillStyle = '#a42b22'; mctx.fill();
+  /* V9: 성문 진격로 · 웨이브 화살 · 적/아군/플레이어 강조 */
+  if (typeof v9mapOverlay === 'function') v9mapOverlay(mctx);
 }
 
 /* 텔레포트 */
@@ -5724,6 +7073,8 @@ function gainMul() {
   if (G.vip > 0) m *= 2;
   if (G.gatherBuff > 0) m *= 2;
   if (G.passes && G.passes.royal) m *= 1.25;
+  /* V9: 환생 금전 배수 · 친구 파티 +15%/명 · 한정 위인 금전 보너스 */
+  m *= rebirthMul() * v9partyMul() * (1 + v9limitedGold());
   return m;
 }
 function addMoney(n, silent) {
@@ -5988,7 +7339,7 @@ function atkBuffMul() {
   for (var i = 0; i < BLDS.length; i++) if (BLDS[i].type === 'smith') m += 0.25 * BLDS[i].lv;
   if (G.atkBuff > 0) m += 0.6;
   if (G.edictAtk > 0) m *= 1.5;
-  return m * gearAtkMul() * synNow().atk;   /* V6 장비 · V8 인연 시너지 */
+  return m * gearAtkMul() * synNow().atk * rebirthMul() * (1 + v9limitedAtk());   /* V6 장비 · V8 인연 시너지 · V9 환생·한정 */
 }
 function defBuffMul() {
   var bonus = 0;
@@ -6323,6 +7674,7 @@ function castHeroSkill(u) {
   if (sk.id === 'crane') {
     /* 학익진 포격: 넓은 범위 포격 + 화상 지대 (전용 장비: 범위 +40% · 화상 2배) */
     var aoeR = 26 * ex.craneAoe;
+    if (typeof v9fxCannon === 'function') v9fxCannon(tg ? tg.x : u.x + Math.sin(u.yaw) * 14, tg ? tg.z : u.z + Math.cos(u.yaw) * 14);
     var cx = tg ? tg.x : u.x + Math.sin(u.yaw) * 14;
     var cz = tg ? tg.z : u.z + Math.cos(u.yaw) * 14;
     for (var i = 0; i < ENEMIES.length; i++) {
@@ -6336,6 +7688,7 @@ function castHeroSkill(u) {
     combatText(cx, 4.4, cz, label, '#ffb347');
   } else if (sk.id === 'salsu') {
     /* 살수 수공: 파도 광역 피해 + 둔화 */
+    if (typeof v9fxTidal === 'function') v9fxTidal(u.x, u.z, u.yaw);
     for (var j = 0; j < ENEMIES.length; j++) {
       var e1 = ENEMIES[j];
       if (e1.dead) continue;
@@ -6352,6 +7705,7 @@ function castHeroSkill(u) {
     combatText(u.x, 4.2, u.z, label, '#7fd8ff');
   } else if (sk.id === 'gwijoo') {
     /* 귀주 천뢰: 다중 연쇄 번개 (전용 장비: +3기) */
+    if (typeof v9fxLightningPillars === 'function') v9fxLightningPillars(tg ? tg.x : u.x + Math.sin(u.yaw) * 16, tg ? tg.z : u.z + Math.cos(u.yaw) * 16, 4);
     var hits = 0, maxHits = 5 + ex.chain;
     for (var k = 0; k < ENEMIES.length && hits < maxHits; k++) {
       var e2 = ENEMIES[k];
@@ -6394,6 +7748,7 @@ function castHeroSkill(u) {
     combatText(u.x, 4.4, u.z, label, '#ff8fa4');
   } else if (sk.id === 'hunmin') {
     /* 훈민정음 어명: 전장 2초 기절 + 아군 공속·경험치 +40% (전용 장비: 기절 +1.5초 · 버프 +50%) */
+    if (typeof v9fxHangulDome === 'function') v9fxHangulDome(u.x, u.z);
     var stunSec = 2 + ex.stun;
     var fieldMul = atkBuffMul();
     for (var hn = 0; hn < ENEMIES.length; hn++) {
@@ -6411,6 +7766,7 @@ function castHeroSkill(u) {
     combatText(u.x, 4.6, u.z, label, '#ffe6a8');
   } else if (sk.id === 'hwarang') {
     /* 화랑 통일검: 난무 5연타 + 아군 치명타 +20% */
+    if (typeof v9fxSwordStorm === 'function') v9fxSwordStorm(u.x, u.z);
     var hTargets = tg ? [tg] : [];
     if (!hTargets.length) { combatText(u.x, 4.2, u.z, label, '#9fe8ff'); return false; }
     var hyaw = Math.atan2(hTargets[0].x - u.x, hTargets[0].z - u.z);
@@ -6453,6 +7809,10 @@ function castHeroSkill(u) {
 }
 /* HUD 위인 스킬 버튼: 배치된 위인 전원의 스킬을 한번에 발동 */
 function heroBurst(force) {
+  if (!force && (V9.mp || 0) < 25) {
+    toast(S('마나가 부족합니다 (25) — 마나 물약을 쓰세요', 'Not enough mana (25) — use a mana potion'), 'red');
+    return 0;
+  }
   if (!force && G.heroBurstCd > 0) {
     toast(S('위인 스킬 재사용 대기 ' + Math.ceil(G.heroBurstCd) + '초', 'Hero skills cooling ' + Math.ceil(G.heroBurstCd) + 's'), 'red');
     return 0;
@@ -6468,6 +7828,7 @@ function heroBurst(force) {
     return 0;
   }
   G.heroBurstCd = 25 * synNow().cd;
+  if (!force) V9.mp = Math.max(0, (V9.mp || 0) - 25);
   bigBanner(S('위인 스킬!', 'HERO SKILLS!'), names.slice(0, 3).join(' · '), 'wave', 1.7);
   SFX.rank();
   return n;
@@ -6483,6 +7844,7 @@ function updateUnits(dt) {
     var u = UNITS[i];
     if (u.dead) {
       world.remove(u.mesh);
+      if (typeof v9heroCleanup === 'function') v9heroCleanup(u);
       UNITS.splice(i, 1);
       continue;
     }
@@ -6589,6 +7951,7 @@ function updateUnits(dt) {
       u.aura.position.y = 0.1;
       u.aura.scale.setScalar(1.6 + Math.sin(u.bob) * 0.22);
     }
+    if (u.heroVfx && typeof v9heroVfxTick === 'function') v9heroVfxTick(u, dt);
   }
 }
 
@@ -7861,8 +9224,14 @@ function dragonFx(x, y, z, yaw) {
   pulseFx(x, y + 0.35, z, 34, gold, 0.03);
   pulseFx(x, y + 0.54, z, 26, 0xfff9b7, 0.16);
 }
+function v9RankSkillCost() { return 20; }
 function useSkill() {
   if (G.skillCd > 0) { toast('스킬 재사용 대기 ' + Math.ceil(G.skillCd) + '초', 'red'); return false; }
+  if ((V9.mp || 0) < v9RankSkillCost()) {
+    toast(S('마나가 부족합니다 (20) — 마나 물약을 쓰세요', 'Not enough mana (20) — use a mana potion'), 'red');
+    return false;
+  }
+  V9.mp = Math.max(0, (V9.mp || 0) - v9RankSkillCost());
   var sk = RANKS[G.rank].sk;
   var x = player.x, y = player.y, z = player.z;
   if (G.rank === 0) {
@@ -7969,6 +9338,7 @@ function bigBanner(title, sub, cls, hold) {
 
 var el = function (id) { return document.getElementById(id); };
 function hud() {
+  if (typeof v9hudSync === 'function') v9hudSync();
   var hp = Math.max(0, G.throneHp) / G.throneMax;
   el('hpFill').style.width = (hp * 100) + '%';
   el('hpTxt').textContent = Math.max(0, Math.round(G.throneHp)) + ' / ' + G.throneMax;
@@ -8371,14 +9741,21 @@ function deckPanel() {
       var h = owned[i], c = V5.cards[h.id], on = V5.deck.indexOf(h.id) >= 0;
       var sk = h.sk ? HERO_SKILLS[h.sk] : null;
       var exb = exclusiveBadgeFor(h.id);
+      var hlv = v9heroLevel(h.id), hjob = v9heroJob(h.id), canAdv = v9heroCanAdvance(h.id);
+      var nx = v9heroNextTier(h.id);
       html += '<div class="card" style="border-color:' + col + '55"><div class="ico">' + h.ic + '</div><div class="tx">' +
         '<div class="nm">' + pick(h.nm) + (c.g ? ' <span style="color:#ffd660">★</span>' : '') +
+        (hjob ? ' <span class="jobBadge j' + hjob + '">' + v9jobLabel(h.id) + '</span>' : '') +
         (sk ? ' <span style="color:#8df3ff;font-size:8.5px">' + sk.ic + ' ' + skillLabel(sk) + '</span>' : '') +
         (exb ? ' <span class="exBadge">✨ ' + S('전용 매칭', 'EXCLUSIVE') + '</span>' : '') + '</div>' +
+        '<div class="heroLv"><span>Lv.' + hlv + '</span><i><b style="width:' +
+        Math.round(Math.min(1, v9heroRec(h.id).xp / Math.max(1, v9heroXpNeed(hlv + 1))) * 100) + '%"></b></i>' +
+        '<em>' + (nx ? S('다음 전직 Lv.' + nx.lv, 'Next promo Lv.' + nx.lv) : S('최종 전직', 'MAX TIER')) + '</em></div>' +
         '<div class="ds">' + S('공격·체력 x', 'ATK & HP x') + heroMul(h.id).toFixed(2) + ' · ' +
         S('보유 ', 'owned ') + c.n + S('장', '') +
         (sk ? ' · ' + skillDesc(sk) + ' · ' + S('쿨 ', 'cd ') + sk.cd + S('초', 's') : '') +
         (exb ? ' · ' + (LANG === 'en' ? exb.en : exb.ko) : '') + '</div></div>' +
+        (canAdv ? '<button class="buy adv" data-a="heroadvance" data-v="' + h.id + '">' + S('전직', 'Promote') + '</button>' : '') +
         '<button class="buy' + (on ? ' dim' : '') + '" data-a="' + (on ? 'unequip' : 'equip') + '" data-v="' + h.id + '">' +
         (on ? S('해제', 'Unequip') : S('장착', 'Equip')) + '</button></div>';
     }
@@ -8453,7 +9830,7 @@ function gearRowsHtml() {
 
 function gearPanel() {
   var ownedCount = Object.keys(V6.owned).length;
-  var html = '<h3>🛡️ ' + S('장비', 'Gear Loadout') + '</h3>' + v5Tabs();
+  var html = '<h3>🛡️ ' + S('장비', 'Gear Loadout') + '</h3>' + v5Tabs() + v9Tabs();
   html += '<p class="sub">' + S('4칸 장비를 장착하면 캐릭터에 실제로 붙고 공격력·사거리·속도·치명타가 오릅니다. 소환·상점·보스·5웨이브마다 드롭됩니다.',
     'Equip 4 slots — the gear really attaches to your character and raises ATK, RNG, SPD and CRIT. Drops from summons, shop, bosses and every 5th wave.') + '</p>';
   html += '<div class="gearGrid">' + gearSlotCardHtml('weapon') + gearSlotCardHtml('hat') +
@@ -8546,7 +9923,8 @@ function arenaDuelHtml(res) {
   html += '<div class="duelSide foe"><div class="dsName">' + pick(op) + ' · ⚔️ ' + res.bPower + '</div>' +
     '<div class="dsBar"><i id="dbarB" style="width:100%"></i></div>' + arenaDuelHeroesHtml(res.theirs, 'dhb') + '</div>';
   html += '</div>';
-  html += '<div class="duelStage" id="duelStage"><div class="duelFlash" id="duelFlash"></div></div>';
+  html += '<div class="duelStage" id="duelStage"><canvas id="duelCanvas" width="480" height="320"></canvas>' +
+    '<div class="duelFlash" id="duelFlash"></div></div>';
   html += '<div class="duelLog" id="duelLog"></div>';
   html += '<div class="duelRes" id="duelRes"></div>';
   html += '<div class="mrow" id="duelBtns"><button class="buy alt dim" id="duelSkip" data-a="arenaskip">' + S('바로 결과', 'Skip') + '</button></div>';
@@ -8620,6 +9998,7 @@ function arenaAnimate(res) {
     if (!V7.playing || !modalOpen || !el('duelLog')) return;
     if (i >= events.length) { arenaShowResult(res); V7.playing = false; return; }
     var e = events[i++];
+    if (typeof v9duelEvent === 'function') v9duelEvent(e, res);
     if (e.aHp !== undefined && e.aHp !== null) {
       var ba = el('dbarA'), bb = el('dbarB');
       if (ba) ba.style.width = Math.max(0, Math.min(100, e.aHp / Math.max(1, e.aMax) * 100)) + '%';
@@ -8673,12 +10052,14 @@ function arenaChallenge(key) {
   var res = arenaFight(key);
   if (!res) return;
   openModal(arenaDuelHtml(res));
+  if (typeof v9duelStart === 'function') v9duelStart(res);
   arenaAnimate(res);
 }
 function arenaInstant(key) {
   var res = arenaFight(key);
   if (!res) return null;
   openModal(arenaDuelHtml(res));
+  if (typeof v9duelStart === 'function') v9duelStart(res);
   arenaShowResult(res);
   return res;
 }
@@ -8722,8 +10103,14 @@ function codesPanel() {
 }
 
 function shopPanel(tab) {
-  if (tab && V5_TABS.indexOf(tab) >= 0) shopTab = tab;
-  var tabs = v5Tabs();
+  if (tab && (V5_TABS.indexOf(tab) >= 0 || V9_TABS.indexOf(tab) >= 0)) shopTab = tab;
+  var tabs = v5Tabs() + v9Tabs();
+  /* ---- V9 패널 ---- */
+  if (shopTab === 'plaza') return '<h3>🏛️ ' + S('광장 로비 · 황금 동상', 'Plaza Lobby · Golden Statue') + '</h3>' + tabs + v9PlazaPanel();
+  if (shopTab === 'boss') return '<h3>👹 ' + S('월드 보스 레이드', 'World Boss Raid') + '</h3>' + tabs + v9BossPanel();
+  if (shopTab === 'tower') return '<h3>🗼 ' + S('시련의 탑 · 100층', 'Trial Tower · 100 floors') + '</h3>' + tabs + v9TowerPanel();
+  if (shopTab === 'trade') return '<h3>🤝 ' + S('광장 거래소', 'Plaza Exchange') + '</h3>' + tabs + v9TradePanel();
+  if (shopTab === 'weekly') return '<h3>🎴 ' + S('주간 한정 소환', 'Weekly Limited Summon') + '</h3>' + tabs + v9WeeklyPanel();
   if (shopTab === 'lobby') return '<h3>🏯 ' + S('궁궐 로비', 'Palace Lobby') + '</h3>' + tabs + lobbyPanel();
   if (shopTab === 'deck') return '<h3>🗂️ ' + S('유닛 덱', 'Unit Deck') + '</h3>' + tabs + deckPanel();
   if (shopTab === 'gear') return gearPanel();
@@ -8742,15 +10129,27 @@ function shopPanel(tab) {
       '<div class="nm">' + pick(p.nm) + '</div><div class="ds">' + pick(p.ds) + '</div></div>' +
       '<button class="buy" data-a="dobuy" data-v="' + p.id + '">' + S('테스트 구매', 'Test buy') + '</button></div>';
   }
-  html += '</div><p class="sub" style="margin-top:10px"><b>' + S('게임패스 (영구)', 'Game passes (permanent)') + '</b></p><div class="shopGrid">';
-  for (var k = 0; k < SHOP_PASSES.length; k++) {
-    var g = SHOP_PASSES[k], owned = !!(G.passes && G.passes[g.id]);
-    html += '<div class="card"><div class="ico">' + g.ic + '</div><div class="tx">' +
-      '<div class="nm">' + pick(g.nm) + '</div><div class="ds">' + pick(g.ds) + '</div></div>' +
-      (owned ? '<button class="buy dim">' + S('보유 중', 'Owned') + '</button>'
-        : '<button class="buy" data-a="dobuy" data-v="' + g.id + '">' + S('테스트 구매', 'Test buy') + '</button>') + '</div>';
+  html += '</div><p class="sub" style="margin-top:10px"><b>⏳ ' + S('기간제 이용권', 'Time-limited passes') + '</b> · ' +
+    S('1일 / 7일 · 만료되면 다시 구매해 연장합니다', '1-Day / 7-Day · renew when it expires') + '</p><div class="shopGrid">';
+  for (var k = 0; k < V9_PASS_DEFS.length; k++) {
+    var g = V9_PASS_DEFS[k], left = v9passLeft(g.id), on = left > 0;
+    html += '<div class="passCard' + (on ? ' on' : '') + '"><div class="pcTop"><span class="pcIc">' + g.ic + '</span>' +
+      '<div class="pcTx"><div class="nm">' + S(g.ko, g.en) + (on ? ' <span class="pcTag">' + S('이용 중', 'ACTIVE') + '</span>' : '') + '</div>' +
+      '<div class="ds">' + S(g.dko, g.den) + '</div></div></div>';
+    html += '<div class="pcTime">' + (on
+      ? S('남은 시간: ' + v9passTimeLabel(left), 'Time left: ' + v9passTimeLabel(left))
+      : S('보유하지 않음', 'Not active')) + '</div>';
+    html += '<div class="pcBtns">';
+    for (var pt = 0; pt < V9_PASS_TIERS.length; pt++) {
+      var tier = V9_PASS_TIERS[pt];
+      html += '<button class="buy' + (G.jade >= tier.jade ? '' : ' dim') + '" data-a="buyPass" data-v="' + g.id + ':' + tier.hours + '">' +
+        tier.ic + ' ' + S(tier.ko, tier.en) + ' · 💠' + tier.jade + '</button>';
+    }
+    html += '</div></div>';
   }
   html += '</div>';
+  html += '<p class="note">' + S('이용권은 현금 상품(로블록스 개발자 상품)으로 1일·7일마다 갱신됩니다 · 이미 이용 중이면 남은 시간에 이어서 더해집니다',
+    'Passes are sold as developer products for 1 or 7 days and can be renewed · buying again extends the remaining time') + '</p>';
   html += '<p class="note">' + S('웹 테스트 모드 · 실제 금액은 청구되지 않습니다. 로블록스 빌드에서는 PalaceShared 의 상품 ID 로 연결됩니다.',
     'Web test mode · no money is charged. In the Roblox build these map to product IDs in PalaceShared.') + '</p>';
   return html;
@@ -9023,7 +10422,77 @@ function handleAction(a, v) {
   }
   if (a === 'buy') { applyShop(v); return; }
   if (a === 'dobuy') { applyShop(v); closeModal(); return; }
-  if (a === 'shoptab') { if (V5_TABS.indexOf(v) >= 0) { shopTab = v; if (v !== 'gear') gearPickSlot = null; } openModal(shopPanel()); return; }
+  if (a === 'shoptab') {
+    if (V5_TABS.indexOf(v) >= 0 || V9_TABS.indexOf(v) >= 0) { shopTab = v; if (v !== 'gear') gearPickSlot = null; }
+    openModal(shopPanel()); return;
+  }
+  /* ---- V9 ---- */
+  if (a === 'mode') { v9SetMode(v); v9toggleDrawer(false); return; }
+  if (a === 'drawer') { v9toggleDrawer(); return; }
+  if (a === 'potion') { v9usePotion(v === 'mp' ? 'mp' : 'hp'); v9hudSync(); if (modalOpen) openModal(shopPanel()); return; }
+  if (a === 'attack') { v9playerAttack(); return; }
+  if (a === 'heroburst') { heroBurst(false); v9hudSync(); return; }
+  if (a === 'rankskill') { useSkill(); v9hudSync(); return; }
+  if (a === 'build') { openBuildAt(padAt(player.x, player.z, 16) || nearestPadEmpty(player.x, player.z)); return; }
+  if (a === 'shopopen') { openModal(shopPanel()); return; }
+  if (a === 'autotoggle') { setAutoSkip(!V5.autoSkip); v9hudSync(); return; }
+  if (a === 'buyPass') {
+    var bp = String(v || 'speed:24').split(':');
+    var br = v9buyPass(bp[0], Number(bp[1]) || 24);
+    if (!br.ok && br.reason === 'jade') toast(S('옥패가 부족합니다 (💠' + br.need + ')', 'Not enough jade (' + br.need + ')'), 'red');
+    if (modalOpen) openModal(shopPanel(shopTab));
+    return;
+  }
+  if (a === 'heroadvance') {
+    var ha = v9heroAdvance(v);
+    if (!ha.ok && ha.reason === 'level') toast(S('Lv.' + ha.need + ' 부터 전직할 수 있습니다 (현재 Lv.' + ha.lv + ')',
+      'Promotion needs Lv.' + ha.need + ' (now Lv.' + ha.lv + ')'), 'red');
+    if (ha.ok) refreshDeckHeroRows();
+    if (modalOpen) openModal(shopPanel(shopTab));
+    return;
+  }
+  if (a === 'heroxp') { v9heroXpAdd(v, 400); if (modalOpen) openModal(shopPanel(shopTab)); return; }
+  if (a === 'mapbig') { v9mapBig(); return; }
+  if (a === 'plazatab') { shopTab = V9_TABS.indexOf(v) >= 0 ? v : 'plaza'; openModal(shopPanel(shopTab)); return; }
+  if (a === 'raidstart') {
+    var rs = v9raidStart();
+    if (rs.ok) toast(S('월드 보스 레이드 시작! ' + (rs.allies + 1) + '명 참가',
+      'World boss raid started! ' + (rs.allies + 1) + ' raiders'), 'gold');
+    openModal(shopPanel('boss')); return;
+  }
+  if (a === 'towerfight') {
+    var tf = v9towerFight();
+    if (tf.ok && tf.win === false) toast(S('전투력 부족 — 요구 ⚔️' + tf.need + ' / 현재 ⚔️' + tf.power,
+      'Not enough power — need ' + tf.need + ' / you have ' + tf.power), 'red');
+    else if (tf.ok === false) toast(S('이미 100층을 정복했습니다', 'Floor 100 already conquered'), 'gold');
+    openModal(shopPanel('tower')); return;
+  }
+  if (a === 'tradebuy') {
+    var tb = v9marketBuy(v);
+    if (!tb.ok && tb.reason === 'jade') toast(S('옥패가 부족합니다 (💠' + tb.need + ')', 'Not enough jade (' + tb.need + ')'), 'red');
+    else if (!tb.ok && tb.reason === 'sold') toast(S('이미 팔린 매물입니다', 'Already sold'), 'red');
+    openModal(shopPanel('trade')); return;
+  }
+  if (a === 'tradesell') {
+    var sp = String(v || '').split(':'), ts = v9marketSell(sp[0], sp.slice(1).join(':'));
+    if (ts.ok) toast(S('판매 완료 · 💠+' + ts.price, 'Sold · +' + ts.price + ' jade'), 'gold');
+    else toast(S('팔 수 없습니다', 'Nothing to sell'), 'red');
+    openModal(shopPanel('trade')); return;
+  }
+  if (a === 'weekly') {
+    var ws = v9weeklySummon(v === '10' ? 10 : 1);
+    if (!ws.ok) toast(S('옥패가 부족합니다 (💠' + ws.need + ')', 'Not enough jade (' + ws.need + ')'), 'red');
+    else if (ws.got) toast(S('🎴 한정 신화 획득!', '🎴 Limited mythic obtained!'), 'gold');
+    else toast(S('한정 소환 · 조각 ' + ws.shards + ' · 천장 ' + ws.pity + '/40',
+      'Limited pull · ' + ws.shards + ' shards · pity ' + ws.pity + '/40'), '');
+    openModal(shopPanel('weekly')); return;
+  }
+  if (a === 'inviteadd') {
+    var ia = v9inviteAdd(1);
+    toast(S('친구 참가! 금전·EXP +' + Math.round((ia.bonus - 1) * 100) + '%',
+      'Ally joined! gold & EXP +' + Math.round((ia.bonus - 1) * 100) + '%'), 'gold');
+    openModal(shopPanel('weekly')); return;
+  }
   /* ---- V6 장비 ---- */
   if (a === 'gearopen') {
     gearPickSlot = (v && GEAR_SLOTS.indexOf(v) >= 0) ? v : null;
@@ -9170,6 +10639,8 @@ function beaconTo(pad) {
 
 /* ---------------------------------------------------------- 15. 웨이브 타이머 */
 function updateWave(dt) {
+  /* V9: 광장 로비에서는 웨이브가 멈춘다 (전투 스테이지로 돌아오면 그대로 재개) */
+  if (typeof V9 !== 'undefined' && V9.mode === 'plaza') return;
   if (G.waveOn) {
     G.spawnT -= dt;
     if (G.spawnT <= 0 && G.spawnQ.length > 0) {
@@ -9210,6 +10681,11 @@ function updateWave(dt) {
       setLight('golden');
       saveMeta();
       toast('웨이브 ' + G.wave + ' 클리어! +' + Math.round(rm * wGoldMul * gainMul()) + '냥 · 💠+' + wJade + (intGold > 0 ? (' (이자 +' + intGold + '냥)') : ''), 'gold');
+      /* V9: 웨이브 클리어 → 덱 위인 경험치 */
+      if (typeof v9heroXpAdd === 'function') {
+        var dh = deckHeroes(), xpGain = 22 + G.wave * 7;
+        for (var xh = 0; xh < dh.length; xh++) v9heroXpAdd(dh[xh].id, xpGain);
+      }
       /* V8: 50웨이브 달성 → 황금 5번째 덱 칸 해금 */
       if (!V5.slot5 && G.wave >= 50) unlockSlot5(S('50웨이브 달성', 'wave 50 reached'));
       G.cd = 22;
@@ -9323,6 +10799,18 @@ function tick(dt) {
   if (!G.started) { hudSlow(); return; }
   /* V5: 2배속 — 적 이동·공격·투사체·웨이브 타이머가 같은 dt 를 쓰므로 한 곳에서 곱한다 */
   dt = dt * (V5.speed || 1);
+  /* V9: 광장 로비 — 전투(적·유닛·투사체·웨이브)를 얼리고 동상·레이드 연출만 돌린다 */
+  if (V9.mode === 'plaza') {
+    v9tick(dt);
+    if (bannerT > 0) {
+      bannerT -= dt;
+      if (bannerT <= 0) { var bb0 = document.getElementById('banner'); if (bb0) bb0.className = ''; }
+    }
+    if (cutsceneT > 0) { cutsceneT -= dt; if (cutsceneT <= 0) hideCutscene(); }
+    if (G.skillCd > 0) G.skillCd -= dt;
+    if (G.heroBurstCd > 0) G.heroBurstCd -= dt;
+    updateBars(); hudSlow(); return;
+  }
   /* 히트스톱: 치명타·폭발 순간 짧게 얼어붙는다 */
   if (G.hitstop > 0) {
     var hs = Math.min(dt, G.hitstop);
@@ -9383,6 +10871,7 @@ function tick(dt) {
       }
     }
   }
+  if (typeof v9tick === 'function') v9tick(dt);
   updateEnemies(dt);
   updateUnits(dt);
   updateProj(dt);
@@ -9538,6 +11027,9 @@ setGuide(0);
 bindModal();
 bindUI();
 setLang(LANG === 'ko' ? 'ko' : 'en');
+/* V9: 광장/전투 모드 칩 · 광장 HUD 첫 렌더 */
+v9renderModeBar();
+v9renderPlazaHud();
 
 function setLang(next) {
   if (next !== 'ko' && next !== 'en') return;
@@ -9557,6 +11049,7 @@ function setLang(next) {
   updateZone();
   hud();
   if (G.guideStep !== undefined) setGuide(G.guideStep);
+  if (typeof v9renderModeBar === 'function') { v9renderModeBar(); v9renderPlazaHud(); }
   if (modalOpen) openModal(shopPanel());
 }
 
@@ -9573,6 +11066,1094 @@ function setLang(next) {
     startHook();
   });
 })();
+
+/* =========================================================================
+   V9-UX · 유저 플레이 피드백 4건
+     ① 깔끔한 HUD — 부가 조작(구역 정보·조명·언어·워프·이동 버튼·시너지)을
+        ☰ 메뉴 서랍으로 접고, 화면에는 어좌 HP·웨이브·재화·전투 버튼·미니맵만.
+     ② 웨이브 지도 — 4개 성문 진격로 · 활성 성문 붉은 화살/비콘 · 적·아군·플레이어 표시
+        + 3D 성문에 붉은 진격 화살 비콘.
+     ③ 위인 임팩트 — 1.35배 확대 · 진영 오라 링 · 이름 태그 · 무기·망토 광채
+        + 스킬별 대형 3D VFX (포격·황금 돔·낙뢰 기둥·파도·검의 폭풍).
+     ④ PVP 피규어 — 결투 화면에 캔버스 캐릭터(장비·위인 편성)가 마주 보고
+        돌진·베기·스킬·피격 연출.
+   ========================================================================= */
+
+/* ---------------------------------------------------------- ① 깔끔한 HUD + 서랍 */
+var V9_DRAWER = false;
+function v9toggleDrawer(on) {
+  var dr = document.getElementById('drawer');
+  if (!dr) return false;
+  V9_DRAWER = (on === undefined) ? !V9_DRAWER : !!on;
+  dr.classList.toggle('on', V9_DRAWER);
+  var btn = document.getElementById('pillMenu');
+  if (btn) btn.classList.toggle('on', V9_DRAWER);
+  document.body.classList.toggle('drawerOn', V9_DRAWER);
+  return V9_DRAWER;
+}
+function v9buildCleanHud() {
+  if (document.getElementById('cleanDock')) return;
+  var dock = document.createElement('div');
+  dock.id = 'cleanDock';
+  dock.innerHTML =
+    '<button class="cdBtn" id="cdMenu" data-a="drawer" title="' + S('메뉴', 'Menu') + '">☰</button>' +
+    '<button class="cdBtn" id="cdMap" data-a="mapbig" title="' + S('지도 확대', 'Big map') + '">🗺</button>';
+  document.body.appendChild(dock);
+  var dr = document.createElement('div');
+  dr.id = 'drawer';
+  dr.innerHTML = '<div class="drTop"><b>☰ ' + S('궁궐 메뉴', 'PALACE MENU') + '</b>' +
+    '<button class="drClose" data-a="drawer">✕</button></div><div class="drBody" id="drBody"></div>';
+  document.body.appendChild(dr);
+  var body = dr.querySelector('.drBody');
+  /* 부가 HUD 를 서랍으로 옮긴다 (이벤트 리스너는 그대로 살아 있다) */
+  var ids = ['zonePanel', 'lightBar', 'modeBar', 'warpBar', 'acts', 'hintBar'];
+  for (var i = 0; i < ids.length; i++) {
+    var e = document.getElementById(ids[i]);
+    if (e) {
+      var wrap = document.createElement('div');
+      wrap.className = 'drSec';
+      wrap.appendChild(e);
+      if (ids[i] === 'zonePanel') wrap.setAttribute('data-label', 'ZONE');
+      body.appendChild(wrap);
+    }
+  }
+  var quick = document.createElement('div');
+  quick.className = 'drQuick';
+  quick.innerHTML =
+    '<p class="drHead">' + S('바로 가기', 'SHORTCUTS') + '</p>' +
+    '<button class="drBtn" data-a="mode" data-v="plaza">🏛 ' + S('광장 로비', 'Plaza lobby') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="boss">👹 ' + S('월드 보스', 'World boss') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="tower">🗼 ' + S('시련의 탑', 'Trial tower') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="trade">🤝 ' + S('거래소', 'Exchange') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="weekly">🎴 ' + S('한정 소환', 'Limited summon') + '</button>';
+  body.appendChild(quick);
+  var syn = document.getElementById('synRow');
+  if (syn) {
+    var sw = document.createElement('div');
+    sw.className = 'drSec drSyn';
+    sw.appendChild(syn);
+    body.appendChild(sw);
+  }
+  var tip = document.createElement('p');
+  tip.className = 'drTip';
+  tip.id = 'drTip';
+  tip.innerHTML = S('메뉴는 ☰, 지도는 🗺 를 누르세요 · 미니맵의 붉은 화살이 다음 웨이브 성문입니다',
+    'Tap ☰ for menu, 🗺 for the map · red arrows on the minimap mark the next wave gates');
+  body.appendChild(tip);
+  document.body.classList.add('cleanHud');
+}
+function v9mapBig() {
+  var m = document.getElementById('mapWrap');
+  if (!m) return false;
+  var on = m.classList.toggle('big');
+  return on;
+}
+
+/* ---------------------------------------------------------- ② 웨이브 지도 (미니맵) */
+var V9_GATE = [
+  { ko: '정문', en: 'Gate', col: '#ff5a4a' },
+  { ko: '동문', en: 'East', col: '#ff8a3a' },
+  { ko: '서문', en: 'West', col: '#ff4a8a' },
+  { ko: '북문', en: 'North', col: '#ff6a3a' }
+];
+function v9lanesActive() {
+  var lanes = [false, false, false, false];
+  var i;
+  if (G.waveOn) for (i = 0; i < G.spawnQ.length; i++) if (G.spawnQ[i] && G.spawnQ[i].r >= 0) lanes[G.spawnQ[i].r] = true;
+  for (i = 0; i < ENEMIES.length; i++) if (!ENEMIES[i].dead) lanes[ENEMIES[i].lane] = true;
+  return lanes;
+}
+function v9lanesNext() {
+  var lanes = [false, false, false, false];
+  var w = Math.max(1, (G.waveOn ? G.wave : G.wave + 1));
+  if (w >= 4) { lanes = [true, true, true, true]; }
+  else lanes[0] = true;
+  return lanes;
+}
+function v9mapOverlay(c2) {
+  var i, k;
+  var act = v9lanesActive();
+  var nxt = v9linesNextSafe();
+  /* 4개 성문 진격로 */
+  for (k = 0; k < ROUTES.length; k++) {
+    var r = ROUTES[k], on = act[k] || nxt[k];
+    c2.beginPath();
+    c2.moveTo(mx(r[0][0]), mz(r[0][1]));
+    for (i = 1; i < r.length; i++) c2.lineTo(mx(r[i][0]), mz(r[i][1]));
+    c2.strokeStyle = on ? 'rgba(255,80,60,.72)' : 'rgba(150,120,90,.35)';
+    c2.lineWidth = on ? 2.2 : 1.2;
+    c2.stroke();
+  }
+  /* 활성 성문: 펄스 링 + 진격 화살 */
+  var pulse = 0.5 + Math.sin(sjTick * 5.2) * 0.5;
+  for (k = 0; k < SPAWN_PTS.length; k++) {
+    if (!(act[k] || nxt[k])) continue;
+    var sp = SPAWN_PTS[k], sx = mx(sp[0]), sy = mz(sp[1]);
+    c2.beginPath();
+    c2.arc(sx, sy, 5 + pulse * 5, 0, Math.PI * 2);
+    c2.strokeStyle = 'rgba(255,70,50,' + (0.28 + pulse * 0.45) + ')';
+    c2.lineWidth = 2; c2.stroke();
+    c2.beginPath(); c2.arc(sx, sy, 3.4, 0, Math.PI * 2);
+    c2.fillStyle = '#ff4632'; c2.fill();
+    /* 진격 방향 화살 */
+    var n2 = ROUTES[k][1];
+    var dx = mx(n2[0]) - sx, dy = mz(n2[1]) - sy;
+    var dl = Math.sqrt(dx * dx + dy * dy) || 1;
+    dx /= dl; dy /= dl;
+    var ax = sx + dx * (9 + pulse * 4), ay = sy + dy * (9 + pulse * 4);
+    c2.beginPath();
+    c2.moveTo(ax + dx * 6, ay + dy * 6);
+    c2.lineTo(ax - dy * 4.2, ay + dx * 4.2);
+    c2.lineTo(ax + dy * 4.2, ay - dx * 4.2);
+    c2.closePath();
+    c2.fillStyle = 'rgba(255,' + Math.round(80 + pulse * 90) + ',60,.95)';
+    c2.fill();
+  }
+  /* 적 점 광晕 · 아군 점 */
+  for (i = 0; i < ENEMIES.length; i++) {
+    var e = ENEMIES[i];
+    if (e.dead) continue;
+    var ex = mx(e.x), ez = mz(e.z);
+    c2.beginPath(); c2.arc(ex, ez, e.kind === 'boss' ? 6 : 4.2, 0, Math.PI * 2);
+    c2.fillStyle = 'rgba(255,60,50,.22)'; c2.fill();
+    c2.beginPath(); c2.arc(ex, ez, e.kind === 'boss' ? 3.2 : 2.1, 0, Math.PI * 2);
+    c2.fillStyle = e.kind === 'boss' ? '#ff2a2a' : '#ff6a4a'; c2.fill();
+  }
+  for (i = 0; i < UNITS.length; i++) {
+    var u = UNITS[i];
+    if (u.dead) continue;
+    var ux = mx(u.x), uz = mz(u.z);
+    c2.beginPath(); c2.arc(ux, uz, u.skill ? 3.6 : 2.4, 0, Math.PI * 2);
+    c2.fillStyle = u.skill ? 'rgba(140,240,255,.95)' : 'rgba(120,200,255,.85)'; c2.fill();
+    if (u.skill) {
+      c2.beginPath(); c2.arc(ux, uz, 5.4, 0, Math.PI * 2);
+      c2.strokeStyle = 'rgba(180,250,255,.6)'; c2.lineWidth = 1; c2.stroke();
+    }
+  }
+  /* 플레이어: 금빛 화살 */
+  var px2 = mx(player.x), pz2 = mz(player.z);
+  c2.save();
+  c2.translate(px2, pz2);
+  c2.rotate(-player.yaw + Math.PI);
+  c2.beginPath();
+  c2.moveTo(0, -7.4); c2.lineTo(4.6, 5.2); c2.lineTo(0, 2.8); c2.lineTo(-4.6, 5.2);
+  c2.closePath();
+  c2.fillStyle = '#ffd66a'; c2.fill();
+  c2.strokeStyle = '#3a2410'; c2.lineWidth = 1.2; c2.stroke();
+  c2.restore();
+}
+function v9linesNextSafe() { return v9lanesNext(); }
+
+/* ---------------------------------------------------------- ②-3D 성문 진격 비콘 */
+var V9_GATE_BEACONS = [];
+function v9buildGateBeacons() {
+  if (V9_GATE_BEACONS.length) return;
+  var mat = new THREE.MeshBasicMaterial({ color: 0xff3b28, transparent: true, opacity: 0.75,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  for (var i = 0; i < SPAWN_PTS.length; i++) {
+    var sp = SPAWN_PTS[i], r = ROUTES[i];
+    var yaw = Math.atan2(r[1][0] - r[0][0], r[1][1] - r[0][1]);
+    var g = new THREE.Group();
+    /* 땅에 붙은 진격 화살 3개 (성문에서 성 안쪽으로) */
+    for (var c = 0; c < 3; c++) {
+      var cone = new THREE.Mesh(new THREE.ConeGeometry(3.2 - c * 0.5, 6.2, 4), mat);
+      cone.rotation.x = Math.PI / 2;
+      cone.rotation.z = Math.PI / 4;
+      cone.position.set(0, 0.6, 10 + c * 11);
+      g.add(cone);
+    }
+    var beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.2, 34, 16, 1, true), mat);
+    beam.position.y = 17;
+    g.add(beam);
+    var ring = new THREE.Mesh(new THREE.RingGeometry(5.2, 7.4, 30), mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.3;
+    g.add(ring);
+    g.position.set(sp[0], 0, sp[1]);
+    g.rotation.y = yaw;
+    g.visible = false;
+    world.add(g);
+    V9_GATE_BEACONS.push({ g: g, mat: mat, idx: i });
+  }
+}
+var v9BeaconT = 0;
+function v9gateTick(dt) {
+  if (!V9_GATE_BEACONS.length) v9buildGateBeacons();
+  v9BeaconT += dt;
+  var act = v9lanesActive(), nxt = v9lanesNext();
+  var pulse = 0.55 + Math.sin(v9BeaconT * 4.4) * 0.35;
+  for (var i = 0; i < V9_GATE_BEACONS.length; i++) {
+    var b = V9_GATE_BEACONS[i];
+    var on = act[i] || (nxt[i] && !G.waveOn);
+    b.g.visible = !!on;
+    if (on) {
+      b.mat.opacity = (act[i] ? 0.55 : 0.26) * pulse + 0.2;
+      b.g.children[3].scale.setScalar(1 + Math.sin(v9BeaconT * 3.1) * 0.12);
+    }
+  }
+}
+
+/* ---------------------------------------------------------- ③ 위인 임팩트 */
+var V9FX = [];
+function v9fxAdd(obj, life, kind) {
+  obj.userData.v9 = { t: 0, life: life || 1.2, kind: kind || 'fade' };
+  scene.add(obj);
+  V9FX.push(obj);
+  return obj;
+}
+function v9fxTick(dt) {
+  for (var i = V9FX.length - 1; i >= 0; i--) {
+    var o = V9FX[i], d = o.userData.v9;
+    d.t += dt;
+    var k = d.t / d.life;
+    if (k >= 1) { scene.remove(o); V9FX.splice(i, 1); continue; }
+    if (!o.material && d.kind !== 'spin' && d.kind !== 'fade') { scene.remove(o); V9FX.splice(i, 1); continue; }
+    if (d.kind === 'ring') {
+      o.scale.setScalar(1 + k * (d.grow || 3));
+      if (o.material) o.material.opacity = (1 - k) * (d.op || 0.8);
+    } else if (d.kind === 'dome') {
+      o.scale.setScalar(0.2 + k * 1.9);
+      if (o.material) o.material.opacity = (1 - k) * 0.55;
+    } else if (d.kind === 'fall') {
+      o.position.y = Math.max(0.4, (d.y0 || 46) * (1 - k * k));
+      o.scale.setScalar(1 + k * 2.2);
+      if (o.material) o.material.opacity = 1 - k * 0.8;
+    } else if (d.kind === 'rise') {
+      o.position.y = (d.y0 || 0) + k * (d.dy || 12);
+      if (o.material) o.material.opacity = Math.sin(Math.min(1, k) * Math.PI) * 0.9;
+    } else if (d.kind === 'spin') {
+      o.rotation.y += dt * (d.spin || 9);
+      o.scale.setScalar(0.7 + k * 1.5);
+      for (var ci = 0; ci < o.children.length; ci++) {
+        if (o.children[ci].material) o.children[ci].material.opacity = (1 - k) * 0.95;
+      }
+    } else if (d.kind === 'wave') {
+      o.position.x += (d.vx || 0) * dt;
+      o.position.z += (d.vz || 0) * dt;
+      o.scale.setScalar(1 + k * 1.4);
+      if (o.material) o.material.opacity = (1 - k) * 0.75;
+    } else {
+      if (o.material) o.material.opacity = 1 - k;
+      for (var cj = 0; cj < o.children.length; cj++) {
+        if (o.children[cj].material) o.children[cj].material.opacity = 1 - k;
+      }
+    }
+  }
+}
+function v9fxRing(x, y, z, r0, r1, color, life, flat) {
+  var m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40),
+    new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  if (flat !== false) m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y, z);
+  var o = v9fxAdd(m, life || 0.8, 'ring');
+  o.userData.v9.grow = 3.2;
+  return o;
+}
+/* 이순신 · 거대 포탄 + 화염 충격파 */
+function v9fxCannon(x, z) {
+  for (var i = 0; i < 9; i++) {
+    var ang = i / 9 * Math.PI * 2;
+    var bx = x + Math.cos(ang) * (4 + i), bz = z + Math.sin(ang) * (4 + i);
+    var ball = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 1 }));
+    ball.position.set(bx, 46 + i * 2, bz);
+    v9fxAdd(ball, 0.55 + i * 0.02, 'fall');
+  }
+  v9fxRing(x, 0.4, z, 4, 8, 0xff7a2b, 1.05);
+  v9fxRing(x, 0.5, z, 2, 12, 0xffd66a, 0.8);
+  v9fxRing(x, 0.6, z, 1, 18, 0xffa64a, 0.6);
+  var flash = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.8,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+  flash.position.set(x, 5, z);
+  var f = v9fxAdd(flash, 0.5, 'ring');
+  f.userData.v9.grow = 1.8;
+  burst(x, 4.5, z, 0xffb347, 46, 16);
+}
+/* 세종 · 황금 돔 + 훈민정음 문양 */
+function v9fxHangulDome(x, z) {
+  var dome = new THREE.Mesh(new THREE.SphereGeometry(20, 26, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffd66a, transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, wireframe: false }));
+  dome.position.set(x, 0.2, z);
+  dome.scale.setScalar(0.2);
+  v9fxAdd(dome, 1.5, 'dome');
+  var wire = new THREE.Mesh(new THREE.SphereGeometry(20.6, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.5, wireframe: true,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+  wire.position.set(x, 0.2, z);
+  wire.scale.setScalar(0.2);
+  v9fxAdd(wire, 1.5, 'dome');
+  v9fxRing(x, 0.4, z, 4, 8, 0xffe6a8, 1.1);
+  for (var i = 0; i < 5; i++) {
+    var ang = i / 5 * Math.PI * 2 + 0.3;
+    var glyph = v9glyphSprite(['文', '民', '天', '地', '王'][i], 0xffe6a8);
+    glyph.position.set(x + Math.cos(ang) * 10, 3 + i * 1.6, z + Math.sin(ang) * 10);
+    glyph.scale.set(5, 5, 1);
+    v9fxAdd(glyph, 1.4, 'rise');
+  }
+  burst(x, 4, z, 0xffe6a8, 42, 14);
+}
+function v9glyphSprite(ch, color) {
+  var c = cvs(128, 128), g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 96px system-ui,sans-serif';
+  g.fillStyle = '#fff7e0';
+  g.shadowColor = '#' + ('000000' + color.toString(16)).slice(-6);
+  g.shadowBlur = 18;
+  g.fillText(ch, 64, 70);
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: toTex(c), transparent: true, depthWrite: false }));
+}
+/* 강감찬 · 하늘에서 내리꽂는 낙뢰 기둥 */
+function v9fxLightningPillars(x, z, n) {
+  var count = n || 4;
+  for (var i = 0; i < count; i++) {
+    var ang = i / count * Math.PI * 2 + 0.5, rad = 6 + i * 3.5;
+    var lx = x + Math.cos(ang) * rad, lz = z + Math.sin(ang) * rad;
+    var g = new THREE.Group();
+    var segY = 0;
+    for (var s = 0; s < 7; s++) {
+      var h = 7.4;
+      var bx = (Math.random() - 0.5) * 3.2, bz = (Math.random() - 0.5) * 3.2;
+      var seg = new THREE.Mesh(new THREE.BoxGeometry(0.85 - s * 0.06, h, 0.85 - s * 0.06),
+        new THREE.MeshBasicMaterial({ color: s % 2 ? 0xeaf6ff : 0x9fd8ff, transparent: true, opacity: 0.95,
+          blending: THREE.AdditiveBlending, depthWrite: false }));
+      seg.position.set(bx, 3.4 + s * (h - 0.6), bz);
+      g.add(seg);
+      segY += h;
+    }
+    g.position.set(lx, 0, lz);
+    v9fxAdd(g, 0.55 + i * 0.06, 'fade');
+    v9fxRing(lx, 0.4, lz, 1.4, 4.2, 0xa8e8ff, 0.7);
+    burst(lx, 1.2, lz, 0xc8f0ff, 16, 9);
+  }
+  var sky = new THREE.Mesh(new THREE.SphereGeometry(16, 16, 10),
+    new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.35,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+  sky.position.set(x, 44, z);
+  v9fxAdd(sky, 0.4, 'fade');
+}
+/* 을지문덕 · 밀려드는 푸른 파도 */
+function v9fxTidal(x, z, yaw) {
+  var sx = Math.sin(yaw), sz = Math.cos(yaw);
+  for (var i = 0; i < 4; i++) {
+    var w = new THREE.Mesh(new THREE.CylinderGeometry(15 - i * 2, 15 - i * 2, 7 + i * 2.4, 26, 1, true,
+      -Math.PI / 2.2, Math.PI / 1.1),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0x6fe4ff : 0x2f9cff, transparent: true, opacity: 0.66,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    w.rotation.y = yaw + Math.PI;
+    w.position.set(x + sx * (5 + i * 8), 3.2, z + sz * (5 + i * 8));
+    var o = v9fxAdd(w, 0.9 + i * 0.12, 'wave');
+    o.userData.v9.vx = sx * 26; o.userData.v9.vz = sz * 26;
+  }
+  v9fxRing(x, 0.35, z, 3, 9, 0x6fe4ff, 0.9);
+  burst(x + sx * 10, 2.4, z + sz * 10, 0x9fe8ff, 40, 15);
+}
+/* 김유신 · 회전하는 황금 검의 폭풍 */
+function v9fxSwordStorm(x, z) {
+  var g = new THREE.Group();
+  for (var i = 0; i < 9; i++) {
+    var ang = i / 9 * Math.PI * 2;
+    var blade = new THREE.Mesh(new THREE.BoxGeometry(0.36, 6.4, 1.15),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd66a : 0xfff2c8, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, depthWrite: false }));
+    blade.position.set(Math.cos(ang) * 6.4, 2.6 + (i % 3) * 1.1, Math.sin(ang) * 6.4);
+    blade.rotation.y = -ang;
+    blade.rotation.z = 0.4;
+    g.add(blade);
+  }
+  g.position.set(x, 0, z);
+  var o = v9fxAdd(g, 1.2, 'spin');
+  o.userData.v9.spin = 13;
+  v9fxRing(x, 0.4, z, 3, 7, 0xffd66a, 1.0);
+  burst(x, 3, z, 0xffe6a8, 34, 13);
+}
+/* 위인 유닛 장식: 1.35배 · 오라 링 · 이름 태그 · 무기 광채 */
+function v9heroDress(u, h, golden) {
+  if (!u || !u.mesh || !h) return;
+  var job = (typeof v9heroJob === 'function') ? v9heroJob(h.id) : 0;
+  /* V9: 전직 단계마다 조금씩 더 크고 위엄 있게 */
+  u.mesh.scale.setScalar(1.35 + job * 0.03);
+  u.heroTier = h.tier;
+  u.heroJob = job;
+  var col = h.tier === 'mythic' ? 0xff86d6 : h.tier === 'legendary' ? 0xffc44a : 0x8ad8ff;
+  var ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.3, 28),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(u.x, 0.09, u.z);
+  scene.add(ring);
+  var tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: v9heroTag(h, golden), transparent: true, depthWrite: false }));
+  tag.scale.set(3.6, 0.9, 1);
+  tag.position.set(u.x, 4.2, u.z);
+  scene.add(tag);
+  var halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: v9glowTex(col), transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.scale.set(6.4, 6.4, 1);
+  halo.position.set(u.x, 1.9, u.z);
+  scene.add(halo);
+  /* 전직 단계별 왕관·날개·광채 */
+  var extra = new THREE.Group();
+  if (h.tier === 'mythic' || h.tier === 'legendary' || golden) {
+    var pillar0 = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.7, 7.4, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    pillar0.position.set(0, 3.7, 0);
+    extra.add(pillar0);
+  }
+  if (job >= 1) {
+    var crown = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 0.9, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffd66a, transparent: true, opacity: 0.9,
+        blending: THREE.AdditiveBlending, depthWrite: false }));
+    crown.position.set(0, 4.5, 0);
+    extra.add(crown);
+  }
+  if (job >= 3) {
+    for (var wi = 0; wi < 2; wi++) {
+      var wing = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.2),
+        new THREE.MeshBasicMaterial({ color: job >= 5 ? 0xff86d6 : 0x9fe8ff, transparent: true, opacity: 0.42,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      wing.position.set(wi ? 2.1 : -2.1, 2.6, -0.8);
+      wing.rotation.y = wi ? 0.7 : -0.7;
+      extra.add(wing);
+    }
+  }
+  extra.position.set(u.x, 0, u.z);
+  scene.add(extra);
+  if (job >= 4) {
+    var pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 2.4, 14, 18, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.16,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    pillar.position.set(0, 7, 0);
+    extra.add(pillar);
+  }
+  u.heroVfx = { ring: ring, tag: tag, halo: halo, col: col, extra: extra };
+}
+function v9heroTag(h, golden) {
+  var c = cvs(320, 80), g = c.getContext('2d');
+  g.clearRect(0, 0, 320, 80);
+  g.textAlign = 'center';
+  g.font = 'bold 38px system-ui,sans-serif';
+  g.fillStyle = golden ? '#ffe28a' : (h.tier === 'mythic' ? '#ffd0f2' : '#f4ead6');
+  g.shadowColor = 'rgba(0,0,0,.85)'; g.shadowBlur = 10;
+  g.fillText(LANG === 'en' ? h.nm.en : h.nm.ko, 160, 34);
+  g.font = 'bold 21px system-ui,sans-serif';
+  g.fillStyle = h.tier === 'mythic' ? '#ff86d6' : (h.tier === 'legendary' ? '#ffc44a' : '#8ad8ff');
+  var tierName = pick(HERO_TIER_META[h.tier] || HERO_TIER_META.epic);
+  g.fillText(tierName + (golden ? ' ★' : '') + (h.sk ? ' · ' + skillLabel(HERO_SKILLS[h.sk]) : ''), 160, 66);
+  return toTex(c);
+}
+var V9_GLOW_CACHE = {};
+function v9glowTex(color) {
+  if (V9_GLOW_CACHE[color]) return V9_GLOW_CACHE[color];
+  var c = cvs(128, 128), g = c.getContext('2d');
+  var grd = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+  var hex = '#' + ('000000' + color.toString(16)).slice(-6);
+  grd.addColorStop(0, hex);
+  grd.addColorStop(0.45, 'rgba(255,255,255,0.12)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  V9_GLOW_CACHE[color] = toTex(c);
+  return V9_GLOW_CACHE[color];
+}
+function v9heroVfxTick(u, dt) {
+  var v = u.heroVfx;
+  if (!v) return;
+  v.ring.position.set(u.x, 0.1, u.z);
+  v.ring.scale.setScalar(0.95 + Math.sin(u.bob * 1.4) * 0.12);
+  v.ring.material.opacity = 0.45 + Math.sin(u.bob * 2.2) * 0.18;
+  v.ring.rotation.z += dt * 1.6;
+  v.tag.position.set(u.x, 4.2 + Math.sin(u.bob * 0.9) * 0.1, u.z);
+  v.halo.position.set(u.x, 1.9, u.z);
+  v.halo.material.opacity = 0.42 + Math.sin(u.bob * 2.6) * 0.14;
+  if (v.extra) {
+    v.extra.position.set(u.x, u.mesh.position.y, u.z);
+    v.extra.rotation.y += dt * 0.8;
+  }
+}
+function v9heroCleanup(u) {
+  if (!u || !u.heroVfx) return;
+  scene.remove(u.heroVfx.ring); scene.remove(u.heroVfx.tag); scene.remove(u.heroVfx.halo);
+  if (u.heroVfx.extra) scene.remove(u.heroVfx.extra);
+  u.heroVfx = null;
+}
+
+/* ---------------------------------------------------------- ④ PVP 피규어 캔버스 */
+var V9_DUEL = null;
+function v9gearColor(gear, slot, dflt) {
+  var map = { common: '#aab4c2', rare: '#6fc0ff', epic: '#ba80f6', legendary: '#ffc44a', mythic: '#ff86d6' };
+  var it = gearById(gear && gear[slot]);
+  return it ? (map[it.rarity] || dflt) : dflt;
+}
+function v9duelFigures(res) {
+  var mineGear = res.myGear || V6.eq;
+  var theirGear = res.theirGear || (res.opponent && res.opponent.gear) || {};
+  function side(gear, name, rank, heroes, col) {
+    return {
+      name: name, rank: (rank | 0), heroes: heroes || [],
+      hat: v9gearColor(gear, 'hat', '#d9c9a6'), cape: v9gearColor(gear, 'cape', '#7a2b22'),
+      weapon: v9gearColor(gear, 'weapon', '#c9d4e2'), aura: v9gearColor(gear, 'aura', '#8ad8ff'),
+      robe: col || '#6b4a2b'
+    };
+  }
+  return {
+    a: side(mineGear, S('나 · 궁궐 수호자', 'You · Palace Guardian'), G.rank, res.mine && res.mine.heroes, '#4a5d86'),
+    b: side(theirGear, (res.opponent && (LANG === 'en' ? (res.opponent.en || res.opponent.ko) : (res.opponent.ko || res.opponent.en))) || '?',
+      res.opponent && res.opponent.rank, res.theirs && res.theirs.heroes, '#7a2b22')
+  };
+}
+function v9duelStart(res) {
+  var c = document.getElementById('duelCanvas');
+  if (!c) { V9_DUEL = null; return null; }
+  V9_DUEL = {
+    fig: v9duelFigures(res), t: 0, aHp: res.aHp || 1, bHp: res.bHp || 1,
+    aMax: res.aMax || 1, bMax: res.bMax || 1, aFx: 0, bFx: 0, aHit: 0, bHit: 0,
+    aLunge: 0, bLunge: 0, skill: null, lines: 0, res: res
+  };
+  v9duelDraw(0);
+  return V9_DUEL;
+}
+function v9duelEvent(e, res) {
+  if (!V9_DUEL) return;
+  var D = V9_DUEL;
+  var mine = (e.side === 'a');
+  if (e.kind === 'attack' || e.kind === 'skill') {
+    if (mine) { D.aLunge = 1; D.aFx = 1; } else { D.bLunge = 1; D.bFx = 1; }
+    if (mine) { D.bHit = 1; } else { D.aHit = 1; }
+    if (e.kind === 'skill') D.skill = { side: mine ? 'a' : 'b', id: e.heroId, t: 1 };
+    D.lastDmg = { side: mine ? 'b' : 'a', dmg: e.dmg, crit: e.crit, t: 1 };
+  } else if (e.kind === 'heal') {
+    D.healFx = 1;
+  } else if (e.kind === 'down') {
+    if (e.side === 'a') D.bDown = (D.bDown || 0) + 1; else D.aDown = (D.aDown || 0) + 1;
+  }
+  if (e.hp !== undefined && e.hp !== null && e.maxHp) {
+    /* 이벤트가 대상의 남은 HP 를 들고 온다 */
+    var targetIsB = mine;
+    if (targetIsB) { D.bHp = e.hp; D.bMax = e.maxHp; } else { D.aHp = e.hp; D.aMax = e.maxHp; }
+  }
+  D.lines++;
+}
+function v9duelTick(dt) {
+  var D = V9_DUEL;
+  if (!D) return;
+  if (!modalOpen || !document.getElementById('duelCanvas')) { V9_DUEL = null; return; }
+  D.t += dt;
+  D.aLunge = Math.max(0, D.aLunge - dt * 3.4);
+  D.bLunge = Math.max(0, D.bLunge - dt * 3.4);
+  D.aFx = Math.max(0, D.aFx - dt * 1.7);
+  D.bFx = Math.max(0, D.bFx - dt * 1.7);
+  D.aHit = Math.max(0, D.aHit - dt * 2.6);
+  D.bHit = Math.max(0, D.bHit - dt * 2.6);
+  if (D.skill) { D.skill.t -= dt * 1.6; if (D.skill.t <= 0) D.skill = null; }
+  if (D.lastDmg) { D.lastDmg.t -= dt * 1.2; if (D.lastDmg.t <= 0) D.lastDmg = null; }
+  D.healFx = Math.max(0, (D.healFx || 0) - dt * 1.6);
+  v9duelDraw(dt);
+}
+function v9duelDraw(dt) {
+  var D = V9_DUEL, cv = document.getElementById('duelCanvas');
+  if (!D || !cv) return;
+  var W = cv.width, H = cv.height;
+  var g = cv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  /* 배경 */
+  var bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#0d1024'); bg.addColorStop(0.55, '#1a1330'); bg.addColorStop(1, '#2a1a12');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  /* 달 · 성벽 실루엣 */
+  g.fillStyle = 'rgba(255,236,196,.16)';
+  g.beginPath(); g.arc(W * 0.5, 44, 30, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#120e1a';
+  g.fillRect(0, H - 74, W, 74);
+  g.fillStyle = '#1d1626';
+  for (var t = 0; t < 8; t++) g.fillRect(t * (W / 8) + 6, H - 92, W / 8 - 12, 20);
+  /* 바닥 링 */
+  function arena(x) {
+    g.beginPath(); g.ellipse(x, H - 46, 96, 20, 0, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,214,120,.08)'; g.fill();
+    g.strokeStyle = 'rgba(255,214,120,.35)'; g.lineWidth = 2; g.stroke();
+  }
+  arena(W * 0.27); arena(W * 0.73);
+  var aX = W * 0.27 + (D.aLunge * 34), bX = W * 0.73 - (D.bLunge * 34);
+  v9drawChamp(g, aX, H - 40, 1, D.fig.a, D, 'a', 1.55);
+  v9drawChamp(g, bX, H - 40, -1, D.fig.b, D, 'b', 1.55);
+  /* 스킬 폭발 */
+  if (D.skill) {
+    var sx = D.skill.side === 'a' ? bX : aX;
+    var k = 1 - D.skill.t;
+    g.beginPath(); g.arc(sx, H - 96, 20 + k * 70, 0, Math.PI * 2);
+    g.strokeStyle = D.skill.side === 'a' ? 'rgba(255,214,120,' + (D.skill.t * 0.9) + ')' : 'rgba(255,120,200,' + (D.skill.t * 0.9) + ')';
+    g.lineWidth = 5; g.stroke();
+    var nm = arenaSkillName(D.skill.id);
+    if (nm) {
+      g.font = 'bold 20px system-ui,sans-serif'; g.textAlign = 'center';
+      g.fillStyle = 'rgba(255,240,200,' + D.skill.t + ')';
+      g.fillText(nm, sx, H - 200 - k * 24);
+    }
+  }
+  /* 피해 숫자 */
+  if (D.lastDmg) {
+    var tx = D.lastDmg.side === 'a' ? aX : bX;
+    g.font = 'bold ' + (D.lastDmg.crit ? 34 : 26) + 'px system-ui,sans-serif';
+    g.textAlign = 'center';
+    g.fillStyle = D.lastDmg.crit ? '#ff4a4a' : '#ffe0a0';
+    g.globalAlpha = Math.max(0, D.lastDmg.t);
+    g.fillText((D.lastDmg.crit ? 'CRIT ' : '-') + D.lastDmg.dmg, tx + 34, H - 178 - (1 - D.lastDmg.t) * 34);
+    g.globalAlpha = 1;
+  }
+  /* 이름표 (발밑) */
+  g.font = 'bold 15px system-ui,sans-serif'; g.textAlign = 'center';
+  function nameTag(x, txt, col, bw) {
+    var tw = Math.min(bw, g.measureText(txt).width + 18);
+    g.fillStyle = 'rgba(10,8,14,.78)';
+    g.beginPath();
+    var yy = H - 20, hh = 22, xx = x - tw / 2;
+    g.moveTo(xx + 9, yy - hh / 2); g.lineTo(xx + tw - 9, yy - hh / 2);
+    g.quadraticCurveTo(xx + tw, yy - hh / 2, xx + tw, yy);
+    g.quadraticCurveTo(xx + tw, yy + hh / 2, xx + tw - 9, yy + hh / 2);
+    g.lineTo(xx + 9, yy + hh / 2);
+    g.quadraticCurveTo(xx, yy + hh / 2, xx, yy);
+    g.quadraticCurveTo(xx, yy - hh / 2, xx + 9, yy - hh / 2);
+    g.fill();
+    g.strokeStyle = col; g.lineWidth = 1; g.stroke();
+    g.fillStyle = col; g.fillText(txt, x, yy + 5);
+  }
+  nameTag(W * 0.27, D.fig.a.name, '#ffe6a8', W * 0.42);
+  nameTag(W * 0.73, D.fig.b.name, '#ffb0c8', W * 0.42);
+}
+function v9drawChamp(g, x, baseY, face, f, D, side, sc) {
+  var hit = side === 'a' ? D.aHit : D.bHit;
+  var lunge = side === 'a' ? D.aLunge : D.bLunge;
+  var y = baseY - 54;
+  g.save();
+  g.translate(x + (Math.random() - 0.5) * hit * 5, y - lunge * 7);
+  if (face < 0) g.scale(-1, 1);
+  if (sc) g.scale(sc, sc);
+  /* 오라 링 */
+  g.beginPath(); g.ellipse(0, 54 + lunge * 4, 46, 12, 0, 0, Math.PI * 2);
+  g.fillStyle = f.aura; g.globalAlpha = 0.28; g.fill(); g.globalAlpha = 1;
+  /* 망토 */
+  g.beginPath();
+  g.moveTo(-16, -8); g.quadraticCurveTo(-40, 26, -18, 46);
+  g.lineTo(16, 46); g.quadraticCurveTo(30, 20, 14, -10);
+  g.closePath();
+  g.fillStyle = f.cape; g.fill();
+  /* 도포 */
+  var grd = g.createLinearGradient(0, -12, 0, 48);
+  grd.addColorStop(0, f.robe); grd.addColorStop(1, '#1e1622');
+  g.beginPath();
+  g.moveTo(-13, -12); g.lineTo(13, -12); g.lineTo(21, 46); g.lineTo(-21, 46);
+  g.closePath(); g.fillStyle = grd; g.fill();
+  g.strokeStyle = 'rgba(255,220,160,.42)'; g.lineWidth = 1.1; g.stroke();
+  /* 허리띠 · 옷깃 */
+  g.fillStyle = f.aura; g.globalAlpha = 0.85;
+  g.fillRect(-14, 12, 28, 4.2);
+  g.beginPath(); g.moveTo(0, -12); g.lineTo(6, 6); g.lineTo(0, 10); g.lineTo(-6, 6); g.closePath(); g.fill();
+  g.globalAlpha = 1;
+  /* 어깨 · 팔 */
+  g.fillStyle = f.robe;
+  g.beginPath(); g.ellipse(-16, -8, 7, 6, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.ellipse(16, -8, 7, 6, 0, 0, Math.PI * 2); g.fill();
+  /* 팔 */
+  g.strokeStyle = f.robe; g.lineWidth = 6; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-13, -6); g.lineTo(-22, 12); g.stroke();
+  g.beginPath(); g.moveTo(13, -6); g.lineTo(21, 6); g.stroke();
+  g.lineCap = 'butt';
+  /* 무기 */
+  var swing = (side === 'a' ? D.aFx : D.bFx);
+  g.save();
+  g.translate(18, 2);
+  g.rotate(-0.5 - swing * 1.5);
+  g.fillStyle = f.weapon;
+  g.fillRect(-1.6, -30, 3.2, 34);
+  g.fillStyle = '#6b4a2b'; g.fillRect(-3.4, 2, 6.8, 7);
+  g.restore();
+  /* 머리 · 관 */
+  g.beginPath(); g.arc(0, -22, 9.4, 0, Math.PI * 2);
+  g.fillStyle = '#f0cba4'; g.fill();
+  g.fillStyle = '#2a1a12';
+  g.beginPath(); g.arc(0, -25, 9.6, Math.PI * 1.02, Math.PI * 1.98); g.fill();
+  g.fillStyle = f.hat;
+  g.beginPath(); g.ellipse(0, -30, 19, 3.6, 0, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(-9, -30); g.lineTo(9, -30); g.lineTo(0, -40); g.closePath(); g.fill();
+  g.fillStyle = f.aura;
+  g.beginPath(); g.arc(0, -41, 2.6, 0, Math.PI * 2); g.fill();
+  /* 눈 */
+  g.fillStyle = '#2a1a12';
+  g.fillRect(-5, -23, 3.2, 2.2); g.fillRect(2, -23, 3.2, 2.2);
+  /* 피격 섬광 — 테두리에만 얇게 */
+  if (hit > 0) {
+    g.globalAlpha = hit * 0.55;
+    g.strokeStyle = '#ff8a7a'; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(0, 14, 23, 33, 0, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = 1;
+  }
+  /* 검격 호 */
+  if (swing > 0.15) {
+    g.beginPath();
+    g.arc(10, 0, 40, -1.5, 0.7);
+    g.strokeStyle = 'rgba(255,244,214,' + swing + ')';
+    g.lineWidth = 6 * swing; g.stroke();
+  }
+  g.restore();
+  /* 위인 편성 (뒤에 작게) */
+  var hs = f.heroes || [];
+  for (var i = 0; i < hs.length; i++) {
+    var hx = x + face * (i - (hs.length - 1) / 2) * 26;
+    var hy = baseY - 116 - Math.abs(i - (hs.length - 1) / 2) * 4;
+    g.beginPath(); g.arc(hx, hy, 11, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(16,12,26,.88)'; g.fill();
+    g.strokeStyle = side === 'a' ? 'rgba(140,220,255,.9)' : 'rgba(255,140,160,.9)';
+    g.lineWidth = 2; g.stroke();
+    g.font = '13px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff'; g.fillText(hs[i].icon || '🛡️', hx, hy + 1);
+  }
+  g.textBaseline = 'alphabetic';
+}
+
+/* =========================================================================
+   V9-PROG · 확정 HUD(상단 필·하단 그룹) · 기간제 패스 · 위인 레벨·1~5차 전직
+   ========================================================================= */
+
+/* ---------------------------------------------------------- A. 확정 HUD */
+var V9_PASS_DEFS = [
+  { id: 'speed', ic: '🏃', ko: '질주 옥새', en: 'Swift Seal', dko: '이동 속도 2배', den: '2x move speed' },
+  { id: 'auto', ic: '🪵', ko: '자동 채집', en: 'Auto Gather', dko: '채집 쿨타임 제거 · 자동 채집', den: 'No gather cooldown · auto gather' },
+  { id: 'royal', ic: '👑', ko: '왕실 후원', en: 'Royal Patron', dko: '금전·경험치 +25%', den: '+25% gold & EXP' },
+  { id: 'lucky', ic: '🍀', ko: '행운의 옥패', en: 'Lucky Jade', dko: '천장 30회 · 전설 1.5배', den: 'Pity 30 · 1.5x legendary' },
+  { id: 'goldenslot', ic: '🌟', ko: '황금 패스', en: 'Golden Pass', dko: '덱 5번째 황금 칸', den: '5th golden deck slot' }
+];
+var V9_PASS_TIERS = [
+  { hours: 24, ic: '🌙', ko: '1일 이용권', en: '1-Day Pass', jade: 120 },
+  { hours: 168, ic: '🌞', ko: '7일 이용권', en: '7-Day Pass', jade: 640 }
+];
+function v9passLeft(id) {
+  if (typeof V9 === 'undefined' || !V9 || !V9.passes) return 0;
+  var p = V9.passes[id];
+  if (!p || !p.until) return 0;
+  return Math.max(0, p.until - Date.now());
+}
+function v9passActive(id) { return v9passLeft(id) > 0; }
+function v9passTimeLabel(ms) {
+  var m = Math.max(0, Math.floor(ms / 60000));
+  var d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mi = m % 60;
+  if (LANG === 'en') {
+    if (d > 0) return d + 'd ' + (h < 10 ? '0' : '') + h + 'h';
+    if (h > 0) return h + 'h ' + (mi < 10 ? '0' : '') + mi + 'm';
+    return mi + 'm';
+  }
+  if (d > 0) return d + '일 ' + (h < 10 ? '0' : '') + h + '시간';
+  if (h > 0) return h + '시간 ' + (mi < 10 ? '0' : '') + mi + '분';
+  return mi + '분';
+}
+function v9buyPass(id, hours) {
+  var def = null;
+  for (var i = 0; i < V9_PASS_DEFS.length; i++) if (V9_PASS_DEFS[i].id === id) def = V9_PASS_DEFS[i];
+  if (!def) return { ok: false, reason: 'unknown' };
+  var tier = null;
+  for (var t = 0; t < V9_PASS_TIERS.length; t++) if (V9_PASS_TIERS[t].hours === hours) tier = V9_PASS_TIERS[t];
+  if (!tier) { hours = 24; tier = V9_PASS_TIERS[0]; }
+  if (G.jade < tier.jade) return { ok: false, reason: 'jade', need: tier.jade, jade: Math.round(G.jade) };
+  G.jade -= tier.jade;
+  V9.passes = V9.passes || {};
+  var cur = V9.passes[id];
+  var base = (cur && cur.until > Date.now()) ? cur.until : Date.now();
+  V9.passes[id] = { until: base + hours * 3600000, bought: Date.now(), hours: hours };
+  v9syncPasses();
+  v9save();
+  toast(S(def.ko + ' · ' + tier.ko + ' 시작 (남은 ' + v9passTimeLabel(v9passLeft(id)) + ')',
+    def.en + ' · ' + tier.en + ' started (' + v9passTimeLabel(v9passLeft(id)) + ' left)'), 'gold');
+  return { ok: true, id: id, hours: hours, until: V9.passes[id].until,
+    left: v9passLeft(id), label: v9passTimeLabel(v9passLeft(id)), jade: Math.round(G.jade) };
+}
+function v9syncPasses() {
+  G.passes = G.passes || {};
+  for (var i = 0; i < V9_PASS_DEFS.length; i++) {
+    var id = V9_PASS_DEFS[i].id;
+    G.passes[id] = v9passActive(id) ? 1 : 0;
+  }
+}
+function v9passList() {
+  var out = [];
+  for (var i = 0; i < V9_PASS_DEFS.length; i++) {
+    var d = V9_PASS_DEFS[i], left = v9passLeft(d.id);
+    out.push({ id: d.id, ic: d.ic, ko: d.ko, en: d.en, dko: d.dko, den: d.den,
+      active: left > 0, until: (V9.passes[d.id] || {}).until || 0, left: left,
+      leftLabel: left > 0 ? v9passTimeLabel(left) : null,
+      tiers: V9_PASS_TIERS.map(function (t) { return { hours: t.hours, ko: t.ko, en: t.en, jade: t.jade }; }) });
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------- B. 위인 레벨 · 1~5차 전직 */
+var V9_JOB_TIERS = [
+  { n: 1, lv: 10, ko: '1차 장수', en: 'Tier 1 General', mul: 1.12 },
+  { n: 2, lv: 25, ko: '2차 명장', en: 'Tier 2 Master', mul: 1.26 },
+  { n: 3, lv: 45, ko: '3차 대원수', en: 'Tier 3 Grand Marshal', mul: 1.42 },
+  { n: 4, lv: 70, ko: '4차 신장', en: 'Tier 4 Demigod', mul: 1.62 },
+  { n: 5, lv: 100, ko: '5차 천하무쌍', en: 'Tier 5 Peerless', mul: 1.88 }
+];
+function v9heroLevelFromXp(xp) {
+  var lv = Math.floor(Math.sqrt(Math.max(0, xp) / 9)) + 1;
+  return Math.max(1, Math.min(100, lv));
+}
+function v9heroRec(id) {
+  if (typeof V9 === 'undefined' || !V9) return { xp: 0, job: 0 };
+  V9.heroes = V9.heroes || {};
+  var r = V9.heroes[id];
+  if (!r) { r = V9.heroes[id] = { xp: 0, job: 0 }; }
+  r.job = Math.max(0, Math.min(5, r.job | 0));
+  r.xp = Math.max(0, r.xp | 0);
+  return r;
+}
+function v9heroLevel(id) { return v9heroLevelFromXp(v9heroRec(id).xp); }
+function v9heroJob(id) { return v9heroRec(id).job; }
+function v9jobMul(id) {
+  var job = v9heroJob(id);
+  return job > 0 ? V9_JOB_TIERS[job - 1].mul : 1;
+}
+function v9jobLabel(id) {
+  var job = v9heroJob(id);
+  if (job <= 0) return '';
+  var t = V9_JOB_TIERS[job - 1];
+  return S('[' + t.ko + ']', '[' + t.en + ']');
+}
+function v9jobShort(id) {
+  var job = v9heroJob(id);
+  return job <= 0 ? '' : S(job + '차', 'T' + job);
+}
+function v9heroXpNeed(lv) { return 9 * (lv - 1) * (lv - 1); }
+function v9heroXpAdd(id, n) {
+  if (!HERO_BY_ID[id]) return null;
+  var r = v9heroRec(id), before = v9heroLevelFromXp(r.xp);
+  r.xp += Math.max(0, Math.round(n));
+  var after = v9heroLevelFromXp(r.xp);
+  var up = after > before;
+  if (up) {
+    var t = null;
+    for (var i = 0; i < V9_JOB_TIERS.length; i++) if (after >= V9_JOB_TIERS[i].lv && r.job < i + 1) t = V9_JOB_TIERS[i];
+    if (t) toast(S(pick(HERO_BY_ID[id].nm) + ' Lv.' + after + ' — ' + t.ko + ' 전직 가능!',
+      pick(HERO_BY_ID[id].nm) + ' Lv.' + after + ' — promotion available: ' + t.en), 'gold');
+  }
+  v9save();
+  return { id: id, lv: after, xp: r.xp, up: up, job: r.job };
+}
+function v9heroNextTier(id) {
+  var job = v9heroJob(id);
+  if (job >= 5) return null;
+  return V9_JOB_TIERS[job];
+}
+function v9heroCanAdvance(id) {
+  var t = v9heroNextTier(id);
+  if (!t) return false;
+  return v9heroLevel(id) >= t.lv;
+}
+function v9heroAdvance(id) {
+  var t = v9heroNextTier(id);
+  if (!t) return { ok: false, reason: 'max' };
+  if (v9heroLevel(id) < t.lv) return { ok: false, reason: 'level', need: t.lv, lv: v9heroLevel(id) };
+  var r = v9heroRec(id);
+  r.job += 1;
+  v9save();
+  var h = HERO_BY_ID[id];
+  bigBanner(S(t.n + '차 전직!', 'PROMOTION · TIER ' + t.n), pick(h.nm) + ' · ' + S(t.ko, t.en), 'rank', 2.8);
+  toast(S(pick(h.nm) + ' → ' + t.ko + ' (공격·체력 x' + t.mul.toFixed(2) + ')',
+    pick(h.nm) + ' → ' + t.en + ' (ATK & HP x' + t.mul.toFixed(2) + ')'), 'gold');
+  return { ok: true, id: id, job: r.job, tier: t, lv: v9heroLevel(id), mul: t.mul };
+}
+function v9heroList() {
+  var out = [];
+  for (var i = 0; i < HEROES.length; i++) {
+    var h = HEROES[i];
+    if (!V5.cards[h.id]) continue;
+    var r = v9heroRec(h.id), next = v9heroNextTier(h.id);
+    out.push({ id: h.id, ko: h.nm.ko, en: h.nm.en, ic: h.ic, tier: h.tier,
+      lv: v9heroLevelFromXp(r.xp), xp: r.xp, job: r.job, mul: v9jobMul(h.id),
+      jobLabel: v9jobLabel(h.id), canAdvance: v9heroCanAdvance(h.id),
+      nextLv: next ? next.lv : 0, nextKo: next ? next.ko : null, nextEn: next ? next.en : null,
+      xpNeed: v9heroXpNeed(v9heroLevelFromXp(r.xp) + 1) });
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------- C. 마나 · 포션 · 공격 버튼 */
+function v9mpAdd(n) {
+  V9.mp = Math.max(0, Math.min(V9.mpMax, (V9.mp || 0) + n));
+  return V9.mp;
+}
+function v9spendMana(n) {
+  if ((V9.mp || 0) < n) return false;
+  V9.mp -= n;
+  return true;
+}
+function v9usePotion(kind) {
+  V9.potions = V9.potions || { hp: 5, mp: 5 };
+  if (!V9.potions[kind]) return { ok: false, reason: 'empty' };
+  V9.potions[kind] -= 1;
+  if (kind === 'hp') {
+    var heal = Math.round(G.throneMax * 0.28);
+    G.throneHp = Math.min(G.throneMax, G.throneHp + heal);
+    toast(S('회복 물약 · 어좌 +' + heal, 'Heal potion · throne +' + heal), 'gold');
+  } else {
+    v9mpAdd(Math.round(V9.mpMax * 0.6));
+    toast(S('마나 물약 · 마나 +' + Math.round(V9.mpMax * 0.6), 'Mana potion · +' + Math.round(V9.mpMax * 0.6) + ' mana'), 'gold');
+  }
+  v9save();
+  return { ok: true, kind: kind, left: V9.potions[kind], mp: Math.round(V9.mp), throne: Math.round(G.throneHp) };
+}
+function v9buyPotions(kind, n) {
+  V9.potions = V9.potions || { hp: 5, mp: 5 };
+  var cost = (kind === 'hp' ? 60 : 80) * n;
+  if (G.jade < cost) return { ok: false, reason: 'jade' };
+  G.jade -= cost;
+  V9.potions[kind] += n;
+  v9save();
+  return { ok: true, kind: kind, left: V9.potions[kind], cost: cost };
+}
+function v9playerAttack() {
+  var best = null, bd = 22 * 22;
+  for (var i = 0; i < ENEMIES.length; i++) {
+    var e = ENEMIES[i];
+    if (e.dead) continue;
+    var dd = (e.x - player.x) * (e.x - player.x) + (e.z - player.z) * (e.z - player.z);
+    if (dd < bd) { bd = dd; best = e; }
+  }
+  var yaw = player.yaw;
+  crescentFx(player.x, player.y + 1.1, player.z, yaw, 8.5, 0xffe0a0, 0);
+  v9fxRing(player.x + Math.sin(yaw) * 6, 0.3, player.z + Math.cos(yaw) * 6, 1.2, 3.4, 0xffd66a, 0.45);
+  if (!best) { toast(S('주변에 적이 없습니다', 'No enemy nearby'), ''); return { ok: false, reason: 'none' }; }
+  var dmg = (26 + G.rank * 30) * atkBuffMul();
+  damageEnemy(best, dmg);
+  burst(best.x, 1.4, best.z, 0xffe0a0, 10, 8);
+  return { ok: true, dmg: Math.round(dmg), target: best.kind };
+}
+function v9hudSync() {
+  var pill = document.getElementById('pillWave');
+  if (pill) {
+    pill.textContent = G.wave + (G.waveOn ? S(' 진행', ' live') : '');
+    var pg = document.getElementById('pillGold'), pj = document.getElementById('pillJade');
+    if (pg) pg.textContent = Math.round(G.money).toLocaleString();
+    if (pj) pj.textContent = Math.round(PILL_JADE_SHOWN === undefined ? G.jade : G.jade);
+  }
+  var hf = document.getElementById('bcHpFill'), ht = document.getElementById('bcHpTxt');
+  if (hf) hf.style.width = Math.max(0, Math.min(100, G.throneHp / Math.max(1, G.throneMax) * 100)) + '%';
+  if (ht) ht.textContent = Math.max(0, Math.round(G.throneHp)) + ' / ' + Math.round(G.throneMax);
+  var mf = document.getElementById('bcMpFill'), mt = document.getElementById('bcMpTxt');
+  if (mf) mf.style.width = Math.max(0, Math.min(100, (V9.mp || 0) / V9.mpMax * 100)) + '%';
+  if (mt) mt.textContent = Math.round(V9.mp || 0) + ' / ' + V9.mpMax;
+  var ph = document.getElementById('potHp'), pm = document.getElementById('potMp');
+  if (ph) ph.textContent = (V9.potions && V9.potions.hp) || 0;
+  if (pm) pm.textContent = (V9.potions && V9.potions.mp) || 0;
+  var auto = document.getElementById('bcAuto');
+  if (auto) auto.classList.toggle('on', !!V5.autoSkip);
+  var hc = document.getElementById('rHeroCd'), rc = document.getElementById('rRankCd');
+  if (hc) {
+    var cd1 = Math.ceil(G.heroBurstCd || 0);
+    hc.textContent = cd1 > 0 ? cd1 : '';
+    hc.classList.toggle('zero', cd1 <= 0);
+  }
+  if (rc) {
+    var cd2 = Math.ceil(G.skillCd || 0);
+    rc.textContent = cd2 > 0 ? cd2 : '';
+    rc.classList.toggle('zero', cd2 <= 0);
+  }
+}
+var PILL_JADE_SHOWN;
+function v9buildCleanHud() {
+  if (document.getElementById('topPill')) return;
+  document.body.classList.add('cleanHud');
+  /* 상단 슬림 필 */
+  var pill = document.createElement('div');
+  pill.id = 'topPill';
+  pill.innerHTML =
+    '<span class="pWave"><i>WAVE</i><b id="pillWave">1</b></span><span class="pSep"></span>' +
+    '<span class="pCash">🪙 <b id="pillGold">150</b></span>' +
+    '<span class="pCash j">💠 <b id="pillJade">50</b></span>' +
+    '<button id="pillMenu" data-a="drawer" title="' + S('메뉴', 'Menu') + '">☰</button>';
+  document.body.appendChild(pill);
+  /* 하단 중앙: HP · MP · 포션 · 자동 전투 */
+  var bc = document.createElement('div');
+  bc.id = 'bottomCenter';
+  bc.innerHTML =
+    '<div class="bcRow"><span class="bcIco">❤️</span><div class="bcTrack bcHp"><i id="bcHpFill"></i><span class="bcVal" id="bcHpTxt"></span></div></div>' +
+    '<div class="bcRow"><span class="bcIco">💧</span><div class="bcTrack bcMp"><i id="bcMpFill"></i><span class="bcVal" id="bcMpTxt"></span></div></div>' +
+    '<div class="bcRow2">' +
+    '<button class="potion hp" data-a="potion" data-v="hp">🧪<span id="potHp">5</span></button>' +
+    '<button class="potion mp" data-a="potion" data-v="mp">🧪<span id="potMp">5</span></button>' +
+    '<button class="autoPill" id="bcAuto" data-a="autotoggle">⟳ ' + S('자동 전투', 'Auto battle') + '</button>' +
+    '</div>';
+  document.body.appendChild(bc);
+  /* 하단 우측: 원형 스킬 버튼 */
+  var br = document.createElement('div');
+  br.id = 'bottomRight';
+  br.innerHTML =
+    '<button class="rbtn hero" data-a="heroburst" title="' + S('위인 스킬', 'Hero skills') + '">🏛<span class="cd zero" id="rHeroCd"></span></button>' +
+    '<button class="rbtn rank" data-a="rankskill" title="' + S('신분 스킬', 'Rank skill') + '">⚡<span class="cd zero" id="rRankCd"></span></button>' +
+    '<button class="rbtn main" data-a="attack" title="' + S('공격', 'Attack') + '">⚔</button>' +
+    '<button class="rbtn build" data-a="build" title="' + S('건설', 'Build') + '">🏗</button>' +
+    '<button class="rbtn shop" data-a="shopopen" title="' + S('상점', 'Shop') + '">💎</button>';
+  document.body.appendChild(br);
+  /* 서랍 */
+  var dr = document.createElement('div');
+  dr.id = 'drawer';
+  dr.innerHTML = '<div class="drTop"><b>☰ ' + S('궁궐 메뉴', 'PALACE MENU') + '</b>' +
+    '<button class="drClose" data-a="drawer">✕</button></div><div class="drBody" id="drBody"></div>';
+  document.body.appendChild(dr);
+  var body = dr.querySelector('.drBody');
+  var ids = ['zonePanel', 'lightBar', 'modeBar', 'warpBar', 'acts', 'hintBar'];
+  for (var i = 0; i < ids.length; i++) {
+    var e = document.getElementById(ids[i]);
+    if (!e) continue;
+    var wrap = document.createElement('div');
+    wrap.className = 'drSec';
+    wrap.appendChild(e);
+    body.appendChild(wrap);
+  }
+  /* 2배속 · 자동 웨이브 (기존 speedRow 를 서랍으로) */
+  var sr = document.getElementById('speedRow');
+  if (sr) {
+    var sw = document.createElement('div');
+    sw.className = 'drSec';
+    sw.appendChild(sr);
+    body.appendChild(sw);
+  }
+  var quick = document.createElement('div');
+  quick.className = 'drQuick';
+  quick.innerHTML =
+    '<p class="drHead">' + S('바로 가기', 'SHORTCUTS') + '</p>' +
+    '<button class="drBtn" data-a="mode" data-v="plaza">🏛 ' + S('광장 로비', 'Plaza lobby') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="boss">👹 ' + S('월드 보스', 'World boss') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="tower">🗼 ' + S('시련의 탑', 'Trial tower') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="trade">🤝 ' + S('거래소', 'Exchange') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="weekly">🎴 ' + S('한정 소환', 'Limited summon') + '</button>' +
+    '<button class="drBtn" data-a="mapbig">🗺 ' + S('지도 크게 보기', 'Big map') + '</button>';
+  body.appendChild(quick);
+  var syn = document.getElementById('synRow');
+  if (syn) {
+    var sw2 = document.createElement('div');
+    sw2.className = 'drSec drSyn';
+    sw2.appendChild(syn);
+    body.appendChild(sw2);
+  }
+  var tip = document.createElement('p');
+  tip.className = 'drTip';
+  tip.innerHTML = S('상단 필의 ≡ 를 눌러 모든 부가 기능을 열 수 있습니다 · 미니맵의 붉은 화살이 다음 웨이브 성문입니다',
+    'Tap ≡ on the top pill for every extra control · red arrows on the minimap mark the next wave gates');
+  body.appendChild(tip);
+  v9syncPasses();
+  v9hudSync();
+}
+function v9mapBig() {
+  var m = document.getElementById('mapWrap');
+  if (!m) return false;
+  return m.classList.toggle('big');
+}
+function refreshDeckHeroRows() { if (modalOpen) openModal(shopPanel(shopTab)); }
+
+/* 확정 HUD 는 모든 정의가 끝난 뒤 한 번만 세운다 */
+v9buildCleanHud();
 
 window.GAME = {
   tick: tick,
@@ -9723,10 +12304,12 @@ window.GAME = {
   },
   heroBurst: function (force) { return heroBurst(force === true); },
   light: function (name) { setLight(name || 'golden'); return current.name; },
-  banner: function (title, sub, cls) { bigBanner(title, sub, cls || 'wave', 4.0); return true; },
+  banner: function (title, sub, cls, hold) { bigBanner(title, sub, cls || 'wave', hold || 4.0); return true; },
+  bannerTime: function () { return Math.round(bannerT * 100) / 100; },
+  bannerClear: function () { bannerT = 0; var b = document.getElementById('banner'); if (b) b.className = ''; return true; },
   heroGive: function (id) { return grantHero(id, false) ? id : null; },
   /* ---- V8 위인·인연·전용 장비 · 황금 칸 · 각성 · 컷신 ---- */
-  version: function () { return V8_VERSION; },
+  version: function () { return V9_VERSION; },
   slot5: function () {
     return { unlocked: slot5Unlocked(), slots: deckSlotCount(), base: DECK_SLOT_BASE, max: DECK_SLOT_MAX,
       code: 'HERO5', milestone: 50 };
@@ -9895,6 +12478,154 @@ window.GAME = {
       foes: ENEMIES.filter(function (e) { return !e.dead; }).map(function (e) {
         return { kind: e.kind, lane: e.lane, y: e.y, flash: e.flash, kick: e.kick || 0, summons: e.summons };
       }) };
+  },
+  /* ---- V9 광장 · 월드 보스 · 동상 · 환생 · 탑 · 거래소 · 한정 · 초대 ---- */
+  mode: function () { return { mode: V9.mode, modes: ['plaza', 'battle'], plaza: { x: V9_CFG.PLAZA_X, z: V9_CFG.PLAZA_Z },
+    pos: { x: Math.round(player.x), z: Math.round(player.z) }, body: document.body.className.indexOf('plaza') >= 0,
+    hud: !!(document.getElementById('plazaHud') && document.getElementById('plazaHud').classList.contains('on')) }; },
+  setMode: function (m) { return v9SetMode(m, true); },
+  plaza: function () { return { mode: V9.mode, statue: v9statueData(), board: v9statueBoard(),
+    portals: ['weekly', 'trade', 'arena', 'boss', 'tower', 'battle'] }; },
+  statue: v9statueData,
+  statueBoard: v9statueBoard,
+  statuePlaque: function () { return v9statuePlaqueText(); },
+  statueMesh: function () { return { built: !!statueRig, visible: !!(statueRig && statueRig.visible),
+    parts: statueRig ? statueRig.children.length : 0, x: statueRig ? statueRig.position.x : 0, z: statueRig ? statueRig.position.z : 0 }; },
+  portalMesh: function () { return { built: !!portalRig, visible: !!(portalRig && portalRig.visible) }; },
+  rebirthInfo: v9rebirthInfo,
+  rebirth: v9rebirth,
+  rebirthSet: function (n) { V9.rebirths = Math.max(0, n | 0); v9save(); return v9rebirthInfo(); },
+  tower: v9towerInfo,
+  towerFight: v9towerFight,
+  towerReq: function (f) { return v9towerReq(f); },
+  towerSet: function (n) { V9.tower = Math.max(0, Math.min(100, n | 0)); V9.towerBest = Math.max(V9.towerBest, V9.tower); v9save(); return v9towerInfo(); },
+  worldBoss: v9bossInfo,
+  raidStart: v9raidStart,
+  raidSim: v9raidSim,
+  raidReward: function (rank) { return v9bossReward(rank); },
+  trade: v9marketView,
+  tradeBuy: v9marketBuy,
+  tradeSell: v9marketSell,
+  weekly: v9weeklyInfo,
+  weeklyAt: function (ms) { var h = v9weeklyHeroAt(ms); return { heroId: h.id, ko: h.nm.ko, en: h.nm.en }; },
+  weeklySummon: v9weeklySummon,
+  limited: function () { return { owned: Object.keys(V9.limited), shards: V9.shards, atk: v9limitedAtk(), gold: v9limitedGold() }; },
+  invite: v9inviteInfo,
+  inviteAdd: v9inviteAdd,
+  inviteRedeem: v9inviteRedeem,
+  partyMul: function () { return v9partyMul(); },
+  rebirthMul: function () { return rebirthMul(); },
+  /* ---- V9-UX ---- */
+  drawer: function (on) {
+    if (on === undefined) return { open: V9_DRAWER, built: !!document.getElementById('drawer') };
+    var o = v9toggleDrawer(on);
+    return { open: o, built: !!document.getElementById('drawer'),
+      inside: ['zonePanel', 'lightBar', 'warpBar', 'acts', 'modeBar'].filter(function (id) {
+        var e = document.getElementById(id), d = document.getElementById('drawer');
+        return e && d && d.contains(e);
+      }) };
+  },
+  cleanHud: function () {
+    var ids = ['hpStrip', 'statStrip', 'mapWrap', 'toolbar', 'speedRow', 'guide', 'joy'];
+    var vis = {};
+    for (var i = 0; i < ids.length; i++) {
+      var e = document.getElementById(ids[i]);
+      vis[ids[i]] = !!(e && e.offsetWidth > 0 && e.offsetHeight > 0);
+    }
+    var dr = document.getElementById('drawer');
+    var hidden2 = ['zonePanel', 'lightBar', 'warpBar', 'acts', 'modeBar'];
+    var inDrawer = 0, visibleOutside = 0;
+    for (var k = 0; k < hidden2.length; k++) {
+      var el2 = document.getElementById(hidden2[k]);
+      if (!el2) continue;
+      if (dr && dr.contains(el2)) inDrawer++;
+      else if (el2.offsetWidth > 0 || el2.offsetHeight > 0) visibleOutside++;
+    }
+    var secondaryHidden = (inDrawer >= hidden2.length - 1) && visibleOutside === 0 && !(dr && dr.classList.contains('on'));
+    var covered = 0;
+    for (var j = 0; j < ids.length; j++) {
+      var el3 = document.getElementById(ids[j]);
+      if (!el3) continue;
+      var r = el3.getBoundingClientRect();
+      covered += Math.max(0, r.width) * Math.max(0, r.height);
+    }
+    return { visible: vis, secondaryHidden: secondaryHidden,
+      coverage: Math.round(covered / (window.innerWidth * window.innerHeight) * 100),
+      dock: !!document.getElementById('cleanDock') };
+  },
+  bigMap: function (on) {
+    var m = document.getElementById('mapWrap');
+    if (on === undefined) return { big: !!(m && m.classList.contains('big')) };
+    var b = m.classList.toggle('big', !!on);
+    return { big: b, w: Math.round(m.getBoundingClientRect().width) };
+  },
+  lanes: function () { return { active: v9lanesActive(), next: v9lanesNext(), wave: G.wave, waveOn: G.waveOn,
+    gates: ['gate', 'east', 'west', 'north'] }; },
+  mapInfo: function () {
+    return { routes: ROUTES.length, gates: SPAWN_PTS.length,
+      enemies: ENEMIES.filter(function (e) { return !e.dead; }).length,
+      allies: UNITS.filter(function (u) { return !u.dead; }).length,
+      overlay: typeof v9mapOverlay === 'function',
+      beacons: V9_GATE_BEACONS.length,
+      beaconsOn: V9_GATE_BEACONS.filter(function (b) { return b.g.visible; }).length };
+  },
+  heroImpact: function () {
+    var out = [];
+    for (var i = 0; i < UNITS.length; i++) {
+      var u = UNITS[i];
+      if (!u.heroId || u.dead) continue;
+      out.push({ id: u.heroId, scale: Math.round((u.mesh.scale.x) * 100) / 100,
+        aura: !!u.heroVfx, tag: !!(u.heroVfx && u.heroVfx.tag), ring: !!(u.heroVfx && u.heroVfx.ring),
+        tier: u.heroTier, skill: u.skill ? u.skill.id : null });
+    }
+    return out;
+  },
+  vfx: function () { return { count: V9FX.length, kinds: V9FX.map(function (o) { return o.userData.v9.kind; }) }; },
+  duelFigure: function () {
+    if (!V9_DUEL) return { on: false };
+    var D = V9_DUEL;
+    return { on: true, canvas: !!document.getElementById('duelCanvas'),
+      a: { name: D.fig.a.name, hat: D.fig.a.hat, cape: D.fig.a.cape, weapon: D.fig.a.weapon, aura: D.fig.a.aura,
+        heroes: D.fig.a.heroes.length },
+      b: { name: D.fig.b.name, hat: D.fig.b.hat, cape: D.fig.b.cape, weapon: D.fig.b.weapon, aura: D.fig.b.aura,
+        heroes: D.fig.b.heroes.length },
+      events: D.lines, hp: [Math.round(D.aHp), Math.round(D.bHp)] };
+  },
+  duelPlay: function (key) {
+    var res = arenaFight(key);
+    if (!res) return null;
+    openModal(arenaDuelHtml(res));
+    v9duelStart(res);
+    arenaAnimate(res);
+    return { ok: true, win: res.win, events: res.events.length, canvas: !!document.getElementById('duelCanvas') };
+  },
+  duelSkip: function () { arenaShowResult(V7.last); return true; },
+  /* ---- V9-PROG: 기간제 패스 · 위인 레벨/전직 · 마나/포션 ---- */
+  passes: v9passList,
+  buyPass: v9buyPass,
+  passLeft: function (id) { return v9passLeft(id); },
+  heroLevels: v9heroList,
+  heroXp: function (id, n) { return v9heroXpAdd(id, n); },
+  heroAdvance: v9heroAdvance,
+  heroJob: function (id) { return { job: v9heroJob(id), lv: v9heroLevel(id), mul: v9jobMul(id), label: v9jobLabel(id),
+    canAdvance: v9heroCanAdvance(id), next: v9heroNextTier(id) }; },
+  mana: function () { return { mp: Math.round(V9.mp), max: V9.mpMax, potions: V9.potions }; },
+  potion: v9usePotion,
+  buyPotion: v9buyPotions,
+  attack: v9playerAttack,
+  hudLayout: function () {
+    function box(sel) {
+      var e = document.querySelector(sel);
+      if (!e) return null;
+      var r = e.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), y: Math.round(r.y) };
+    }
+    return { pill: box('#topPill'), minimap: box('#mapWrap'), joy: box('#joy'), bars: box('#bottomCenter'),
+      skills: box('#bottomRight'), drawer: box('#drawer'),
+      pillText: (document.getElementById('topPill') || {}).innerText || '',
+      buttons: document.querySelectorAll('#bottomRight .rbtn').length,
+      hp: box('#bottomCenter .bcHp'), mp: box('#bottomCenter .bcMp'),
+      vw: window.innerWidth, vh: window.innerHeight };
   },
   guide: function () { return G.guideStep; }
 };

@@ -107,7 +107,7 @@ def run(lang, viewport, mobile, shot=False, lite=False):
         page.wait_for_timeout(500)
         tag = lang + "." + str(viewport["width"])
         ok(tag + ".loaded", page.evaluate("() => GAME.state().wave >= 1"), "")
-        ok(tag + ".version", page.evaluate("() => GAME.version()") == "8.0", page.evaluate("() => GAME.version()"))
+        ok(tag + ".version", page.evaluate("() => GAME.version()") == "9.0", page.evaluate("() => GAME.version()"))
 
         # ---------------------------------------------------------- 1) 위인 8인
         heroes = page.evaluate("() => GAME.heroSkills()")

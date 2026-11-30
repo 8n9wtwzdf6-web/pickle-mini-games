@@ -7958,7 +7958,8 @@ function bigBanner(title, sub, cls, hold) {
   if (c.indexOf('jackpot') >= 0) { kick = 'JACKPOT'; crest = '🏆'; }
   else if (c.indexOf('rift') >= 0) { kick = 'PLAGUE RIFT'; crest = '☠️'; }
   else if (c.indexOf('rank') >= 0) { kick = 'RANK UP'; crest = '👑'; }
-  else if (c.indexOf('boss') >= 0 || (sub && sub.indexOf('보스') >= 0)) { kick = 'BOSS'; crest = '👹'; }
+  else if (c.indexOf('boss') >= 0 || (sub && (sub.indexOf('보스') >= 0 || sub.toLowerCase().indexOf('boss') >= 0)) ||
+           (title && (title.toLowerCase().indexOf('boss') === 0 || title.indexOf('보스') >= 0))) { kick = 'BOSS'; crest = '👹'; }
   else if (c.indexOf('hook') >= 0) { kick = 'ALERT'; crest = '⚠️'; }
   if (k) k.textContent = kick;
   if (cr) cr.textContent = crest;

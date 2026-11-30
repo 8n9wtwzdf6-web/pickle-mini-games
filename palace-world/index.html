@@ -797,6 +797,71 @@
   .gearRar.c-epic{color:#d0a2ff;}
   .gearRar.c-legendary{color:#ffd66a;}
   .gearRar.c-mythic{color:#ff86d6;}
+  /* ---- V7 1v1 결투장 ---- */
+  .arenaHead{position:relative;border-radius:16px;padding:10px 12px 9px;margin:2px 0 10px;border:1px solid transparent;
+    background:linear-gradient(165deg,rgba(22,18,52,.96),rgba(8,8,24,.96)) padding-box,linear-gradient(135deg,#ff6b8b,#ffd66a 55%,#7be7ff) border-box;
+    box-shadow:inset 0 0 26px -12px rgba(255,150,180,.7),0 10px 26px -18px #000;}
+  .ahTop{display:flex;align-items:center;gap:9px;}
+  .ahIc{font-size:26px;filter:drop-shadow(0 0 10px rgba(255,120,150,.9));}
+  .ahPow{flex:1 1 auto;min-width:0;}
+  .ahPow b{display:block;font-size:8.5px;font-weight:900;letter-spacing:.14em;color:#9fd0f5;text-transform:uppercase;}
+  .ahPow em{display:block;font-style:normal;font-size:23px;font-weight:900;color:#ffe9a8;line-height:1.05;
+    text-shadow:0 0 16px rgba(255,200,90,.75);font-variant-numeric:tabular-nums;}
+  .ahTier{flex:none;font-size:10.5px;font-weight:900;padding:5px 9px;border-radius:999px;color:#0a1020;
+    background:linear-gradient(180deg,#fff3c4,#ffd66a 55%,#ffab2e);box-shadow:0 0 16px -4px rgba(255,200,90,.9);}
+  .ahBar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);margin:8px 0 5px;overflow:hidden;}
+  .ahBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7be7ff,#ffd66a);
+    box-shadow:0 0 10px rgba(255,215,120,.8);}
+  .ahMeta{font-size:9px;font-weight:800;color:#a9bbd6;display:flex;gap:8px;flex-wrap:wrap;}
+  .arenaList{display:flex;flex-direction:column;gap:7px;}
+  .oppCard{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:13px;border:1px solid transparent;
+    background:linear-gradient(165deg,rgba(24,32,64,.95),rgba(8,11,26,.95)) padding-box,linear-gradient(135deg,rgba(255,120,150,.55),rgba(120,220,255,.35)) border-box;}
+  .oppCard.live{background:linear-gradient(165deg,rgba(16,58,58,.95),rgba(6,18,22,.95)) padding-box,linear-gradient(135deg,#6ef2c8,#38e6ff) border-box;}
+  .oIc{flex:none;width:34px;text-align:center;font-size:23px;filter:drop-shadow(0 0 8px rgba(255,160,180,.8));}
+  .oTx{flex:1 1 auto;min-width:0;}
+  .oNm{font-size:12px;font-weight:900;color:#f4faff;letter-spacing:-.3px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+  .oTag{font-size:7.5px;font-weight:900;letter-spacing:.06em;color:#0b1220;padding:2px 5px;border-radius:99px;
+    background:linear-gradient(180deg,#bff4ff,#6fd8ff);text-transform:uppercase;}
+  .oSub{font-size:9.5px;font-weight:800;color:#a9c2e0;margin-top:2px;font-variant-numeric:tabular-nums;}
+  .oRew{font-size:8px;font-weight:800;color:#8df3ff;margin-top:1px;}
+  .oIcons{font-size:10px;letter-spacing:1px;margin-top:2px;filter:drop-shadow(0 0 4px rgba(140,230,255,.7));}
+  .oppCard .buy{flex:none;min-width:62px;height:32px;font-size:10px;border-radius:10px;
+    background:linear-gradient(180deg,#ffd0d9,#ff5f7e 55%,#b01634) padding-box,linear-gradient(135deg,#ffe3ea,#8c0f26) border-box;
+    color:#1a0308;box-shadow:0 0 18px -6px rgba(255,90,120,.95);}
+  .duelWrap{display:flex;flex-direction:column;gap:7px;}
+  .duelTop{display:flex;align-items:stretch;gap:5px;}
+  .duelSide{flex:1 1 0;min-width:0;padding:7px 7px 6px;border-radius:12px;border:1px solid transparent;
+    background:linear-gradient(165deg,rgba(16,42,74,.95),rgba(6,10,24,.95)) padding-box,linear-gradient(135deg,rgba(90,180,255,.6),rgba(120,110,255,.3)) border-box;}
+  .duelSide.foe{background:linear-gradient(165deg,rgba(70,16,34,.95),rgba(18,6,12,.95)) padding-box,linear-gradient(135deg,rgba(255,110,140,.65),rgba(255,160,90,.3)) border-box;}
+  .dsName{font-size:9px;font-weight:900;color:#dfeaff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dsBar{height:6px;border-radius:99px;background:rgba(255,255,255,.1);margin:4px 0 5px;overflow:hidden;}
+  .dsBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5ad8ff,#8f7bff);transition:width .22s ease-out;}
+  .duelSide.foe .dsBar i{background:linear-gradient(90deg,#ff8a6a,#ff4d78);}
+  .dHeroes{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+  .dHero{position:relative;display:flex;align-items:center;gap:3px;padding:3px 4px;border-radius:8px;background:rgba(255,255,255,.06);}
+  .dHero span{font-size:14px;line-height:1;flex:none;}
+  .dHero i{flex:1 1 auto;height:4px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden;}
+  .dHero i b{display:block;height:100%;width:100%;border-radius:99px;background:#6ef2c8;transition:width .2s ease-out;}
+  .dHero.dead{opacity:.28;filter:grayscale(1);}
+  .duelVS{flex:none;width:30px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#ffe08a;
+    text-shadow:0 0 10px rgba(255,200,80,.9);}
+  .duelStage{position:relative;min-height:26px;display:flex;align-items:center;justify-content:center;}
+  .duelFlash{font-size:12px;font-weight:900;color:#fff;opacity:0;transition:opacity .18s;text-align:center;
+    text-shadow:0 0 12px rgba(255,220,120,.95),0 0 26px rgba(255,90,120,.8);}
+  .duelFlash.on{opacity:1;}
+  .duelLog{height:96px;overflow:hidden;border-radius:11px;padding:6px 8px;background:rgba(4,8,18,.72);
+    border:1px solid rgba(120,200,255,.22);font-size:9px;font-weight:700;color:#c8dcf2;line-height:1.55;}
+  .duelLog div:last-child{color:#fff;}
+  .dmgPop{position:absolute;font-size:13px;font-weight:900;color:#ffe08a;pointer-events:none;
+    text-shadow:0 0 10px rgba(255,180,60,.95);animation:dmgUp .8s ease-out forwards;}
+  .dmgPop.crit{font-size:17px;color:#ff6b8b;text-shadow:0 0 14px rgba(255,70,110,1);}
+  @keyframes dmgUp{0%{transform:translateY(6px) scale(.8);opacity:0;}25%{transform:translateY(-2px) scale(1.15);opacity:1;}100%{transform:translateY(-26px) scale(1);opacity:0;}}
+  .duelRes{min-height:24px;text-align:center;}
+  .resBig{font-size:20px;font-weight:900;letter-spacing:.04em;}
+  .resBig.win{color:#ffe08a;text-shadow:0 0 18px rgba(255,200,80,.9);}
+  .resBig.lose{color:#ff8fa5;text-shadow:0 0 18px rgba(255,80,110,.8);}
+  .resRew{font-size:10px;font-weight:900;color:#c9f5ff;margin-top:2px;}
+  .resTier{font-size:10px;font-weight:900;color:#ffe08a;margin-top:2px;}
 </style>
 </head>
 <body>
@@ -1684,6 +1749,338 @@ if (!Object.keys(V6.owned).length) {
   V6.eq.weapon = 'iron_sword';
   V6.eq.hat = 'bamboo_hat';
   v6saveGear();
+}
+
+/* ---------------------------------------------------------- 0-e. V7 1v1 PvP 결투장
+   전투력 = 장착 덱 4칸(황금 변이 포함) + 장비 4칸 능력치 + 신분.
+   점수 · 승/패 · 등급은 localStorage(palace_def_arena_v7) 에 남고,
+   로블록스판은 PalaceShared.ARENA / 10_PvPArena / 05_Persistence 와 같은 표를 쓴다. */
+var ARENA_CFG = {
+  WIN_MIN: 25, WIN_MAX: 35, LOSS: 10,
+  JADE_MIN: 30, JADE_MAX: 80,
+  GOLD_WIN_MIN: 300, GOLD_WIN_MAX: 800,
+  GOLD_LOSS_MIN: 60, GOLD_LOSS_MAX: 120,
+  OPPONENTS: 3, MAX_ACTIONS: 60,
+  BASE_POWER: 100, HERO_POWER: 40, RANK_POWER: 40,
+  BASE_HP: 520, HP_PER_POWER: 2.0,
+  BASE_ATK: 70, ATK_PER_POWER: 0.22,
+  CRIT_BASE: 0.10, CRIT_MULT: 1.8
+};
+var ARENA_TIERS = [
+  { id: 'trainee', pts: 0, ic: '🥋', ko: '훈련병', en: 'Trainee', col: '#a8c4d6' },
+  { id: 'gatekeeper', pts: 250, ic: '🗡️', ko: '수문장', en: 'Gatekeeper', col: '#7cc0ff' },
+  { id: 'guard', pts: 700, ic: '🛡️', ko: '금위군', en: 'Royal Guard', col: '#d0a2ff' },
+  { id: 'general', pts: 1500, ic: '⚔️', ko: '대장군', en: 'Grand General', col: '#ffc44a' },
+  { id: 'inspector', pts: 3000, ic: '👑', ko: '어사대장', en: 'Inspector Marshal', col: '#ff86d6' }
+];
+var ARENA_RIVALS = [
+  { id: 'kim_dolsoe', ko: '김돌쇠', en: 'Dolsoe Kim', points: 0, rank: 0, ic: '🥋',
+    deck: ['h_militia', 'h_archer'], gear: {},
+    tko: '어디 한 번 붙어 보자고!', ten: "Come on, let's trade blows!" },
+  { id: 'park_manbok', ko: '박만복', en: 'Manbok Park', points: 320, rank: 1, ic: '🗡️',
+    deck: ['h_spear', 'h_shaman', 'h_ranger', 'h_gyebaek'],
+    gear: { weapon: 'jade_bow', hat: 'warrior_helm', cape: 'crimson_cape' },
+    tko: '이 문은 내가 지킨다.', ten: 'This gate is mine to hold.' },
+  { id: 'lee_cheonyong', ko: '이천용', en: 'Cheonyong Lee', points: 900, rank: 2, ic: '🛡️',
+    deck: ['h_gunner', 'h_hwacha', 'h_guard', 'h_eulji'],
+    gear: { weapon: 'lightning_spear', hat: 'winged_royal_cap', cape: 'crimson_cape', aura: 'jade_charm' },
+    tko: '금위군의 창끝을 피할 수 있겠나.', ten: 'Can you dodge a royal spear?' },
+  { id: 'choi_yeong', ko: '최영', en: 'General Choi Yeong', points: 1800, rank: 3, ic: '⚔️',
+    deck: ['h_dragon', 'h_goldhwacha', 'h_gyebaek', 'h_heojun'],
+    gear: { weapon: 'dragon_flame_sword', hat: 'gwangmu_crown', cape: 'silk_robe', aura: 'white_tiger_aura' },
+    tko: '늙은 장수라 얕보지 마라.', ten: 'Do not mistake age for weakness.' },
+  { id: 'ha_ryun', ko: '하륜', en: 'Minister Ha Ryun', points: 3400, rank: 4, ic: '📜',
+    deck: ['h_yisunsin', 'h_gangamchan', 'h_thunder', 'h_heojun'],
+    gear: { weapon: 'dragon_flame_sword', hat: 'gwangmu_crown', cape: 'neon_dragon_cape', aura: 'storm_spirit_aura' },
+    tko: '법도로 너를 심문하겠다.', ten: 'I will judge you by the law.' },
+  { id: 'mu_myeong', ko: '무명 별감', en: 'Nameless Inspector', points: 5200, rank: 4, ic: '👑',
+    deck: [{ id: 'h_dragon', g: 1 }, { id: 'h_goldhwacha', g: 1 }, { id: 'h_yisunsin', g: 1 }, { id: 'h_gyebaek', g: 1 }],
+    gear: { weapon: 'dragon_flame_sword', hat: 'gwangmu_crown', cape: 'neon_dragon_cape', aura: 'storm_spirit_aura' },
+    tko: '이름은 필요 없다. 실력만 있으면 된다.', ten: 'No name needed. Only skill.' }
+];
+var V7 = { points: 0, wins: 0, losses: 0, last: null, playing: false, timers: [] };
+var ARENA_KEY = 'palace_def_arena_v7';
+var ARENA_SEED = 20261130;
+
+function arenaTierIndex(points) {
+  var p = Math.max(0, Number(points) || 0), idx = 0;
+  for (var i = 0; i < ARENA_TIERS.length; i++) if (p >= ARENA_TIERS[i].pts) idx = i;
+  return idx;
+}
+function arenaTier(points) { return ARENA_TIERS[arenaTierIndex(points)]; }
+function arenaTierName(points) { return pick(arenaTier(points)); }
+function arenaNextTier(points) {
+  var idx = arenaTierIndex(points), nt = ARENA_TIERS[idx + 1];
+  if (!nt) return null;
+  return { tier: nt, left: Math.max(0, nt.pts - (Number(points) || 0)) };
+}
+
+/* 덱 배열은 id 문자열 또는 {id, g} 를 모두 받는다 */
+function arenaHeroId(entry) { return (entry && typeof entry === 'object') ? entry.id : entry; }
+function arenaHeroGolden(entry, cards, id) {
+  if (entry && typeof entry === 'object' && entry.g) return true;
+  return !!(cards && cards[id] && cards[id].g);
+}
+function arenaPower(deck, cards, gear, rank) {
+  var power = ARENA_CFG.BASE_POWER;
+  deck = deck || [];
+  for (var i = 0; i < Math.min(deck.length, DECK_SLOTS); i++) {
+    var entry = deck[i], id = arenaHeroId(entry);
+    if (!HERO_BY_ID[id]) continue;
+    var h = HERO_BY_ID[id];
+    power += ARENA_CFG.HERO_POWER * h.mul * (arenaHeroGolden(entry, cards, id) ? 1.6 : 1);
+  }
+  var st = { atk: 0, rng: 0, spd: 0, crit: 0 };
+  gear = gear || {};
+  for (var s = 0; s < GEAR_SLOTS.length; s++) {
+    var it = gearById(gear[GEAR_SLOTS[s]]);
+    if (!it || !it.st) continue;
+    for (var k in st) if (it.st[k]) st[k] += it.st[k];
+  }
+  power += st.atk * 3 + st.rng * 2 + st.spd * 1.5 + st.crit * 2;
+  power += (Number(rank) || 0) * ARENA_CFG.RANK_POWER;
+  return Math.floor(power + 0.5);
+}
+function myArenaPower() { return arenaPower(V5.deck, V5.cards, V6.eq, G.rank); }
+
+/* 대결 편성 — 체력·공격은 전투력에서, 스킬은 위인 전용 스킬을 쓴다 */
+function arenaSide(deck, cards, gear, rank, tag) {
+  var heroes = [], sumMul = 0;
+  deck = deck || [];
+  for (var i = 0; i < Math.min(deck.length, DECK_SLOTS); i++) {
+    var entry = deck[i], id = arenaHeroId(entry), h = HERO_BY_ID[id];
+    if (!h) continue;
+    var mul = h.mul * (arenaHeroGolden(entry, cards, id) ? 1.6 : 1);
+    heroes.push({ id: id, ic: h.ic, mul: mul, golden: arenaHeroGolden(entry, cards, id),
+      skill: h.sk || null, skillCd: 0 });
+    sumMul += mul;
+  }
+  if (!heroes.length) { heroes.push({ id: 'h_militia', ic: '🛡️', mul: 1.10, golden: false, skillCd: 0 }); sumMul = 1.10; }
+  var power = arenaPower(deck, cards, gear, rank);
+  var st = { atk: 0, rng: 0, spd: 0, crit: 0 };
+  for (var s = 0; s < GEAR_SLOTS.length; s++) {
+    var it = gearById((gear || {})[GEAR_SLOTS[s]]);
+    if (!it || !it.st) continue;
+    for (var k in st) if (it.st[k]) st[k] += it.st[k];
+  }
+  var teamHp = ARENA_CFG.BASE_HP + power * ARENA_CFG.HP_PER_POWER;
+  var teamAtk = ARENA_CFG.BASE_ATK + power * ARENA_CFG.ATK_PER_POWER;
+  var spd = 10 + (st.spd || 0) / 6;
+  for (var j = 0; j < heroes.length; j++) {
+    var share = heroes[j].mul / sumMul;
+    heroes[j].maxHp = teamHp * share;
+    heroes[j].hp = teamHp * share;
+    heroes[j].atk = teamAtk * share;
+    heroes[j].spd = spd;
+    heroes[j].meter = spd * (0.5 + 0.5 * (((j + 1) * 0.21) % 1));
+  }
+  return { tag: tag || 'a', power: power, heroes: heroes, maxHp: teamHp, hp: teamHp,
+    crit: ARENA_CFG.CRIT_BASE + (st.crit || 0) / 100, spd: spd };
+}
+
+/* 결정론적 대결 (Park–Miller LCG) — 같은 seed 면 같은 결과 */
+function arenaRng(seed) {
+  var s = Math.floor(Number(seed) || 1) % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+}
+var ARENA_SKILL_TURNS = { crane: 3, gwijoo: 3, salsu: 3, elixir: 3, hwangsan: 2 };
+function arenaAlive(side) { var n = 0; for (var i = 0; i < side.heroes.length; i++) if (side.heroes[i].hp > 0) n++; return n; }
+function arenaTotal(side) { var t = 0; for (var i = 0; i < side.heroes.length; i++) if (side.heroes[i].hp > 0) t += side.heroes[i].hp; return t; }
+function arenaLowest(side) {
+  var best = null;
+  for (var i = 0; i < side.heroes.length; i++) {
+    var h = side.heroes[i];
+    if (h.hp > 0 && (!best || h.hp < best.hp)) best = h;
+  }
+  return best;
+}
+function arenaPickTarget(side, rnd) {
+  var alive = [];
+  for (var i = 0; i < side.heroes.length; i++) if (side.heroes[i].hp > 0) alive.push(side.heroes[i]);
+  if (!alive.length) return null;
+  if (rnd() < 0.7) return arenaLowest(side);
+  return alive[Math.min(alive.length - 1, Math.floor(rnd() * alive.length))];
+}
+function arenaHit(side, hero, target, mult, kind, skill, rnd, events) {
+  if (!target || target.hp <= 0) return;
+  var dmg = hero.atk * mult * (0.88 + 0.24 * rnd());
+  var crit = false;
+  if (rnd() < (side.crit || 0)) { crit = true; dmg *= ARENA_CFG.CRIT_MULT; }
+  var before = target.hp;
+  target.hp = Math.max(0, target.hp - dmg);
+  events.push({ kind: kind, side: side.tag, heroId: hero.id, skill: skill,
+    targetId: target.id, dmg: Math.floor(dmg + 0.5), crit: crit,
+    hp: Math.floor(target.hp), maxHp: Math.floor(target.maxHp),
+    killed: target.hp <= 0 && before > 0 });
+}
+function arenaDuel(aSide, bSide, seed) {
+  var rnd = arenaRng(seed);
+  aSide.tag = 'a'; bSide.tag = 'b';
+  var events = [], actions = 0;
+  for (var s = 0; s < 2; s++) {
+    var side = s ? bSide : aSide;
+    for (var i = 0; i < side.heroes.length; i++) side.heroes[i].nextAt = (100 / Math.max(1, side.heroes[i].spd)) * rnd();
+  }
+  while (actions < ARENA_CFG.MAX_ACTIONS && arenaAlive(aSide) > 0 && arenaAlive(bSide) > 0) {
+    actions++;
+    var actor = null, actorSide = null;
+    var sides = [aSide, bSide];
+    var actStart = events.length;
+    for (var q = 0; q < 2; q++) {
+      for (var k = 0; k < sides[q].heroes.length; k++) {
+        var h = sides[q].heroes[k];
+        if (h.hp > 0 && (!actor || h.nextAt < actor.nextAt)) { actor = h; actorSide = sides[q]; }
+      }
+    }
+    if (!actor) break;
+    actor.nextAt += 100 / Math.max(1, actor.spd);
+    var foe = actorSide === aSide ? bSide : aSide;
+    if (actor.skill && actor.skillCd <= 0 && ARENA_SKILL_TURNS[actor.skill]) {
+      actor.skillCd = ARENA_SKILL_TURNS[actor.skill];
+      var sk = actor.skill;
+      if (sk === 'elixir') {
+        for (var e = 0; e < actorSide.heroes.length; e++) {
+          var ally = actorSide.heroes[e];
+          if (ally.hp <= 0) continue;
+          var heal = Math.min(ally.maxHp - ally.hp, ally.maxHp * 0.28);
+          ally.hp += heal;
+          if (heal > 0) events.push({ kind: 'heal', side: actorSide.tag, heroId: actor.id, skill: sk,
+            targetId: ally.id, dmg: Math.floor(heal + 0.5), crit: false, hp: Math.floor(ally.hp), maxHp: Math.floor(ally.maxHp) });
+        }
+      } else if (sk === 'crane') {
+        for (var c = 0; c < foe.heroes.length; c++) arenaHit(actorSide, actor, foe.heroes[c], 0.78, 'skill', sk, rnd, events);
+      } else if (sk === 'salsu') {
+        for (var w = 0; w < foe.heroes.length; w++) {
+          arenaHit(actorSide, actor, foe.heroes[w], 0.62, 'skill', sk, rnd, events);
+          foe.heroes[w].nextAt += 14;
+        }
+      } else if (sk === 'gwijoo') {
+        for (var g = 0; g < 2; g++) arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 1.05, 'skill', sk, rnd, events);
+      } else if (sk === 'hwangsan') {
+        arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 2.3, 'skill', sk, rnd, events);
+      }
+    } else {
+      arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 1.0, 'attack', null, rnd, events);
+    }
+    if (actor.skillCd > 0) actor.skillCd--;
+    for (var ds = 0; ds < 2; ds++) {
+      var dSide = sides[ds];
+      for (var dh = 0; dh < dSide.heroes.length; dh++) {
+        var dh2 = dSide.heroes[dh];
+        if (dh2.hp <= 0 && !dh2.dead) {
+          dh2.dead = true;
+          events.push({ kind: 'down', side: dSide.tag, heroId: dh2.id, targetId: dh2.id, dmg: 0, crit: false });
+        }
+      }
+    }
+    for (var se = actStart; se < events.length; se++) {
+      events[se].aHp = Math.floor(arenaTotal(aSide)); events[se].bHp = Math.floor(arenaTotal(bSide));
+      events[se].aMax = aSide.maxHp; events[se].bMax = bSide.maxHp;
+    }
+  }
+  var aRatio = arenaTotal(aSide) / Math.max(1, aSide.maxHp), bRatio = arenaTotal(bSide) / Math.max(1, bSide.maxHp);
+  var winner;
+  if (arenaAlive(bSide) === 0 && arenaAlive(aSide) > 0) winner = 'a';
+  else if (arenaAlive(aSide) === 0 && arenaAlive(bSide) > 0) winner = 'b';
+  else if (aRatio > bRatio + 1e-9) winner = 'a';
+  else if (bRatio > aRatio + 1e-9) winner = 'b';
+  else winner = aSide.power >= bSide.power ? 'a' : 'b';
+  events.push({ kind: 'end', side: winner, winner: winner,
+    aHp: Math.floor(arenaTotal(aSide)), bHp: Math.floor(arenaTotal(bSide)),
+    aMax: aSide.maxHp, bMax: bSide.maxHp });
+  return { win: winner === 'a', winner: winner, events: events, actions: actions,
+    aHp: Math.floor(arenaTotal(aSide)), bHp: Math.floor(arenaTotal(bSide)),
+    aMax: Math.floor(aSide.maxHp), bMax: Math.floor(bSide.maxHp),
+    aPower: aSide.power, bPower: bSide.power };
+}
+function arenaRewards(win, roll) {
+  var r = Math.max(0, Math.min(0.999, Number(roll) || 0));
+  if (win) return {
+    points: ARENA_CFG.WIN_MIN + Math.floor(r * (ARENA_CFG.WIN_MAX - ARENA_CFG.WIN_MIN + 1)),
+    jade: ARENA_CFG.JADE_MIN + Math.floor(r * (ARENA_CFG.JADE_MAX - ARENA_CFG.JADE_MIN + 1)),
+    gold: ARENA_CFG.GOLD_WIN_MIN + Math.floor(r * (ARENA_CFG.GOLD_WIN_MAX - ARENA_CFG.GOLD_WIN_MIN + 1))
+  };
+  return { points: -ARENA_CFG.LOSS, jade: 0,
+    gold: ARENA_CFG.GOLD_LOSS_MIN + Math.floor(r * (ARENA_CFG.GOLD_LOSS_MAX - ARENA_CFG.GOLD_LOSS_MIN + 1)) };
+}
+function arenaApplyRecord(rec, win, reward) {
+  rec.points = Math.max(0, Number(rec.points) || 0);
+  rec.wins = Number(rec.wins) || 0;
+  rec.losses = Number(rec.losses) || 0;
+  var before = arenaTierIndex(rec.points);
+  if (win) { rec.points += Math.max(1, (reward && reward.points) || ARENA_CFG.WIN_MIN); rec.wins++; }
+  else { rec.points = Math.max(0, rec.points - ARENA_CFG.LOSS); rec.losses++; }
+  var after = arenaTierIndex(rec.points);
+  return { tierBefore: before, tierAfter: after, up: after > before, points: rec.points };
+}
+function arenaSave() {
+  try { localStorage.setItem(ARENA_KEY, JSON.stringify({ v: 7, points: V7.points, wins: V7.wins, losses: V7.losses })); } catch (e) {}
+}
+function arenaLoad() {
+  try {
+    var d = JSON.parse(localStorage.getItem(ARENA_KEY) || '{}');
+    if (d) {
+      V7.points = Math.max(0, d.points | 0);
+      V7.wins = Math.max(0, d.wins | 0);
+      V7.losses = Math.max(0, d.losses | 0);
+    }
+  } catch (e) {}
+}
+arenaLoad();
+
+function arenaRivalPower(r) { return arenaPower(r.deck, null, r.gear, r.rank); }
+function arenaRivalView(r) {
+  var p = arenaRivalPower(r);
+  return { key: 'rival:' + r.id, id: r.id, kind: 'rival', ko: r.ko, en: r.en, name: r.ko, nameEn: r.en, power: p,
+    points: r.points, tierIndex: arenaTierIndex(r.points), rank: r.rank, ic: r.ic,
+    deck: r.deck, gear: r.gear, taunt: { ko: r.tko, en: r.ten },
+    icons: (function () { var out = []; for (var i = 0; i < r.deck.length; i++) { var h = HERO_BY_ID[arenaHeroId(r.deck[i])]; if (h) out.push(h.ic); } return out; })() };
+}
+/* 내 전투력과 가장 가까운 상대 3명 (전투력 낮은 순으로 표시) */
+function arenaOpponents(power) {
+  var p = (power === undefined) ? myArenaPower() : power;
+  var pool = ARENA_RIVALS.slice();
+  pool.sort(function (a, b) {
+    var da = Math.abs(arenaRivalPower(a) - p), db = Math.abs(arenaRivalPower(b) - p);
+    return da === db ? (a.id < b.id ? -1 : 1) : da - db;
+  });
+  var out = pool.slice(0, ARENA_CFG.OPPONENTS).map(arenaRivalView);
+  out.sort(function (a, b) { return a.power - b.power; });
+  return out;
+}
+function arenaOpponentByKey(key) {
+  var ops = arenaOpponents();
+  for (var i = 0; i < ops.length; i++) if (ops[i].key === key || ops[i].id === key) return ops[i];
+  for (var j = 0; j < ARENA_RIVALS.length; j++) if (ARENA_RIVALS[j].id === key) return arenaRivalView(ARENA_RIVALS[j]);
+  return ops[0] || null;
+}
+/* 결과 적용 — 전투력·덱·장비·신분이 이미 반영된 양쪽 편성으로 대결한다 */
+function arenaFight(key, seed, roll) {
+  var op = arenaOpponentByKey(key);
+  if (!op) return null;
+  var mine = arenaSide(V5.deck, V5.cards, V6.eq, G.rank, 'a');
+  var theirs = arenaSide(op.deck, null, op.gear, op.rank, 'b');
+  var usedSeed = (seed === undefined || seed === null) ? (ARENA_SEED++ % 2000000) + 7 : Number(seed);
+  var duel = arenaDuel(mine, theirs, usedSeed);
+  var rr = (roll === undefined || roll === null) ? ((usedSeed % 97) / 97) : Number(roll);
+  var reward = arenaRewards(duel.win, rr);
+  var jadeBefore = G.jade, goldBefore = G.money;
+  var change = arenaApplyRecord(V7, duel.win, reward);
+  G.jade += reward.jade;
+  G.money += reward.gold;
+  arenaSave();
+  var res = {
+    win: duel.win, events: duel.events, actions: duel.actions,
+    aHp: duel.aHp, bHp: duel.bHp, aMax: duel.aMax, bMax: duel.bMax,
+    aPower: duel.aPower, bPower: duel.bPower,
+    rewards: reward, jadeGain: G.jade - jadeBefore, goldGain: G.money - goldBefore,
+    points: V7.points, wins: V7.wins, losses: V7.losses,
+    tierBefore: change.tierBefore, tierAfter: change.tierAfter, tierUp: change.up,
+    opponent: op, mine: mine, theirs: theirs, seed: usedSeed
+  };
+  V7.last = res;
+  return res;
 }
 
 /* ---- 영웅 카드 ---- */
@@ -6996,12 +7393,14 @@ function gather() {
 /* ---------------------------------------------------------- 14. 모달 */
 var modalOpen = false;
 function openModal(html) {
+  if (typeof arenaStop === 'function') arenaStop();
   var m = el('modal');
   m.innerHTML = '<div class="mbox">' + loc(html) + '<button class="mclose" data-a="close">✕</button></div>';
   m.classList.add('on');
   modalOpen = true;
 }
 function closeModal() {
+  if (typeof arenaStop === 'function') arenaStop();
   el('modal').classList.remove('on');
   el('modal').innerHTML = '';
   modalOpen = false;
@@ -7157,10 +7556,10 @@ function gachaPanelBody() {
   return html;
 }
 
-var V5_TABS = ['lobby', 'deck', 'gear', 'missions', 'codes', 'shop', 'gacha'];
+var V5_TABS = ['lobby', 'deck', 'gear', 'arena', 'missions', 'codes', 'shop', 'gacha'];
 function v5Tabs() {
   return '<div class="stabs v5tabs">' + shopTabBtn('lobby', '로비', 'Lobby') + shopTabBtn('deck', '덱', 'Deck') +
-    shopTabBtn('gear', '장비', 'Gear') +
+    shopTabBtn('gear', '장비', 'Gear') + shopTabBtn('arena', '결투장', 'Arena') +
     shopTabBtn('missions', '임무', 'Quests') + shopTabBtn('codes', '코드', 'Codes') +
     shopTabBtn('shop', '상점', 'Shop') + shopTabBtn('gacha', '소환', 'Summon') + '</div>';
 }
@@ -7320,6 +7719,213 @@ function gearPanel() {
   return html;
 }
 
+/* ---------------------------------------------------------- V7 1v1 결투장 패널 */
+function arenaDeckIcons(deck) {
+  var out = [];
+  for (var i = 0; i < Math.min(deck.length, DECK_SLOTS); i++) {
+    var h = HERO_BY_ID[arenaHeroId(deck[i])];
+    if (h) out.push(h.ic);
+  }
+  return out.join(' ');
+}
+function arenaPanel() {
+  var power = myArenaPower();
+  var tier = arenaTier(V7.points);
+  var next = arenaNextTier(V7.points);
+  var pct = 100;
+  if (next) {
+    var span = next.tier.pts - tier.pts;
+    pct = Math.max(0, Math.min(100, Math.round((V7.points - tier.pts) / Math.max(1, span) * 100)));
+  }
+  var html = '<div class="arenaHead">';
+  html += '<div class="ahTop"><span class="ahIc">⚔️</span>';
+  html += '<div class="ahPow"><b>' + S('전투력', 'COMBAT POWER') + '</b><em>' + power + '</em></div>';
+  html += '<span class="ahTier" style="background:linear-gradient(180deg,#fff,' + tier.col + ')">' + tier.ic + ' ' + pick(tier) + '</span></div>';
+  html += '<div class="ahBar"><i style="width:' + pct + '%"></i></div>';
+  html += '<div class="ahMeta"><span>' + V7.points + S('점', ' pts') + '</span><span>' +
+    V7.wins + S('승 ', 'W ') + V7.losses + S('패', 'L') + '</span><span>' +
+    (next ? S('다음 ' + pick(next.tier) + '까지 ' + next.left + '점', next.left + ' pts to ' + pick(next.tier)) : S('최고 등급', 'Top tier')) +
+    '</span></div></div>';
+  html += '<p class="sub">' + S('전투력은 장착 덱 4칸(황금 변이 포함) · 장비 4칸 · 신분으로 계산됩니다. 이기면 점수·옥패·금전을 받고, 지면 점수가 10 줄어듭니다(0 아래로는 없음).',
+    'Combat Power comes from your 4-slot deck (golden variants included), 4 gear slots and rank. Winning pays points, jade and gold; losing costs 10 points (never below 0).') + '</p>';
+  html += '<p class="statHead">' + S('도전 상대', 'CHALLENGERS') + ' · ' + S('내 전투력과 비슷한 순서', 'closest to your power') + '</p>';
+  var ops = arenaOpponents(power);
+  html += '<div class="arenaList">';
+  for (var i = 0; i < ops.length; i++) {
+    var o = ops[i], oTier = ARENA_TIERS[o.tierIndex] || ARENA_TIERS[0];
+    html += '<div class="oppCard' + (o.kind === 'live' ? ' live' : '') + '">';
+    html += '<div class="oIc">' + (o.ic || '⚔️') + '</div>';
+    html += '<div class="oTx"><div class="oNm">' + pick(o) + ' <span class="oTag">' +
+      (o.kind === 'live' ? S('접속 중', 'LIVE') : S('조선 라이벌', 'JOSEON RIVAL')) + '</span></div>';
+    html += '<div class="oSub">' + oTier.ic + ' ' + pick(oTier) + ' · ⚔️ ' + o.power + '</div>';
+    html += '<div class="oRew">' + S('승리 시 점수 +' + ARENA_CFG.WIN_MIN + '~' + ARENA_CFG.WIN_MAX + ' · 옥패 +' + ARENA_CFG.JADE_MIN + '~' + ARENA_CFG.JADE_MAX,
+      'Win: +' + ARENA_CFG.WIN_MIN + '~' + ARENA_CFG.WIN_MAX + ' pts · +' + ARENA_CFG.JADE_MIN + '~' + ARENA_CFG.JADE_MAX + ' jade') + '</div>';
+    html += '<div class="oIcons">' + (o.icons || arenaDeckIcons(o.deck)) + '</div></div>';
+    html += '<button class="buy" data-a="arenachallenge" data-v="' + o.key + '">' + S('도전', 'BATTLE') + '</button></div>';
+  }
+  html += '</div>';
+  html += '<p class="note">' + S('승리 점수 +25~35 · 패배 -10 · 상대는 내 전투력에 가까운 3명',
+    'Win +25~35 pts · loss -10 · three rivals matched to your power') + '</p>';
+  return html;
+}
+
+function arenaDuelHeroesHtml(side, prefix) {
+  var html = '<div class="dHeroes">';
+  for (var i = 0; i < side.heroes.length; i++) {
+    var h = side.heroes[i];
+    html += '<div class="dHero" id="' + prefix + i + '"><span>' + (h.ic || '🛡️') + '</span>' +
+      '<i><b id="' + prefix + 'hp' + i + '" style="width:100%"></b></i></div>';
+  }
+  return html + '</div>';
+}
+function arenaDuelHtml(res) {
+  var op = res.opponent || {};
+  var html = '<h3>⚔️ ' + S('1대1 결투', '1v1 Duel') + '</h3>';
+  html += '<div class="duelWrap">';
+  html += '<div class="duelTop">';
+  html += '<div class="duelSide mine"><div class="dsName">' + S('나', 'You') + ' · ⚔️ ' + res.aPower + '</div>' +
+    '<div class="dsBar"><i id="dbarA" style="width:100%"></i></div>' + arenaDuelHeroesHtml(res.mine, 'dha') + '</div>';
+  html += '<div class="duelVS">VS</div>';
+  html += '<div class="duelSide foe"><div class="dsName">' + pick(op) + ' · ⚔️ ' + res.bPower + '</div>' +
+    '<div class="dsBar"><i id="dbarB" style="width:100%"></i></div>' + arenaDuelHeroesHtml(res.theirs, 'dhb') + '</div>';
+  html += '</div>';
+  html += '<div class="duelStage" id="duelStage"><div class="duelFlash" id="duelFlash"></div></div>';
+  html += '<div class="duelLog" id="duelLog"></div>';
+  html += '<div class="duelRes" id="duelRes"></div>';
+  html += '<div class="mrow" id="duelBtns"><button class="buy alt dim" id="duelSkip" data-a="arenaskip">' + S('바로 결과', 'Skip') + '</button></div>';
+  html += '</div>';
+  return html;
+}
+
+function arenaStop() {
+  for (var i = 0; i < V7.timers.length; i++) clearTimeout(V7.timers[i]);
+  V7.timers = [];
+  V7.playing = false;
+}
+function arenaHeroIdx(side, id) {
+  for (var i = 0; i < side.heroes.length; i++) if (side.heroes[i].id === id) return i;
+  return -1;
+}
+function arenaSkillName(heroId) {
+  var h = HERO_BY_ID[heroId];
+  if (!h || !h.sk || !HERO_SKILLS[h.sk]) return '';
+  return HERO_SKILLS[h.sk].ic + ' ' + pick(HERO_SKILLS[h.sk]);
+}
+function arenaEventLine(e) {
+  var hero = HERO_BY_ID[e.heroId], tgt = HERO_BY_ID[e.targetId];
+  var hn = hero ? pick(hero.nm) : String(e.heroId || '');
+  var tn = tgt ? pick(tgt.nm) : String(e.targetId || '');
+  if (e.kind === 'heal') {
+    var skh = HERO_BY_ID[e.heroId];
+    var skn = skh && skh.sk && HERO_SKILLS[skh.sk] ? pick(HERO_SKILLS[skh.sk]) : S('회복', 'Heal');
+    return hn + ' · ' + skn + ' +' + e.dmg;
+  }
+  if (e.kind === 'down') return hn + S(' 쓰러짐!', ' is down!');
+  if (e.kind === 'end') return '';
+  var head = hn;
+  if (e.skill) {
+    var hh = HERO_BY_ID[e.heroId];
+    var sk = hh && hh.sk && HERO_SKILLS[hh.sk];
+    if (sk) head = hn + ' · ' + pick(sk);
+  }
+  return head + ' → ' + tn + ' ' + e.dmg + (e.crit ? S(' 치명타!', ' CRIT!') : '');
+}
+
+function arenaShowResult(res) {
+  var box = el('duelRes');
+  if (!box) return;
+  var r = res.rewards;
+  var html = '<div class="resBig ' + (res.win ? 'win' : 'lose') + '">' + (res.win ? S('승리!', 'VICTORY!') : S('패배', 'DEFEAT')) + '</div>';
+  html += '<div class="resRew">' + (res.win
+    ? S('점수 +' + r.points + ' · 옥패 +' + r.jade + ' · 금전 +' + r.gold, '+' + r.points + ' pts · +' + r.jade + ' jade · +' + r.gold + ' gold')
+    : S('점수 -' + ARENA_CFG.LOSS + ' · 금전 +' + r.gold, '-' + ARENA_CFG.LOSS + ' pts · +' + r.gold + ' gold')) + '</div>';
+  if (res.tierUp) html += '<div class="resTier">' + S('등급 상승! ' + arenaTierName(V7.points), 'TIER UP! ' + arenaTierName(V7.points)) + '</div>';
+  html += '<div class="resRew" style="color:#a9bbd6">' + S(arenaTierName(V7.points) + ' · ' + V7.points + '점 · ' + V7.wins + '승 ' + V7.losses + '패',
+    arenaTierName(V7.points) + ' · ' + V7.points + ' pts · ' + V7.wins + 'W ' + V7.losses + 'L') + '</div>';
+  box.innerHTML = html;
+  var btns = el('duelBtns');
+  if (btns) {
+    btns.innerHTML = '<button class="buy" data-a="arenaback">' + S('상대 목록', 'BACK TO LIST') + '</button>' +
+      '<button class="buy alt" data-a="arenachallenge" data-v="' + res.opponent.key + '">' + S('다시 도전', 'FIGHT AGAIN') + '</button>';
+  }
+  var skip = el('duelSkip');
+  if (skip) skip.style.display = 'none';
+}
+
+function arenaAnimate(res) {
+  arenaStop();
+  V7.playing = true;
+  var events = res.events || [];
+  var i = 0;
+  var delay = events.length > 45 ? 120 : (events.length > 30 ? 160 : (events.length > 18 ? 220 : 300));
+  var lines = [];
+  function step() {
+    if (!V7.playing || !modalOpen || !el('duelLog')) return;
+    if (i >= events.length) { arenaShowResult(res); V7.playing = false; return; }
+    var e = events[i++];
+    if (e.aHp !== undefined && e.aHp !== null) {
+      var ba = el('dbarA'), bb = el('dbarB');
+      if (ba) ba.style.width = Math.max(0, Math.min(100, e.aHp / Math.max(1, e.aMax) * 100)) + '%';
+      if (bb) bb.style.width = Math.max(0, Math.min(100, e.bHp / Math.max(1, e.bMax) * 100)) + '%';
+    }
+    /* 맞은(회복한) 쪽 영웅 체력 바 */
+    var tSide = (e.kind === 'attack' || e.kind === 'skill') ? (e.side === 'a' ? res.theirs : res.mine)
+      : (e.kind === 'heal' || e.kind === 'down') ? (e.side === 'a' ? res.mine : res.theirs) : null;
+    var prefix = (e.kind === 'attack' || e.kind === 'skill') ? (e.side === 'a' ? 'dhb' : 'dha')
+      : (e.side === 'a' ? 'dha' : 'dhb');
+    if (tSide && e.targetId) {
+      var idx = arenaHeroIdx(tSide, e.targetId);
+      if (idx >= 0) {
+        var bar = el(prefix + 'hp' + idx), chip = el(prefix + idx);
+        if (bar && e.maxHp) bar.style.width = Math.max(0, Math.min(100, e.hp / e.maxHp * 100)) + '%';
+        if (e.kind === 'down' && chip) chip.classList.add('dead');
+        if ((e.kind === 'attack' || e.kind === 'skill') && chip) {
+          var pop = document.createElement('span');
+          pop.className = 'dmgPop' + (e.crit ? ' crit' : '');
+          pop.textContent = '-' + e.dmg;
+          pop.style.right = (6 + (idx % 2) * 12) + 'px';
+          pop.style.top = (2 + (idx > 1 ? 16 : 0)) + 'px';
+          chip.appendChild(pop);
+          setTimeout(function () { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 820);
+        }
+      }
+    }
+    if (e.kind === 'skill') {
+      var flash = el('duelFlash');
+      if (flash) {
+        flash.textContent = arenaSkillName(e.heroId);
+        flash.classList.add('on');
+        setTimeout(function () { if (flash) flash.classList.remove('on'); }, Math.max(240, delay - 60));
+      }
+    }
+    var stat = el('duelRes');
+    if (stat) stat.textContent = S(i + '수 · ' + events.length + '수', 'Action ' + i + ' / ' + events.length);
+    var line = arenaEventLine(e);
+    if (line) {
+      lines.push(line);
+      while (lines.length > 6) lines.shift();
+      var log = el('duelLog');
+      if (log) log.innerHTML = lines.map(function (t) { return '<div>' + t + '</div>'; }).join('');
+    }
+    V7.timers.push(setTimeout(step, delay));
+  }
+  step();
+}
+
+function arenaChallenge(key) {
+  var res = arenaFight(key);
+  if (!res) return;
+  openModal(arenaDuelHtml(res));
+  arenaAnimate(res);
+}
+function arenaInstant(key) {
+  var res = arenaFight(key);
+  if (!res) return null;
+  openModal(arenaDuelHtml(res));
+  arenaShowResult(res);
+  return res;
+}
+
 /* 일일 임무 3종 */
 function missionsPanel() {
   var html = '<p class="sub">' + S('매일 초기화되는 임무 3종입니다. 달성하면 옥패를 받습니다. (' + V5.missions.date + ')',
@@ -7364,6 +7970,7 @@ function shopPanel(tab) {
   if (shopTab === 'lobby') return '<h3>🏯 ' + S('궁궐 로비', 'Palace Lobby') + '</h3>' + tabs + lobbyPanel();
   if (shopTab === 'deck') return '<h3>🗂️ ' + S('유닛 덱', 'Unit Deck') + '</h3>' + tabs + deckPanel();
   if (shopTab === 'gear') return gearPanel();
+  if (shopTab === 'arena') return '<h3>⚔️ ' + S('1v1 결투장', '1v1 Arena') + '</h3>' + tabs + arenaPanel();
   if (shopTab === 'missions') return '<h3>📜 ' + S('일일 임무', 'Daily Missions') + '</h3>' + tabs + missionsPanel();
   if (shopTab === 'codes') return '<h3>🎟️ ' + S('코드 입력', 'Redeem Code') + '</h3>' + tabs + codesPanel();
   var html = '<h3>💎 ' + S('상점 · 옥패', 'Shop · Jade') + '</h3>' + tabs +
@@ -7682,6 +8289,10 @@ function handleAction(a, v) {
     openModal(gearPanel());
     return;
   }
+  /* ---- V7 결투장 ---- */
+  if (a === 'arenachallenge') { arenaChallenge(v); return; }
+  if (a === 'arenaback') { arenaStop(); openModal(shopPanel('arena')); return; }
+  if (a === 'arenaskip') { arenaStop(); if (V7.last) arenaShowResult(V7.last); return; }
   if (a === 'setstage') {
     setStage(v);
     toast('🎯 ' + pick(STAGES[v].nm) + S(' 난이도 선택', ' stage selected'), 'gold');
@@ -8282,6 +8893,52 @@ window.GAME = {
   light: function (name) { setLight(name || 'golden'); return current.name; },
   banner: function (title, sub, cls) { bigBanner(title, sub, cls || 'wave', 4.0); return true; },
   heroGive: function (id) { return grantHero(id, false) ? id : null; },
+  /* ---- V7 결투장 ---- */
+  arena: function () {
+    var next = arenaNextTier(V7.points);
+    return {
+      power: myArenaPower(), points: V7.points, wins: V7.wins, losses: V7.losses,
+      tierIndex: arenaTierIndex(V7.points), tierKo: ARENA_TIERS[arenaTierIndex(V7.points)].ko,
+      tier: ARENA_TIERS[arenaTierIndex(V7.points)].en,
+      nextPoints: next ? next.left : 0, nextTier: next ? next.tier.en : null,
+      opponents: arenaOpponents(), cfg: ARENA_CFG
+    };
+  },
+  arenaTiers: function () { return ARENA_TIERS.map(function (t) { return { id: t.id, pts: t.pts, ko: t.ko, en: t.en }; }); },
+  arenaRivals: function () {
+    return ARENA_RIVALS.map(function (r) { return { id: r.id, ko: r.ko, en: r.en, points: r.points, power: arenaRivalPower(r), rank: r.rank }; });
+  },
+  arenaPower: myArenaPower,
+  arenaOpponents: function (p) { return arenaOpponents(p); },
+  arenaFight: arenaFight,
+  arenaPlay: arenaChallenge,
+  arenaInstant: arenaInstant,
+  arenaStop: arenaStop,
+  arenaReset: function () { V7.points = 0; V7.wins = 0; V7.losses = 0; V7.last = null; arenaSave(); return true; },
+  arenaSetPoints: function (n) { V7.points = Math.max(0, n | 0); arenaSave(); return V7.points; },
+  arenaSetRecord: function (w, l) { V7.wins = Math.max(0, w | 0); V7.losses = Math.max(0, l | 0); arenaSave(); return { wins: V7.wins, losses: V7.losses }; },
+  arenaApply: function (win, roll) {
+    var reward = arenaRewards(!!win, roll === undefined ? 0.5 : roll);
+    var j0 = G.jade, m0 = G.money;
+    var ch = arenaApplyRecord(V7, !!win, reward);
+    G.jade += reward.jade; G.money += reward.gold;
+    arenaSave();
+    return { reward: reward, change: ch, points: V7.points, wins: V7.wins, losses: V7.losses,
+      tierBefore: ch.tierBefore, tierAfter: ch.tierAfter, tierUp: ch.up,
+      jadeGain: G.jade - j0, goldGain: G.money - m0 };
+  },
+  arenaLast: function () {
+    if (!V7.last) return null;
+    var r = V7.last;
+    return { win: r.win, actions: r.actions, events: r.events.length, seed: r.seed,
+      points: r.points, wins: r.wins, losses: r.losses, rewards: r.rewards,
+      tierBefore: r.tierBefore, tierAfter: r.tierAfter, tierUp: r.tierUp,
+      opponent: r.opponent.key, skills: (function () {
+        var out = {};
+        for (var i = 0; i < r.events.length; i++) if (r.events[i].skill) out[r.events[i].skill] = (out[r.events[i].skill] || 0) + 1;
+        return out;
+      })() };
+  },
   burstCd: function () { return Math.round((G.heroBurstCd || 0) * 10) / 10; },
   skillCasts: function () { return G.skillCasts || 0; },
   skillUnits: function () {

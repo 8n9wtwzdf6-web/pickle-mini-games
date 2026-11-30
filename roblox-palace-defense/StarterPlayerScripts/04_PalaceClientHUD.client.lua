@@ -29,6 +29,7 @@ local IMPACT = ReplicatedStorage:WaitForChild(Shared.REMOTES.IMPACT)
 local BANNER = ReplicatedStorage:WaitForChild(Shared.REMOTES.BANNER)
 local MON = ReplicatedStorage:WaitForChild(Shared.REMOTES.MONETIZE)
 local PROG = ReplicatedStorage:WaitForChild(Shared.REMOTES.PROGRESS)
+local ARENA = ReplicatedStorage:WaitForChild(Shared.REMOTES.ARENA)   -- V7 결투장
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -875,9 +876,10 @@ local function tabRow(index, items)
 		local b = button(cell, "Tab", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), it.text,
 			active and UI.goldDark or UI.bg2, function()
 				lobbyTab = it.id
+				if it.id == "arena" then ARENA:FireServer("Info") end
 				renderLobbyModal()
 			end)
-		b.TextSize = 15
+		b.TextSize = (#items >= 8) and 13 or 15
 		b.TextColor3 = active and Color3.fromRGB(255, 240, 210) or UI.dim
 	end
 	return row
@@ -1129,6 +1131,187 @@ local function renderGearTab(index)
 	return index
 end
 
+-- ---------------------------------------------------------------- V7 1v1 결투장
+-- 서버 10_PvPArena 가 전투력·전적·상대 3명·대결 이벤트를 보낸다. 클라이언트는 연출만 한다.
+local arenaData = {
+	loaded = false, power = 0, points = 0, wins = 0, losses = 0, tierIndex = 0,
+	opponents = {}, winMin = 25, winMax = 35, jadeMin = 30, jadeMax = 80, nextPoints = 0,
+}
+
+local function tierColor(idx)
+	local t = Shared.ARENA_TIERS[(idx or 0) + 1] or Shared.ARENA_TIERS[1]
+	return Color3.fromRGB(t.r, t.g, t.b)
+end
+
+local function tierNameOf(idx)
+	local t = Shared.ARENA_TIERS[(idx or 0) + 1] or Shared.ARENA_TIERS[1]
+	return (lang == "en" and t.en) or t.ko
+end
+
+local function opponentName(op)
+	if op.kind == "rival" then
+		return (lang == "en" and (op.nameEn or op.name)) or op.name
+	end
+	return op.name or "?"
+end
+
+local function opponentTier(op)
+	if op.titleKo then return (lang == "en" and (op.titleEn or op.titleKo)) or op.titleKo end
+	return tierNameOf(op.tierIndex or 0)
+end
+
+local function renderArenaTab(index)
+	local A = arenaData
+	-- 내 전투력 · 등급 · 전적
+	index = index + 1
+	local head = buildRow(index, 92)
+	label(head, "PowerIcon", UDim2.new(0, 8, 0, 18), UDim2.new(0, 42, 0, 40), "⚔️", UI.text, 26)
+	label(head, "Power", UDim2.new(0, 52, 0, 6), UDim2.new(0.52, -52, 0, 28),
+		T("arena.power", A.power or 0), UI.gold, 22)
+	label(head, "Tier", UDim2.new(0, 52, 0, 34), UDim2.new(0.52, -52, 0, 20),
+		T("arena.tier", tierNameOf(A.tierIndex or 0), A.points or 0), tierColor(A.tierIndex), 15)
+	label(head, "Record", UDim2.new(0, 52, 0, 56), UDim2.new(0.52, -52, 0, 18),
+		T("arena.record", A.wins or 0, A.losses or 0), UI.dim, 12)
+	local nextText = A.maxTier and T("arena.maxTier")
+		or T("arena.next", (lang == "en" and (A.nextTierEn or A.nextTierKo)) or (A.nextTierKo or ""), A.nextPoints or 0)
+	label(head, "Next", UDim2.new(0.52, 0, 0, 18), UDim2.new(0.47, -8, 0, 48), nextText, UI.dim, 12)
+
+	-- 상대 3명
+	index = index + 1
+	local oh = buildRow(index, 24)
+	oh.BackgroundTransparency = 1
+	label(oh, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), T("arena.opponents"), UI.gold, 15)
+	if not A.loaded then
+		index = index + 1
+		local waiting = buildRow(index, 44)
+		label(waiting, "Wait", UDim2.new(0, 10, 0, 0), UDim2.new(1, -20, 1, 0), T("arena.loading"), UI.dim, 15)
+	end
+	for _, op in ipairs(A.opponents or {}) do
+		index = index + 1
+		local row = buildRow(index, 84)
+		local col = tierColor(op.tierIndex or 0)
+		label(row, "Icon", UDim2.new(0, 8, 0, 22), UDim2.new(0, 40, 0, 34), op.icon or "⚔️", UI.text, 24)
+		label(row, "Name", UDim2.new(0, 52, 0, 6), UDim2.new(0.62, -52, 0, 24), opponentName(op), col, 18)
+		label(row, "Tier", UDim2.new(0, 52, 0, 28), UDim2.new(0.62, -52, 0, 18),
+			opponentTier(op) .. " · " .. T("arena.power", op.power or 0), UI.dim, 12)
+		label(row, "Rew", UDim2.new(0, 52, 0, 46), UDim2.new(0.62, -52, 0, 16),
+			T("arena.reward", A.winMin or 25, A.winMax or 35, A.jadeMin or 30, A.jadeMax or 80), UI.jade, 11)
+		local kindText = op.kind == "live" and T("arena.live") or (op.kind == "snapshot" and T("arena.snapshot") or T("arena.rival"))
+		label(row, "Kind", UDim2.new(0, 52, 0, 64), UDim2.new(0.62, -52, 0, 14), kindText, UI.dim, 10)
+		button(row, "Fight", UDim2.new(1, -108, 0, 24), UDim2.new(0, 98, 0, 36), T("arena.challenge"),
+			Color3.fromRGB(140, 46, 62), function()
+				ARENA:FireServer("Challenge", op.key)
+			end)
+	end
+	return index
+end
+
+-- ---------------------------------------------------------------- 결투 연출 오버레이
+local duelUi = frame(root, "ArenaDuel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(1, -20, 0, 340), UI.bg, 0.02)
+duelUi.AnchorPoint = Vector2.new(0.5, 0.5)
+glass(duelUi, 18, UI.red, 2.4)
+duelUi.ZIndex = 60
+duelUi.Visible = false
+local duelTitle = label(duelUi, "Title", UDim2.new(0, 12, 0, 8), UDim2.new(1, -24, 0, 30), "", UI.gold, 22)
+duelTitle.ZIndex = 61
+local barA = frame(duelUi, "BarA", UDim2.new(0, 14, 0, 44), UDim2.new(0.47, -14, 0, 16), UI.bg2, 0.1)
+barA.ZIndex = 61
+local fillA = frame(barA, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(70, 196, 255), 0.05)
+fillA.ZIndex = 62
+local barB = frame(duelUi, "BarB", UDim2.new(0.53, 0, 0, 44), UDim2.new(0.47, -14, 0, 16), UI.bg2, 0.1)
+barB.ZIndex = 61
+local fillB = frame(barB, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(255, 96, 120), 0.05)
+fillB.ZIndex = 62
+local nameA = label(duelUi, "NameA", UDim2.new(0, 14, 0, 62), UDim2.new(0.47, -14, 0, 16), "", UI.text, 13)
+nameA.ZIndex = 61
+local nameB = label(duelUi, "NameB", UDim2.new(0.53, 0, 0, 62), UDim2.new(0.47, -14, 0, 16), "", UI.text, 13)
+nameB.ZIndex = 61
+local duelLog = label(duelUi, "Log", UDim2.new(0, 14, 0, 84), UDim2.new(1, -28, 1, -150), "", UI.text, 15)
+duelLog.TextWrapped = true
+duelLog.TextYAlignment = Enum.TextYAlignment.Top
+duelLog.ZIndex = 61
+local duelResult = label(duelUi, "Result", UDim2.new(0, 14, 1, -62), UDim2.new(1, -120, 0, 24), "", UI.gold, 18)
+duelResult.ZIndex = 61
+local duelClose = button(duelUi, "Close", UDim2.new(1, -104, 1, -58), UDim2.new(0, 90, 0, 34), T("arena.close"), UI.bg2, function()
+	duelUi.Visible = false
+	renderLobbyModal()
+end)
+duelClose.ZIndex = 62
+
+local duelPlaying = false
+local function setBars(aHp, bHp, aMax, bMax)
+	aMax = math.max(1, tonumber(aMax) or 1)
+	bMax = math.max(1, tonumber(bMax) or 1)
+	fillA.Size = UDim2.new(math.clamp((tonumber(aHp) or 0) / aMax, 0, 1), 0, 1, 0)
+	fillB.Size = UDim2.new(math.clamp((tonumber(bHp) or 0) / bMax, 0, 1), 0, 1, 0)
+end
+
+local function showResult(payload)
+	local r = payload.reward or { points = 0, jade = 0, gold = 0 }
+	local rewardText
+	if payload.win then
+		rewardText = T("arena.win") .. "  " .. T("arena.gainWin", r.points or 0, r.jade or 0, r.gold or 0)
+	else
+		rewardText = T("arena.lose") .. "  " .. T("arena.gainLose", Shared.ARENA.LOSS, r.gold or 0)
+	end
+	local ch = payload.change or {}
+	if ch.up then rewardText = rewardText .. "  ·  " .. T("arena.tierUp", tierNameOf(ch.tierAfter or 0)) end
+	duelResult.Text = rewardText
+	duelResult.TextColor3 = payload.win and UI.gold or Color3.fromRGB(240, 150, 120)
+	-- 전적 갱신
+	arenaData.points = payload.points or arenaData.points
+	arenaData.wins = payload.wins or arenaData.wins
+	arenaData.losses = payload.losses or arenaData.losses
+	arenaData.tierIndex = payload.tierIndex or arenaData.tierIndex
+	arenaData.power = payload.power or arenaData.power
+end
+
+local function playDuel(payload)
+	if type(payload) ~= "table" then return end
+	local mine = payload.mine or { name = "?" }
+	local theirs = payload.theirs or { name = "?" }
+	duelUi.Visible = true
+	duelPlaying = true
+	duelTitle.Text = T("arena.duelTitle", mine.name or "?", theirs.name or "?")
+	nameA.Text = T("arena.you") .. " · " .. (mine.name or "?")
+	nameB.Text = opponentName(payload.opponent or {}) .. " · " .. T("arena.power", theirs.power or 0)
+	local aMax = payload.events and payload.events[1] and payload.events[1].aMax or 1
+	local bMax = payload.events and payload.events[1] and payload.events[1].bMax or 1
+	setBars(aMax, bMax, aMax, bMax)
+	duelResult.Text = T("arena.log") .. " · " .. T("arena.round", payload.actions or 0)
+	duelLog.Text = ""
+	local lines = {}
+	task.spawn(function()
+		for _, e in ipairs(payload.events or {}) do
+			if e.aHp then setBars(e.aHp, e.bHp, e.aMax or aMax, e.bMax or bMax) end
+			local text = Shared.arenaEventText(e, lang)
+			if text ~= "" then
+				lines[#lines + 1] = text
+				while #lines > 7 do table.remove(lines, 1) end
+				duelLog.Text = table.concat(lines, "\n")
+			end
+			task.wait(0.28)
+		end
+		setBars(payload.events and (#payload.events > 0 and payload.events[#payload.events].aHp or aMax) or 0,
+			payload.events and (#payload.events > 0 and payload.events[#payload.events].bHp or bMax) or 0, aMax, bMax)
+		showResult(payload)
+		duelPlaying = false
+	end)
+end
+
+ARENA.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then return end
+	if payload.kind == "arena" then
+		arenaData = payload
+		arenaData.loaded = true
+		if modal.Visible and modalMode == "lobby" and lobbyTab == "arena" and not duelPlaying then
+			renderLobbyModal()
+		end
+	elseif payload.kind == "arenaDuel" then
+		playDuel(payload)
+	end
+end)
+
 function renderLobbyModal()
 	clearRows()
 	modalTitle.Text = T("lobby.title")
@@ -1137,6 +1320,7 @@ function renderLobbyModal()
 		{ id = "stage", text = T("lobby.tabStage") },
 		{ id = "deck", text = T("lobby.tabDeck") },
 		{ id = "gear", text = T("lobby.tabGear") },
+		{ id = "arena", text = T("lobby.tabArena") },
 		{ id = "mission", text = T("lobby.tabMission") },
 		{ id = "code", text = T("lobby.tabCode") },
 		{ id = "shop", text = T("shop.tabShop") },
@@ -1146,6 +1330,8 @@ function renderLobbyModal()
 		renderDeckTab(index)
 	elseif lobbyTab == "gear" then
 		renderGearTab(index)
+	elseif lobbyTab == "arena" then
+		renderArenaTab(index)
 	elseif lobbyTab == "mission" then
 		renderMissionTab(index)
 	elseif lobbyTab == "code" then
@@ -1168,6 +1354,7 @@ function openLobbyModal(tab)
 	modal.Visible = true
 	renderLobbyModal()
 	PROG:FireServer("Info")
+	if lobbyTab == "arena" then ARENA:FireServer("Info") end
 end
 
 local applyCharacterGear   -- 아래 V6 캐릭터 장비 절에서 채운다

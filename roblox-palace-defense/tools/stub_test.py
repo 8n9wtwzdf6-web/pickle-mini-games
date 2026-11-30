@@ -430,7 +430,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) V5 공용 표 (사파리판과 같은 수치)
-check("v5.version", Shared.VERSION == "6.0", tostring(Shared.VERSION))
+check("v5.version", Shared.VERSION == "7.0", tostring(Shared.VERSION))
 check("v5.heroes", #Shared.HEROES >= 12, tostring(#Shared.HEROES))
 check("v5.heroPool", #Shared.heroPoolOf("legendary") >= 3 and #Shared.heroPoolOf("common") >= 3, "")
 check("v5.heroMul", math.abs(Shared.heroMul("h_dragon", false) - 1.75) < 1e-6
@@ -536,7 +536,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) 장비 표 (사파리판과 같은 15종 · 4칸 · 5등급)
-check("v6.version", Shared.VERSION == "6.0", tostring(Shared.VERSION))
+check("v6.version", Shared.VERSION == "7.0", tostring(Shared.VERSION))
 check("v6.gearCount", #Shared.GEAR == 15, tostring(#Shared.GEAR))
 check("v6.gearSlots", #Shared.GEAR_SLOTS == 4 and Shared.GEAR_SLOTS[1] == "weapon" and Shared.GEAR_SLOTS[4] == "aura",
   table.concat(Shared.GEAR_SLOTS, ","))
@@ -641,6 +641,164 @@ check("v6.spawnDeckSkill", withSkill == 1 and spawned[#spawned].heroId == "h_yis
 return res
 """
 
+V7_TEST = r"""
+local Shared = require("Shared")
+local Core = require("Core")
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+-- 1) 버전 · 결투장 등급 5단계
+check("v7.version", Shared.VERSION == "7.0", tostring(Shared.VERSION))
+check("v7.tiers", #Shared.ARENA_TIERS == 5 and Shared.ARENA_TIERS[1].ko == "훈련병"
+  and Shared.ARENA_TIERS[5].ko == "어사대장" and Shared.ARENA_TIERS[5].en == "Inspector Marshal", tostring(#Shared.ARENA_TIERS))
+check("v7.tierIndex", Shared.arenaTierIndex(0) == 0 and Shared.arenaTierIndex(249) == 0
+  and Shared.arenaTierIndex(250) == 1 and Shared.arenaTierIndex(700) == 2
+  and Shared.arenaTierIndex(1500) == 3 and Shared.arenaTierIndex(3000) == 4, "")
+check("v7.tierName", Shared.arenaTierName(260, "ko") == "수문장" and Shared.arenaTierName(260, "en") == "Gatekeeper", "")
+local nt, left = Shared.arenaNextTier(240)
+check("v7.nextTier", nt and nt.id == "gatekeeper" and left == 10, tostring(left))
+local ntMax, leftMax = Shared.arenaNextTier(3200)
+check("v7.nextTierMax", ntMax == nil and leftMax == 0, "")
+
+-- 2) 전투력 = 덱 4칸 + 장비 4칸 + 신분
+check("v7.powerEmpty", Shared.arenaPower({}, nil, {}, 0) == 100, tostring(Shared.arenaPower({}, nil, {}, 0)))
+check("v7.powerStarter", Shared.arenaPower({ "h_militia" }, nil, { weapon = "iron_sword", hat = "bamboo_hat" }, 0) == 192,
+  tostring(Shared.arenaPower({ "h_militia" }, nil, { weapon = "iron_sword", hat = "bamboo_hat" }, 0)))
+check("v7.powerGolden", Shared.arenaPower({ { id = "h_dragon", g = true } }, nil, {}, 0) == 212,
+  tostring(Shared.arenaPower({ { id = "h_dragon", g = true } }, nil, {}, 0)))
+check("v7.powerRank", Shared.arenaPower({ "h_militia" }, nil, {}, 4) == 100 + 44 + 160, "")
+check("v7.powerCards", Shared.arenaPower({ "h_militia" }, { h_militia = { g = true } }, {}, 0) == 170,
+  tostring(Shared.arenaPower({ "h_militia" }, { h_militia = { g = true } }, {}, 0)))
+local rp = {}
+for _, r in ipairs(Shared.ARENA_RIVALS) do rp[#rp + 1] = Shared.arenaRivalPower(r) end
+local ascending = true
+for i = 2, #rp do if rp[i] <= rp[i - 1] then ascending = false end end
+check("v7.rivals", #Shared.ARENA_RIVALS == 6 and rp[1] == 188 and rp[6] == 1232 and ascending,
+  table.concat(rp, "/"))
+
+-- 3) 전적 · 등급 변화
+local rec = { points = 240, wins = 2, losses = 1 }
+local ch = Shared.arenaApplyRecord(rec, true, { points = 30 })
+check("v7.applyWin", rec.points == 270 and rec.wins == 3 and ch.tierBefore == 0 and ch.tierAfter == 1 and ch.up == true,
+  rec.points .. "/" .. ch.tierAfter)
+local rec2 = { points = 5, wins = 0, losses = 0 }
+local ch2 = Shared.arenaApplyRecord(rec2, false, { points = -10 })
+check("v7.applyLossFloor", rec2.points == 0 and rec2.losses == 1 and ch2.up == false, tostring(rec2.points))
+
+-- 4) 보상 범위
+local w0, w9 = Shared.arenaRewards(true, 0), Shared.arenaRewards(true, 0.999)
+check("v7.rewardWin", w0.points == 25 and w0.jade == 30 and w0.gold == 300, w0.points .. "/" .. w0.jade .. "/" .. w0.gold)
+check("v7.rewardWinMax", w9.points == 35 and w9.jade == 80 and w9.gold == 800, w9.points .. "/" .. w9.jade .. "/" .. w9.gold)
+local lr = Shared.arenaRewards(false, 0.5)
+check("v7.rewardLoss", lr.points == -10 and lr.jade == 0 and lr.gold >= 60 and lr.gold <= 120, lr.gold)
+
+-- 5) 대결 시뮬레이션: 결정론 · 스킬 발동 · 체력 0
+local function side(deck, gear, rank) return Shared.arenaSide(deck, nil, gear, rank or 0, "s") end
+local weak = side({ "h_militia" }, {}, 0)
+local strong = side(Shared.ARENA_RIVALS[6].deck, Shared.ARENA_RIVALS[6].gear, 4)
+local d1 = Shared.arenaDuel(weak, strong, 3)
+local weak2, strong2 = side({ "h_militia" }, {}, 0), side(Shared.ARENA_RIVALS[6].deck, Shared.ARENA_RIVALS[6].gear, 4)
+local d2 = Shared.arenaDuel(weak2, strong2, 3)
+check("v7.duelLose", d1.win == false and d1.actions == d2.actions and #d1.events == #d2.events,
+  tostring(d1.win) .. "/" .. tostring(d1.actions))
+check("v7.duelHp", d1.aHp == 0 and d1.bHp > 0, d1.aHp .. "/" .. d1.bHp)
+local last = d1.events[#d1.events]
+check("v7.duelEnd", last.kind == "end" and last.winner == "b", tostring(last.kind))
+local skills = {}
+for _, e in ipairs(d1.events) do if e.skill then skills[e.skill] = (skills[e.skill] or 0) + 1 end end
+local skillKinds = 0
+for _ in pairs(skills) do skillKinds = skillKinds + 1 end
+check("v7.duelSkills", skillKinds >= 1, tostring(skillKinds))
+
+-- 같은 편성끼리도 승부가 나고 60수 안에 끝난다 · 회복(동의보감) 이벤트도 나온다
+local mirror = { "h_heojun", "h_yisunsin", "h_gangamchan", "h_gyebaek" }
+local heals = 0
+for seed = 1, 6 do
+  local m1, m2 = Shared.arenaSide(mirror, nil, {}, 1, "a"), Shared.arenaSide(mirror, nil, {}, 1, "b")
+  local d = Shared.arenaDuel(m1, m2, seed)
+  if d.actions > 0 and d.actions <= Shared.ARENA.MAX_ACTIONS then heals = heals end
+  for _, e in ipairs(d.events) do if e.kind == "heal" then heals = heals + 1 end end
+end
+check("v7.duelHeal", heals > 0, tostring(heals))
+
+-- 6) 프리셋 매칭
+local near = Shared.arenaNearestRivals(300, 3)
+check("v7.nearRivals", #near == 3 and near[1].id == "kim_dolsoe", tostring(#near))
+local nearTop = Shared.arenaNearestRivals(2000, 3)
+check("v7.nearRivalsTop", #nearTop == 3 and nearTop[3].id == "mu_myeong", nearTop[3].id)
+
+-- 7) 10_PvPArena: 전투력 · 상대 3명 · 접속자 우선
+local A = Core.arena
+check("v7.arenaExposed", A ~= nil and A.playDuel ~= nil and A.payload ~= nil and A.pickOpponents ~= nil, "")
+local player = { UserId = 9500, Name = "V7" }
+table.insert(players, player)
+local pd = Core.getData(player)
+pd.cards = { h_militia = { n = 1, g = false }, h_dragon = { n = 1, g = true } }
+pd.deck = { "h_militia", "h_dragon" }
+Core.grantGear(pd, "dragon_flame_sword")
+local expectPower = Shared.arenaPower(pd.deck, pd.cards, Core.gearOf(pd).equipped, pd.rank)
+check("v7.powerOf", A.powerOf(pd) == expectPower and expectPower > 200, tostring(A.powerOf(pd)))
+local ops = A.pickOpponents(player, pd, {}, {})
+check("v7.opponents3", #ops == 3, tostring(#ops))
+local allRival = true
+for _, op in ipairs(ops) do if op.kind ~= "rival" then allRival = false end end
+check("v7.opponentsRival", allRival, ops[1].kind)
+local pay = A.payload(player, pd, ops)
+check("v7.payload", pay.kind == "arena" and pay.power == expectPower and #pay.opponents == 3
+  and pay.tierKo == "훈련병" and pay.tierEn == "Trainee" and pay.winMin == 25 and pay.winMax == 35,
+  pay.tierKo)
+local p2 = { UserId = 9501, Name = "Live2" }
+table.insert(players, p2)
+local pd2 = Core.getData(p2)
+pd2.deck = { "h_militia" }
+local opsLive = A.pickOpponents(player, pd, { p2, player }, {})
+local hasLive = false
+for _, op in ipairs(opsLive) do if op.kind == "live" then hasLive = true end end
+check("v7.opponentsLive", hasLive, opsLive[1].kind .. "/" .. #opsLive)
+
+-- 8) 서버 대결: 보상 지급 · 전적 갱신 · 연출 이벤트
+pd.jade = 100
+pd.money = 500
+pd.arena = { points = 0, wins = 0, losses = 0 }
+local target = A.rivalOpponent(Shared.ARENA_RIVALS[1])
+local duelRes = A.playDuel(player, pd, target, 5)
+local expect = Shared.arenaRewards(duelRes.duel.win, (5 % 97) / 97)
+check("v7.playDuel", #duelRes.duel.events > 3 and duelRes.reward.points == expect.points, tostring(#duelRes.duel.events))
+check("v7.playDuelRecord", pd.arena.points == math.max(0, expect.points) and pd.arena.wins + pd.arena.losses == 1,
+  pd.arena.points .. "/" .. pd.arena.wins .. "/" .. pd.arena.losses)
+check("v7.playDuelJade", pd.jade == 100 + expect.jade and pd.money >= 500 + 60,
+  pd.jade .. "/" .. pd.money)
+
+-- 9) 저장 · 복원 (DataStore payload)
+local snap = Core.buildSave(pd, {})
+check("v7.saveArena", snap.arena ~= nil and snap.arena.points == pd.arena.points and snap.arenaVersion == 7,
+  tostring(snap.arena and snap.arena.points))
+local pd3 = Core.newData()
+Core.applySave(pd3, snap)
+check("v7.restoreArena", pd3.arena.points == pd.arena.points and pd3.arena.wins == pd.arena.wins, tostring(pd3.arena.points))
+check("v7.restoreDeck", #pd3.deck == 2 and pd3.cards.h_dragon ~= nil, tostring(#pd3.deck))
+local pd4 = Core.newData()
+Core.applySave(pd4, { v = 2, arena = { points = 300, wins = 9, losses = 2 } })
+check("v7.restoreTier", Shared.arenaTierIndex(pd4.arena.points) == 1 and pd4.arena.losses == 2, "")
+
+-- 10) 문구 (KO/EN) · 서버 알림 번역
+check("v7.i18nTab", Shared.T("en", "lobby.tabArena") == "Arena" and Shared.T("ko", "lobby.tabArena") == "결투장", "")
+check("v7.i18nTier", Shared.T("en", "arena.tier", "Gatekeeper", 260) == "Gatekeeper · 260 pts",
+  Shared.T("en", "arena.tier", "Gatekeeper", 260))
+local evText = Shared.arenaEventText({ kind = "attack", heroId = "h_militia", targetId = "h_archer", dmg = 42 }, "en")
+check("v7.eventTextEn", evText == "Gate Militia Captain → Rampart Archer 42", evText)
+local evKo = Shared.arenaEventText({ kind = "skill", heroId = "h_yisunsin", targetId = "h_archer", dmg = 88, skill = "crane" }, "ko")
+check("v7.eventTextKo", evKo:find("학익진 포격") ~= nil and evKo:find("88") ~= nil, evKo)
+local trWin = Shared.tr("en", "결투 승리! 점수 +30 · 옥패 +40 · 금전 +500")
+check("v7.trWin", trWin == "Duel won! +30 · Jade +40 · Gold +500", trWin)
+local trTier = Shared.tr("en", "결투장 등급 상승! 수문장")
+check("v7.trTier", trTier == "Arena tier up! Gatekeeper", trTier)
+local trLose = Shared.tr("en", "결투 패배 · 점수 -10 · 금전 +80")
+check("v7.trLose", trLose == "Duel lost · -10 · Gold +80", trLose)
+
+return res
+"""
+
 CORE_TEST = r"""
 local Core = require("Core")
 local Shared = require("Shared")
@@ -731,8 +889,22 @@ def main():
         print("FAIL 09_Progression does not load:", exc)
         return 1
 
+    # 10: V7 결투장 (전투력 · 상대 · 서버 대결 · 보상)
+    arena_src = open(os.path.join(ROOT, "ServerScriptService/10_PvPArena.server.lua"), encoding="utf-8").read()
+    arena_body = arena_src.replace(
+        'local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))',
+        'local Shared = require("Shared")').replace(
+        'local Core = require(script.Parent:WaitForChild("PalaceCore"))',
+        'local Core = require("Core")')
+    try:
+        lua.execute("(function()\n" + arena_body + "\nend)();")
+    except LuaError as exc:
+        print("FAIL 10_PvPArena does not load:", exc)
+        return 1
+
     progress = lua.execute(PROGRESS_TEST)
     v6res = lua.execute(V6_TEST)
+    v7res = lua.execute(V7_TEST)
     extra = lua.execute(CORE_TEST)
     i18n = lua.execute(I18N_TEST)
     monetize = lua.execute(MONETIZE_TEST)
@@ -742,7 +914,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, progress, v6res, extra, monetize, results):
+    for block in (i18n, progress, v6res, v7res, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

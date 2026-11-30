@@ -38,32 +38,8 @@ local function retry(fn)
 end
 
 local function snapshot(player, pd, data)
-	return {
-		v = 2,
-		rank = pd.rank or 0,
-		money = pd.money or 0,
-		exp = pd.exp or 0,
-		wood = pd.wood or 0,
-		stone = pd.stone or 0,
-		jade = math.floor(pd.jade or 0),          -- V4 옥패(제2화폐)
-		pity = pd.gachaPity or 0,                 -- V4 소환 천장 카운터
-		power = pd.gachaPower or 0,               -- V4 누적 전설 소환
-		kills = pd.kills or 0,
-		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
-		lastDay = data.lastDay,
-		streak = data.streak or 0,
-		-- V5 영구 도감 · 덱 · 코드 · 일일 임무 · 스테이지
-		cards = pd.cards or {},
-		deck = pd.deck or {},
-		usedCodes = pd.usedCodes or {},
-		missions = pd.missions or nil,
-		stage = pd.stage or "normal",
-		bestStage = pd.bestStage or {},
-		-- V6 4칸 장비 (보유 · 장착)
-		gearOwned = (Core.gearOf(pd).owned),
-		gearEquipped = (Core.gearOf(pd).equipped),
-		gearVersion = 6,
-	}
+	-- V7: 저장본 구조는 PalaceCore.buildSave 한 곳에서 만든다 (10_PvPArena 순위표와 같은 형식)
+	return Core.buildSave(pd, data)
 end
 
 local function save(player)
@@ -158,44 +134,8 @@ local function onPlayerAdded(player)
 	data = data or {}
 	session[player] = { data = data, canSave = canSave, pd = pd }
 
-	if data.v then
-		pd.rank = math.clamp(data.rank or 0, 0, (Shared.MAX_RANK or 5) - 1)
-		pd.money = data.money or pd.money
-		pd.exp = data.exp or pd.exp
-		pd.wood = data.wood or pd.wood
-		pd.stone = data.stone or pd.stone
-		-- 옥패: 예전 저장본(v1)에는 없으므로 신규와 같은 체험분 50개를 준다
-		pd.jade = data.jade or (Shared.CFG.START_JADE or 50)
-		pd.gachaPity = data.pity or 0
-		pd.gachaPower = data.power or 0
-		pd.kills = data.kills or 0
-		pd.bestWave = data.bestWave or 0
-		-- V5: 도감 · 덱 · 코드 · 임무 · 스테이지 복원
-		if type(data.cards) == "table" then pd.cards = data.cards end
-		if type(data.deck) == "table" then
-			pd.deck = {}
-			for i = 1, math.min(#data.deck, Shared.DECK_SLOTS or 4) do
-				if Shared.HERO_BY_ID[data.deck[i]] then pd.deck[#pd.deck + 1] = data.deck[i] end
-			end
-		end
-		if type(data.usedCodes) == "table" then pd.usedCodes = data.usedCodes end
-		if type(data.missions) == "table" then pd.missions = data.missions end
-		if type(data.bestStage) == "table" then pd.bestStage = data.bestStage end
-		if type(data.stage) == "string" and Shared.STAGES[data.stage] then pd.stage = data.stage end
-		-- V6 장비 복원 (없던 계정은 아래에서 기본 장비를 받는다)
-		local g = Core.gearOf(pd)
-		if type(data.gearOwned) == "table" then
-			for id, v in pairs(data.gearOwned) do
-				if Shared.GEAR_BY_ID[id] and v then g.owned[id] = true end
-			end
-		end
-		if type(data.gearEquipped) == "table" then
-			for _, slot in ipairs(Shared.GEAR_SLOTS) do
-				local id = data.gearEquipped[slot]
-				if id and Shared.GEAR_BY_ID[id] and g.owned[id] then g.equipped[slot] = id end
-			end
-		end
-	end
+	-- 저장본 복원 (V2~V7 필드 · 장비 · 결투장 전적) — PalaceCore.applySave 한 곳에서 처리한다
+	Core.applySave(pd, data)
 	-- 새 계정에는 첫 영웅 카드 1장 (덱 1/4 자동 장착) + 기본 장비 2종(철검·죽립)
 	if isNew then
 		pd.cards = { h_militia = { n = 1, g = false } }

@@ -152,6 +152,8 @@ function Core.newData()
 		bestStage = {},     -- [stageId] = 최고 웨이브
 		-- V6 4칸 장비
 		gear = { owned = {}, equipped = {} },   -- owned[id]=true · equipped[slot]=id
+		-- V7 1v1 결투장 (10_PvPArena 가 갱신 · 05_Persistence 가 저장)
+		arena = { points = 0, wins = 0, losses = 0 },
 	}
 end
 
@@ -443,6 +445,86 @@ function Core.syncPlayer(player)
 	if snap then
 		Core.getRemote(Shared.REMOTES.SYNC):FireClient(player, snap)
 	end
+end
+
+-- ---------------------------------------------------------------- 저장본 (05_Persistence 공용)
+-- DataStore 에 쓰는 한 판 스냅샷. 05_Persistence · 10_PvPArena(순위표) · 테스트가 같은 함수를 쓴다.
+function Core.buildSave(pd, data)
+	data = data or {}
+	return {
+		v = 2,
+		rank = pd.rank or 0,
+		money = pd.money or 0,
+		exp = pd.exp or 0,
+		wood = pd.wood or 0,
+		stone = pd.stone or 0,
+		jade = math.floor(pd.jade or 0),
+		pity = pd.gachaPity or 0,
+		power = pd.gachaPower or 0,
+		kills = pd.kills or 0,
+		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
+		lastDay = data.lastDay,
+		streak = data.streak or 0,
+		cards = pd.cards or {},
+		deck = pd.deck or {},
+		usedCodes = pd.usedCodes or {},
+		missions = pd.missions or nil,
+		stage = pd.stage or "normal",
+		bestStage = pd.bestStage or {},
+		gearOwned = Core.gearOf(pd).owned,
+		gearEquipped = Core.gearOf(pd).equipped,
+		gearVersion = 6,
+		-- V7 1v1 결투장 (점수 · 승 · 패)
+		arena = pd.arena or { points = 0, wins = 0, losses = 0 },
+		arenaVersion = 7,
+	}
+end
+
+-- 저장본 → 플레이어 데이터 복원 (새 저장본이면 아무 것도 하지 않는다)
+function Core.applySave(pd, data)
+	if type(data) ~= "table" or not data.v then return false end
+	pd.rank = math.max(0, math.min(data.rank or 0, (Shared.MAX_RANK or 5) - 1))
+	pd.money = data.money or pd.money
+	pd.exp = data.exp or pd.exp
+	pd.wood = data.wood or pd.wood
+	pd.stone = data.stone or pd.stone
+	pd.jade = data.jade or (Shared.CFG.START_JADE or 50)
+	pd.gachaPity = data.pity or 0
+	pd.gachaPower = data.power or 0
+	pd.kills = data.kills or 0
+	pd.bestWave = data.bestWave or 0
+	if type(data.cards) == "table" then pd.cards = data.cards end
+	if type(data.deck) == "table" then
+		pd.deck = {}
+		for i = 1, math.min(#data.deck, Shared.DECK_SLOTS or 4) do
+			local id = data.deck[i]
+			if Shared.HERO_BY_ID[id] then pd.deck[#pd.deck + 1] = id end
+		end
+	end
+	if type(data.usedCodes) == "table" then pd.usedCodes = data.usedCodes end
+	if type(data.missions) == "table" then pd.missions = data.missions end
+	if type(data.bestStage) == "table" then pd.bestStage = data.bestStage end
+	if type(data.stage) == "string" and Shared.STAGES[data.stage] then pd.stage = data.stage end
+	local g = Core.gearOf(pd)
+	if type(data.gearOwned) == "table" then
+		for id, v in pairs(data.gearOwned) do
+			if Shared.GEAR_BY_ID[id] and v then g.owned[id] = true end
+		end
+	end
+	if type(data.gearEquipped) == "table" then
+		for _, slot in ipairs(Shared.GEAR_SLOTS) do
+			local id = data.gearEquipped[slot]
+			if id and Shared.GEAR_BY_ID[id] and g.owned[id] then g.equipped[slot] = id end
+		end
+	end
+	-- V7 결투장 전적 복원 (없던 저장본은 0점 훈련병)
+	if type(data.arena) == "table" then
+		pd.arena = pd.arena or { points = 0, wins = 0, losses = 0 }
+		pd.arena.points = math.max(0, tonumber(data.arena.points) or 0)
+		pd.arena.wins = math.max(0, tonumber(data.arena.wins) or 0)
+		pd.arena.losses = math.max(0, tonumber(data.arena.losses) or 0)
+	end
+	return true
 end
 
 function Core.syncAll()

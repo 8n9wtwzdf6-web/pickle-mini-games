@@ -32,12 +32,13 @@
 | `fairy-catch/preview-fairy-dressup.png` | 새 가구(피아노·욕조·텐트·책장·화장대·목마·디저트 진열장)와 코디한 요정들이 함께 있는 미리보기 |
 | `fairy-catch/preview-fairy-dress.png` | 요정 꾸미기(코디) 화면 — 라이브 프리뷰·슬롯 칩·아이템 목록 |
 | `roblox-fairy-catch/` | 매직 하트핑 Roblox 스타터 키트 (가이드·Luau 4개·아이콘/썸네일) |
-| `palace-world/index.html` | 🏯 궁궐 신분상승 디펜스 **V6** — 5구역 궁궐 · 건설 터 45곳 · 노비→왕 5신분 · 4방위 웨이브 · 영구 도감·덱 4칸 · 2배속·자동 웨이브 · 코드·임무·스테이지 · **2026 네이비 유리+네온 TD UI** · **4칸 장비(무기·모자·망토·오라) 실제 3D 장착·능력치** · **거상식 위인 5인 소환과 전용 스킬** · KO/EN (Three.js) |
+| `palace-world/index.html` | 🏯 궁궐 신분상승 디펜스 **V7** — 5구역 궁궐 · 건설 터 45곳 · 노비→왕 5신분 · 4방위 웨이브 · 영구 도감·덱 4칸 · 2배속·자동 웨이브 · 코드·임무·스테이지 · 네이비 유리+네온 TD UI · 4칸 장비 실제 3D 장착 · 거상식 위인 5인 전용 스킬 · **1대1 PvP 결투장(전투력·등급 5단계·상대 3명·스킬 대결 연출·승패 보상)** · KO/EN (Three.js) |
+| `palace-world/tests_v7.py` | 궁궐 디펜스 V7 브라우저 검증 (결투장 탭·전투력 공식·상대 매칭·대결 연출·보상·등급·영구 보관·KO/EN, 92 checks) |
 | `palace-world/tests_v6.py` | 궁궐 디펜스 V6 브라우저 검증 (트렌디 UI·장비 4칸·실제 능력치·위인 스킬·KO/EN, 143 checks) |
 | `palace-world/tests_v5.py` | 궁궐 디펜스 V5 브라우저 검증 (도감·덱·2배속·코드·임무·스테이지·리그·KO/EN, 69 checks) |
 | `palace-world/tests_v4.py` | 궁궐 디펜스 V4 회귀 검증 (옥패·소환·상점, 42 checks) |
 | `palace-world/shots_v4.py` | 궁궐 디펜스 화면 캡처 (영어 HUD·상점·소환, 데스크톱) |
-| `roblox-palace-defense/` | 궁궐 디펜스 Roblox 판 **V6** — 트렌디 네온 UI · 장비 4칸(DataStore 저장·캐릭터 3D 장착) · 위인 5인 스킬 · 도감·덱·코드·임무·스테이지·2배속 ([안내](roblox-palace-defense/README.md)) |
+| `roblox-palace-defense/` | 궁궐 디펜스 Roblox 판 **V7** — 트렌디 네온 UI · 장비 4칸(DataStore 저장·캐릭터 3D 장착) · 위인 5인 스킬 · 도감·덱·코드·임무·스테이지·2배속 · **1대1 결투장(DataStore 전적·접속자/스냅샷/라이벌 상대·서버 판정 대결)** ([안내](roblox-palace-defense/README.md)) |
 | `turret-defense/index.html` | 🍀 운빨·조합 터렛 디펜스 — **4인 협동 4레인** + 중앙 넥서스 · 랜덤 뽑기 · 합성 진화(신화 ★3) · 보스 공성 · 유물 3지선다 (Three.js 3D) |
 | `turret-defense/three.min.js` | Three.js 로컬 번들 (CDN 의존 없음) |
 | `turret-defense/preview-turret-defense.png` | 터렛 디펜스 미리보기 (390×844) |

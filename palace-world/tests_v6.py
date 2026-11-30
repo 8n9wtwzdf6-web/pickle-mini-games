@@ -2,7 +2,7 @@
 """궁궐 디펜스 V6 — 2026 트렌디 TD UI + 4칸 장비 시스템 검증.
 
   1) 트렌디 UI: 갈색 평면 패널 → 네이비 유리 + 네온 시안·금색·크림슨 그라디언트 테두리
-  2) 모달 탭 7종: 로비 · 덱 · 장비 · 임무 · 코드 · 상점 · 소환 (EN: Lobby · Deck · Gear · Quests · Codes · Shop · Summon)
+  2) 모달 탭: 로비 · 덱 · 장비 · 결투장 · 임무 · 코드 · 상점 · 소환 (EN: Lobby · Deck · Gear · Arena · Quests · Codes · Shop · Summon)
   3) 4칸 장비(무기·모자·망토·오라) · 15종 · 5등급 · 첫 장비 2종 지급 · localStorage 영구 보관
   4) 장비 탭: 등급 테두리 4칸 · 능력치 보너스(ATK/RNG/SPD/CRIT) · 최적 장착/해제
   5) 장비 획득 경로: 코드 GEAR2026 · 장비 상자(상점) · 보스 처치
@@ -146,9 +146,9 @@ def run(lang, viewport, mobile, shot=False, lite=False):
         page.wait_for_timeout(350)
         tabs = page.evaluate("() => [...document.querySelectorAll('#modal .stab')].map(e => e.textContent.trim())")
         if lang == "ko":
-            ok(tag + ".tabs7", tabs == ["로비", "덱", "장비", "임무", "코드", "상점", "소환"], str(tabs))
+            ok(tag + ".tabs8", tabs == ["로비", "덱", "장비", "결투장", "임무", "코드", "상점", "소환"], str(tabs))
         else:
-            ok(tag + ".tabs7", tabs == ["Lobby", "Deck", "Gear", "Quests", "Codes", "Shop", "Summon"], str(tabs))
+            ok(tag + ".tabs8", tabs == ["Lobby", "Deck", "Gear", "Arena", "Quests", "Codes", "Shop", "Summon"], str(tabs))
         gearui = page.evaluate("""() => {
           const m = document.getElementById('modal');
           return {

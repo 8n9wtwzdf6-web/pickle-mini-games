@@ -22,6 +22,7 @@ Shared.REMOTES = {
 	NOTICE = "PalaceNotice",   -- 서버 → 클라이언트 (토스트 알림)
 	IMPACT = "PalaceImpact",   -- 서버 → 클라이언트 (근거리 화면 진동)
 	BANNER = "PalaceBanner",   -- 서버 → 클라이언트 (화면 중앙 대형 금빛 배너: 승급·잭팟·균열)
+	ARENA = "PalaceArena",     -- V7 클라이언트 ↔ 10_PvPArena (결투장 정보 · 도전 · 대결 연출)
 }
 
 Shared.CFG = {
@@ -1047,7 +1048,7 @@ kv("auto.off", "웨이브 수동", "Auto wave OFF")
 
 -- ================================================================ V6 : 트렌디 HUD · 4칸 장비 · 위인 소환
 -- 사파리판(palace-world/index.html)의 GEAR / HERO_SKILLS 와 같은 표를 쓴다.
-Shared.VERSION = "6.0"
+Shared.VERSION = "6.0"  -- (V7 에서 7.0 으로 올린다 — 파일 끝 V7 절 참고)
 
 -- ---------------------------------------------------------------- 장비 4칸
 Shared.GEAR_SLOTS = { "weapon", "hat", "cape", "aura" }
@@ -1258,6 +1259,457 @@ local V6_PHRASES = {
 	{ "백호 오라", "White Tiger Aura" }, { "청룡 오라", "Jade Dragon Aura" }, { "뇌신 오라", "Storm Spirit Aura" },
 }
 for _, pair in ipairs(V6_PHRASES) do
+	table.insert(Shared.PHRASES, pair)
+end
+
+-- ================================================================ V7 : 1v1 PvP 결투장
+-- 사파리판(palace-world/index.html)의 ARENA 절과 같은 표·같은 계산식을 쓴다.
+Shared.VERSION = "7.0"
+Shared.ARENA = {
+	WIN_MIN = 25, WIN_MAX = 35,      -- 승리 시 점수
+	LOSS = 10,                        -- 패배 시 점수 차감 (0 아래로는 내려가지 않는다)
+	JADE_MIN = 30, JADE_MAX = 80,     -- 승리 옥패
+	GOLD_WIN_MIN = 300, GOLD_WIN_MAX = 800,
+	GOLD_LOSS_MIN = 60, GOLD_LOSS_MAX = 120,
+	OPPONENTS = 3,                    -- 한 번에 보여 주는 상대 수
+	MAX_ACTIONS = 60,                 -- 무승부 방지: 이 횟수를 넘으면 남은 체력 비율로 판정
+	BASE_POWER = 100,
+	HERO_POWER = 40,                  -- 영웅 1명당 (mul 배율)
+	RANK_POWER = 40,                  -- 신분 1단계당
+	BASE_HP = 520,                    -- 팀 체력 = BASE_HP + 전투력 × HP_PER_POWER
+	HP_PER_POWER = 2.0,
+	BASE_ATK = 70,                    -- 팀 공격 = BASE_ATK + 전투력 × ATK_PER_POWER
+	ATK_PER_POWER = 0.22,
+	CRIT_BASE = 0.10,
+	CRIT_MULT = 1.8,
+}
+
+-- ---------------------------------------------------------------- 결투장 등급 5단계
+Shared.ARENA_TIERS = {
+	{ id = "trainee",    points = 0,    icon = "🥋", ko = "훈련병",   en = "Trainee",           r = 168, g = 196, b = 214 },
+	{ id = "gatekeeper", points = 250,  icon = "🗡️", ko = "수문장",   en = "Gatekeeper",        r = 124, g = 192, b = 255 },
+	{ id = "guard",      points = 700,  icon = "🛡️", ko = "금위군",   en = "Royal Guard",       r = 208, g = 162, b = 255 },
+	{ id = "general",    points = 1500, icon = "⚔️", ko = "대장군",   en = "Grand General",     r = 255, g = 196, b = 74 },
+	{ id = "inspector",  points = 3000, icon = "👑", ko = "어사대장", en = "Inspector Marshal", r = 255, g = 134, b = 214 },
+}
+Shared.ARENA_TIER_MAX = #Shared.ARENA_TIERS
+
+-- 점수 → 등급 index (0 = 훈련병)
+function Shared.arenaTierIndex(points)
+	local p = tonumber(points) or 0
+	local idx = 0
+	for i = 1, #Shared.ARENA_TIERS do
+		if p >= Shared.ARENA_TIERS[i].points then idx = i - 1 end
+	end
+	return idx
+end
+
+function Shared.arenaTier(points)
+	return Shared.ARENA_TIERS[Shared.arenaTierIndex(points) + 1]
+end
+
+function Shared.arenaTierName(points, lang)
+	local t = Shared.arenaTier(points)
+	return (lang == "en" and t.en) or t.ko
+end
+
+-- 다음 등급까지 남은 점수 (최고 등급이면 0)
+function Shared.arenaNextTier(points)
+	local idx = Shared.arenaTierIndex(points)
+	local nextTier = Shared.ARENA_TIERS[idx + 2]
+	if not nextTier then return nil, 0 end
+	return nextTier, math.max(0, nextTier.points - (tonumber(points) or 0))
+end
+
+-- ---------------------------------------------------------------- 전투력
+-- 덱 4칸(황금 변이 포함) + 장비 4칸 능력치 + 신분으로 계산한다. 순수 함수.
+function Shared.arenaPower(deck, cards, equipped, rank)
+	local power = Shared.ARENA.BASE_POWER
+	cards = cards or {}
+	if type(deck) == "table" then
+		for i = 1, math.min(#deck, Shared.DECK_SLOTS or 4) do
+			local entry = deck[i]
+			local id = type(entry) == "table" and entry.id or entry
+			local golden = type(entry) == "table" and entry.g or (cards[id] and cards[id].g) or false
+			if id and Shared.HERO_BY_ID[id] then
+				power = power + Shared.ARENA.HERO_POWER * Shared.heroMul(id, golden)
+			end
+		end
+	end
+	local totals = Shared.gearStatTotals(equipped)
+	power = power + (totals.atk or 0) * 3 + (totals.rng or 0) * 2
+		+ (totals.spd or 0) * 1.5 + (totals.crit or 0) * 2
+	power = power + (tonumber(rank) or 0) * Shared.ARENA.RANK_POWER
+	return math.floor(power + 0.5)
+end
+
+-- 대결에 나설 편성 (비어 있으면 의병장 1명)
+function Shared.arenaSide(deck, cards, equipped, rank, name)
+	cards = cards or {}
+	local heroes = {}
+	local sumMul = 0
+	if type(deck) == "table" then
+		for i = 1, math.min(#deck, Shared.DECK_SLOTS or 4) do
+			local entry = deck[i]
+			local id = type(entry) == "table" and entry.id or entry
+			local golden = type(entry) == "table" and entry.g or (cards[id] and cards[id].g) or false
+			local hero = Shared.HERO_BY_ID[id]
+			if hero then
+				local mul = Shared.heroMul(id, golden)
+				local sk = Shared.heroSkillOf(id)
+				heroes[#heroes + 1] = {
+					id = id, icon = hero.icon, mul = mul, golden = golden and true or false,
+					skill = sk and sk.id or nil, skillCd = 0,
+				}
+				sumMul = sumMul + mul
+			end
+		end
+	end
+	if #heroes == 0 then
+		heroes[1] = { id = "h_militia", icon = "🛡️", mul = 1.10, golden = false, skillCd = 0 }
+		sumMul = 1.10
+	end
+	local power = Shared.arenaPower(deck, cards, equipped, rank)
+	local totals = Shared.gearStatTotals(equipped)
+	local teamHp = Shared.ARENA.BASE_HP + power * Shared.ARENA.HP_PER_POWER
+	local teamAtk = Shared.ARENA.BASE_ATK + power * Shared.ARENA.ATK_PER_POWER
+	local spd = 10 + (totals.spd or 0) / 6
+	local per = {}
+	for _, h in ipairs(heroes) do
+		local share = h.mul / sumMul
+		per[#per + 1] = {
+			id = h.id, icon = h.icon, skill = h.skill, golden = h.golden,
+			maxHp = teamHp * share, hp = teamHp * share,
+			atk = teamAtk * share, spd = spd, skillCd = 0,
+			meter = spd * (0.5 + 0.5 * (#per * 0.21 % 1)),
+		}
+	end
+	return {
+		name = name or "?", power = power, heroes = per,
+		maxHp = teamHp, hp = teamHp,
+		crit = Shared.ARENA.CRIT_BASE + (totals.crit or 0) / 100,
+		spd = spd,
+	}
+end
+
+-- ---------------------------------------------------------------- 결정론적 대결 시뮬레이션
+-- Park–Miller LCG — Lua(double)·JS 모두에서 정확히 같은 값이 나온다.
+local function arenaRng(seed)
+	local s = math.floor(tonumber(seed) or 1) % 2147483647
+	if s <= 0 then s = s + 2147483646 end
+	return function()
+		s = (s * 16807) % 2147483647
+		return (s - 1) / 2147483646
+	end
+end
+
+local SKILL_ACTIONS = { crane = 3, gwijoo = 3, salsu = 3, elixir = 3, hwangsan = 2 }
+
+local function aliveOf(side)
+	local n = 0
+	for _, h in ipairs(side.heroes) do if h.hp > 0 then n = n + 1 end end
+	return n
+end
+
+local function totalOf(side)
+	local t = 0
+	for _, h in ipairs(side.heroes) do if h.hp > 0 then t = t + h.hp end end
+	return t
+end
+
+local function lowestOf(side)
+	local best = nil
+	for _, h in ipairs(side.heroes) do
+		if h.hp > 0 and (not best or h.hp < best.hp) then best = h end
+	end
+	return best
+end
+
+local function pickTarget(side, rnd)
+	local alive = {}
+	for _, h in ipairs(side.heroes) do if h.hp > 0 then alive[#alive + 1] = h end end
+	if #alive == 0 then return nil end
+	-- 70% 는 가장 약한 적, 30% 는 무작위 (마무리 위주)
+	if rnd() < 0.7 then return lowestOf(side) end
+	return alive[math.min(#alive, math.floor(rnd() * #alive) + 1)]
+end
+
+local function hit(side, hero, target, mult, kind, skill, rnd, critMult, events)
+	if not target or target.hp <= 0 then return end
+	local dmg = hero.atk * mult * (0.88 + 0.24 * rnd())
+	local crit = false
+	if rnd() < (side.crit or 0) then crit = true; dmg = dmg * critMult end
+	local before = target.hp
+	target.hp = math.max(0, target.hp - dmg)
+	events[#events + 1] = {
+		kind = kind, side = side.tag, heroId = hero.id, skill = skill,
+		targetId = target.id, targetIndex = nil, dmg = math.floor(dmg + 0.5), crit = crit,
+		hp = math.floor(target.hp), maxHp = math.floor(target.maxHp),
+		killed = target.hp <= 0 and before > 0 or false,
+	}
+end
+
+-- aSide/bSide 는 arenaSide() 결과. 반환: { win, events, actions, aHp, bHp, winner }
+function Shared.arenaDuel(aSide, bSide, seed)
+	local rnd = arenaRng(seed)
+	aSide.tag, bSide.tag = "a", "b"
+	local events = {}
+	local actions = 0
+	local maxActions = Shared.ARENA.MAX_ACTIONS
+	for _, s in ipairs({ aSide, bSide }) do
+		for _, h in ipairs(s.heroes) do h.nextAt = (100 / math.max(1, h.spd)) * rnd() end
+	end
+	while actions < maxActions and aliveOf(aSide) > 0 and aliveOf(bSide) > 0 do
+		actions = actions + 1
+		-- 다음 차례: nextAt 이 가장 이른 영웅
+		local actor, actorSide = nil, nil
+		local actStart = #events + 1
+		for _, s in ipairs({ aSide, bSide }) do
+			for _, h in ipairs(s.heroes) do
+				if h.hp > 0 and (not actor or h.nextAt < actor.nextAt) then actor, actorSide = h, s end
+			end
+		end
+		if not actor then break end
+		actor.nextAt = actor.nextAt + 100 / math.max(1, actor.spd)
+		local foe = actorSide == aSide and bSide or aSide
+		local ndx = { a = aSide, b = bSide }
+		if actor.skill and actor.skillCd <= 0 and SKILL_ACTIONS[actor.skill] then
+			actor.skillCd = SKILL_ACTIONS[actor.skill]
+			local sk = actor.skill
+			if sk == "elixir" then
+				for _, ally in ipairs(actorSide.heroes) do
+					if ally.hp > 0 then
+						local heal = math.min(ally.maxHp - ally.hp, ally.maxHp * 0.28)
+						ally.hp = ally.hp + heal
+						if heal > 0 then
+							events[#events + 1] = { kind = "heal", side = actorSide.tag, heroId = actor.id, skill = sk,
+								targetId = ally.id, dmg = math.floor(heal + 0.5), crit = false,
+								hp = math.floor(ally.hp), maxHp = math.floor(ally.maxHp) }
+						end
+					end
+				end
+			elseif sk == "crane" then
+				for _, tgt in ipairs(foe.heroes) do hit(actorSide, actor, tgt, 0.78, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+			elseif sk == "salsu" then
+				for _, tgt in ipairs(foe.heroes) do
+					hit(actorSide, actor, tgt, 0.62, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+					tgt.nextAt = tgt.nextAt + 14   -- 둔화
+				end
+			elseif sk == "gwijoo" then
+				for _ = 1, 2 do hit(actorSide, actor, pickTarget(foe, rnd), 1.05, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+			elseif sk == "hwangsan" then
+				hit(actorSide, actor, pickTarget(foe, rnd), 2.3, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+			end
+		else
+			hit(actorSide, actor, pickTarget(foe, rnd), 1.0, "attack", nil, rnd, Shared.ARENA.CRIT_MULT, events)
+		end
+		if actor.skillCd > 0 then actor.skillCd = actor.skillCd - 1 end
+		-- 사망 표시
+		for _, s in ipairs({ aSide, bSide }) do
+			for _, h in ipairs(s.heroes) do
+				if h.hp <= 0 and not h.dead then
+					h.dead = true
+					events[#events + 1] = { kind = "down", side = s.tag, heroId = h.id, targetId = h.id, dmg = 0, crit = false }
+				end
+			end
+		end
+		-- 이번 수의 모든 이벤트에 양 팀 남은 체력을 찍어 HP 바가 한 수마다 따라온다
+		for se = actStart, #events do
+			events[se].aHp = math.floor(totalOf(aSide)); events[se].bHp = math.floor(totalOf(bSide))
+			events[se].aMax = aSide.maxHp; events[se].bMax = bSide.maxHp
+		end
+	end
+	local aRatio = totalOf(aSide) / math.max(1, aSide.maxHp)
+	local bRatio = totalOf(bSide) / math.max(1, bSide.maxHp)
+	local winner
+	if aliveOf(bSide) == 0 and aliveOf(aSide) > 0 then winner = "a"
+	elseif aliveOf(aSide) == 0 and aliveOf(bSide) > 0 then winner = "b"
+	elseif aRatio > bRatio + 1e-9 then winner = "a"
+	elseif bRatio > aRatio + 1e-9 then winner = "b"
+	else winner = aSide.power >= bSide.power and "a" or "b" end
+	events[#events + 1] = { kind = "end", side = winner, winner = winner,
+		aHp = math.floor(totalOf(aSide)), bHp = math.floor(totalOf(bSide)),
+		aMax = aSide.maxHp, bMax = bSide.maxHp }
+	return {
+		win = winner == "a", winner = winner, events = events, actions = actions,
+		aHp = math.floor(totalOf(aSide)), bHp = math.floor(totalOf(bSide)),
+		aMax = math.floor(aSide.maxHp), bMax = math.floor(bSide.maxHp),
+		aPower = aSide.power, bPower = bSide.power,
+	}
+end
+
+-- ---------------------------------------------------------------- 보상 · 전적
+function Shared.arenaRewards(win, roll)
+	local r = math.max(0, math.min(0.999, tonumber(roll) or 0.5))
+	local A = Shared.ARENA
+	if win then
+		return {
+			points = A.WIN_MIN + math.floor(r * (A.WIN_MAX - A.WIN_MIN + 1)),
+			jade = A.JADE_MIN + math.floor(r * (A.JADE_MAX - A.JADE_MIN + 1)),
+			gold = A.GOLD_WIN_MIN + math.floor(r * (A.GOLD_WIN_MAX - A.GOLD_WIN_MIN + 1)),
+		}
+	end
+	return { points = -A.LOSS, jade = 0, gold = A.GOLD_LOSS_MIN + math.floor(r * (A.GOLD_LOSS_MAX - A.GOLD_LOSS_MIN + 1)) }
+end
+
+-- record = { points, wins, losses } 를 직접 갱신하고 등급 변화를 돌려준다
+function Shared.arenaApplyRecord(record, win, reward)
+	record.points = math.max(0, tonumber(record.points) or 0)
+	record.wins = tonumber(record.wins) or 0
+	record.losses = tonumber(record.losses) or 0
+	local before = Shared.arenaTierIndex(record.points)
+	if win then
+		record.points = record.points + math.max(1, tonumber(reward and reward.points) or Shared.ARENA.WIN_MIN)
+		record.wins = record.wins + 1
+	else
+		record.points = math.max(0, record.points - Shared.ARENA.LOSS)
+		record.losses = record.losses + 1
+	end
+	local after = Shared.arenaTierIndex(record.points)
+	return { tierBefore = before, tierAfter = after, up = after > before, points = record.points }
+end
+
+-- ---------------------------------------------------------------- 조선 라이벌 프리셋
+-- on Roblox: 접속 중인 다른 플레이어 · 저장된 전적 스냅샷이 먼저 오고, 모자라면 이 프리셋으로 채운다.
+Shared.ARENA_RIVALS = {
+	{ id = "kim_dolsoe", ko = "김돌쇠", en = "Dolsoe Kim", titleKo = "훈련병", titleEn = "Trainee", icon = "🥋", rank = 0, points = 0,
+		deck = { "h_militia", "h_archer" },
+		gear = {},
+		tauntKo = "어디 한 번 붙어 보자고!", tauntEn = "Come on, let's trade blows!" },
+	{ id = "park_manbok", ko = "박만복", en = "Manbok Park", titleKo = "수문장", titleEn = "Gatekeeper", icon = "🗡️", rank = 1, points = 320,
+		deck = { "h_spear", "h_shaman", "h_ranger", "h_gyebaek" },
+		gear = { weapon = "jade_bow", hat = "warrior_helm", cape = "crimson_cape" },
+		tauntKo = "이 문은 내가 지킨다.", tauntEn = "This gate is mine to hold." },
+	{ id = "lee_cheonyong", ko = "이천용", en = "Cheonyong Lee", titleKo = "금위군", titleEn = "Royal Guard", icon = "🛡️", rank = 2, points = 900,
+		deck = { "h_gunner", "h_hwacha", "h_guard", "h_eulji" },
+		gear = { weapon = "lightning_spear", hat = "winged_royal_cap", cape = "crimson_cape", aura = "jade_charm" },
+		tauntKo = "금위군의 창끝을 피할 수 있겠나.", tauntEn = "Can you dodge a royal spear?" },
+	{ id = "choi_yeong", ko = "최영", en = "General Choi Yeong", titleKo = "대장군", titleEn = "Grand General", icon = "⚔️", rank = 3, points = 1800,
+		deck = { "h_dragon", "h_goldhwacha", "h_gyebaek", "h_heojun" },
+		gear = { weapon = "dragon_flame_sword", hat = "gwangmu_crown", cape = "silk_robe", aura = "white_tiger_aura" },
+		tauntKo = "늙은 장수라 얕보지 마라.", tauntEn = "Do not mistake age for weakness." },
+	{ id = "ha_ryun", ko = "하륜", en = "Minister Ha Ryun", titleKo = "어사대장", titleEn = "Inspector Marshal", icon = "📜", rank = 4, points = 3400,
+		deck = { "h_yisunsin", "h_gangamchan", "h_thunder", "h_heojun" },
+		gear = { weapon = "dragon_flame_sword", hat = "gwangmu_crown", cape = "neon_dragon_cape", aura = "storm_spirit_aura" },
+		tauntKo = "법도로 너를 심문하겠다.", tauntEn = "I will judge you by the law." },
+	{ id = "mu_myeong", ko = "무명 별감", en = "Nameless Inspector", titleKo = "어사대장", titleEn = "Inspector Marshal", icon = "👑", rank = 4, points = 5200,
+		deck = { { id = "h_dragon", g = true }, { id = "h_goldhwacha", g = true }, { id = "h_yisunsin", g = true }, { id = "h_gyebaek", g = true } },
+		gear = { weapon = "dragon_flame_sword", hat = "gwangmu_crown", cape = "neon_dragon_cape", aura = "storm_spirit_aura" },
+		tauntKo = "이름은 필요 없다. 실력만 있으면 된다.", tauntEn = "No name needed. Only skill." },
+}
+
+function Shared.arenaRivalPower(rival)
+	return Shared.arenaPower(rival.deck, nil, rival.gear, rival.rank)
+end
+
+-- 플레이어 전투력에 가장 가까운 상대 n명 (전투력 낮은 순서로 정렬해 돌려준다)
+function Shared.arenaNearestRivals(playerPower, n)
+	n = n or Shared.ARENA.OPPONENTS
+	local pool = {}
+	for _, r in ipairs(Shared.ARENA_RIVALS) do pool[#pool + 1] = r end
+	table.sort(pool, function(a, b)
+		local da = math.abs(Shared.arenaRivalPower(a) - playerPower)
+		local db = math.abs(Shared.arenaRivalPower(b) - playerPower)
+		if da == db then return a.id < b.id end
+		return da < db
+	end)
+	local out = {}
+	for i = 1, math.min(n, #pool) do out[#out + 1] = pool[i] end
+	table.sort(out, function(a, b) return Shared.arenaRivalPower(a) < Shared.arenaRivalPower(b) end)
+	return out
+end
+
+-- ---------------------------------------------------------------- V7 연출 문구 (서버·클라이언트 공용)
+function Shared.arenaHeroName(id, lang)
+	local h = Shared.HERO_BY_ID[id]
+	if not h then return tostring(id) end
+	return (lang == "en" and h.en) or h.ko
+end
+
+-- 대결 이벤트 1건 → 한 줄 문장 (KO/EN 모두 같은 구조)
+function Shared.arenaEventText(event, lang)
+	if type(event) ~= "table" then return "" end
+	local hero = Shared.arenaHeroName(event.heroId, lang)
+	local target = Shared.arenaHeroName(event.targetId, lang)
+	local kind = event.kind
+	if kind == "heal" then
+		return (lang == "en") and ("%s · %s +%d"):format(hero, Shared.heroSkillName(event.heroId, "en") ~= "" and Shared.heroSkillName(event.heroId, "en") or "Heal", event.dmg or 0)
+			or ("%s · %s +%d"):format(hero, Shared.heroSkillName(event.heroId, "ko") ~= "" and Shared.heroSkillName(event.heroId, "ko") or "회복", event.dmg or 0)
+	end
+	if kind == "down" then
+		return (lang == "en") and ("%s is down!"):format(hero) or ("%s 쓰러짐!"):format(hero)
+	end
+	if kind == "end" then
+		return ""
+	end
+	local dmg = event.dmg or 0
+	local skillName = event.skill and Shared.heroSkillName(event.heroId, lang) or ""
+	local head = (skillName ~= "") and (hero .. " · " .. skillName) or hero
+	local crit = event.crit and ((lang == "en") and " CRIT" or " 치명타") or ""
+	return ("%s → %s %d%s"):format(head, target, dmg, crit)
+end
+
+-- V7 HUD 문구
+kv("lobby.tabArena", "결투장", "Arena")
+kv("arena.title", "1v1 결투장", "1v1 Arena")
+kv("arena.sub", "전투력으로 상대를 고르고 1대1 대결을 벌이세요", "Pick a rival by combat power and fight a 1v1 duel")
+kv("arena.power", "전투력 %d", "Combat Power %d")
+kv("arena.tier", "%s · %d점", "%s · %d pts")
+kv("arena.next", "다음 %s까지 %d점", "%d pts to %s")
+kv("arena.maxTier", "최고 등급 달성", "Top tier reached")
+kv("arena.record", "%d승 %d패", "%dW %dL")
+kv("arena.opponents", "도전 상대", "CHALLENGERS")
+kv("arena.challenge", "도전", "Battle")
+kv("arena.reward", "승리 시 점수 +%d~%d · 옥패 +%d~%d", "Win: +%d~%d pts · +%d~%d jade")
+kv("arena.you", "나", "You")
+kv("arena.duelTitle", "%s vs %s", "%s vs %s")
+kv("arena.win", "승리!", "VICTORY!")
+kv("arena.lose", "패배", "DEFEAT")
+kv("arena.gainWin", "점수 +%d · 옥패 +%d · 금전 +%d", "+%d pts · +%d jade · +%d gold")
+kv("arena.gainLose", "점수 -%d · 금전 +%d", "-%d pts · +%d gold")
+kv("arena.tierUp", "등급 상승! %s", "TIER UP! %s")
+kv("arena.again", "다시 도전", "Fight again")
+kv("arena.back", "상대 목록", "Back to list")
+kv("arena.close", "닫기", "Close")
+kv("arena.loading", "상대를 찾는 중", "Finding rivals")
+kv("arena.live", "접속 중", "Live")
+kv("arena.snapshot", "저장된 전적", "Saved record")
+kv("arena.rival", "조선 라이벌", "Joseon rival")
+kv("arena.log", "대결 기록", "Battle log")
+kv("arena.round", "%d수", "Action %d")
+kv("arena.empty", "상대가 없습니다", "No rivals available")
+
+-- V7: 서버가 보내는 한국어 문장 → 영어 (결투장)
+local V7_PHRASES = {
+	-- 긴 문장을 먼저 (짧은 조각이 문장 안을 먼저 바꾸지 않게)
+	{ "결투 승리! 점수 +", "Duel won! +" },
+	{ "결투 패배 · 점수 -", "Duel lost · -" },
+	{ "· 점수 -", "· -" },
+	{ "· 금전 +", "· Gold +" },
+	{ "· 옥패 +", "· Jade +" },
+	{ "결투장 등급 상승!", "Arena tier up!" },
+	{ "결투장", "Arena" },
+	{ "결투 승리!", "Duel won!" },
+	{ "결투 패배", "Duel lost" },
+	{ "훈련병", "Trainee" },
+	{ "수문장", "Gatekeeper" },
+	{ "금위군", "Royal Guard" },
+	{ "대장군", "Grand General" },
+	{ "어사대장", "Inspector Marshal" },
+	{ "김돌쇠", "Dolsoe Kim" },
+	{ "박만복", "Manbok Park" },
+	{ "이천용", "Cheonyong Lee" },
+	{ "최영", "General Choi Yeong" },
+	{ "하륜", "Minister Ha Ryun" },
+	{ "무명 별감", "Nameless Inspector" },
+	{ "어디 한 번 붙어 보자고!", "Come on, let's trade blows!" },
+	{ "이 문은 내가 지킨다.", "This gate is mine to hold." },
+	{ "금위군의 창끝을 피할 수 있겠나.", "Can you dodge a royal spear?" },
+	{ "늙은 장수라 얕보지 마라.", "Do not mistake age for weakness." },
+	{ "법도로 너를 심문하겠다.", "I will judge you by the law." },
+	{ "이름은 필요 없다. 실력만 있으면 된다.", "No name needed. Only skill." },
+}
+for _, pair in ipairs(V7_PHRASES) do
 	table.insert(Shared.PHRASES, pair)
 end
 

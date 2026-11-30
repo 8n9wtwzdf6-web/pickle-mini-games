@@ -909,7 +909,13 @@ Shared.GAMEPASSES.GameSpeed2x = {
 	id = 0, icon = "⏩", name = "전투 2배속", nameEn = "Battle 2x Speed",
 	desc = "전투 속도 2배 (영구)", descEn = "2x battle speed (permanent)",
 }
-Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon", "GameSpeed2x" }
+Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon", "GameSpeed2x", "GoldenSlot" }
+
+-- V8: 황금 패스 — 덱 5번째 황금 칸 해금 (영구)
+Shared.GAMEPASSES.GoldenSlot = {
+	id = 0, icon = "🌟", name = "황금 패스", nameEn = "Golden Pass",
+	desc = "덱 5번째 황금 칸 해금 (영구)", descEn = "Unlocks the 5th golden deck slot (permanent)",
+}
 
 -- ---------------------------------------------------------------- 영웅 카드 (영구 수집)
 Shared.HEROES = {
@@ -1073,6 +1079,7 @@ Shared.GEAR = {
 	{ id = "jade_bow", slot = "weapon", rarity = "rare", icon = "🏹", model = "bow", atk = 18, rng = 8, ko = "옥 궁", en = "Jade Bow" },
 	{ id = "lightning_spear", slot = "weapon", rarity = "epic", icon = "⚡", model = "spear", atk = 34, spd = 6, ko = "뇌전 창", en = "Lightning Spear" },
 	{ id = "dragon_flame_sword", slot = "weapon", rarity = "mythic", icon = "🔥", model = "blade", atk = 85, crit = 10, ko = "용염검", en = "Dragon Flame Sword" },
+	{ id = "joseon_blade", slot = "weapon", rarity = "legendary", icon = "🗡️", model = "sword", atk = 62, crit = 8, ko = "조선 명검", en = "Joseon Master Blade" },
 	{ id = "bamboo_hat", slot = "hat", rarity = "common", icon = "🎋", model = "bamboo", rng = 6, ko = "죽립", en = "Bamboo Hat" },
 	{ id = "warrior_helm", slot = "hat", rarity = "rare", icon = "🪖", model = "helm", atk = 8, rng = 8, ko = "무사 투구", en = "Warrior Helm" },
 	{ id = "winged_royal_cap", slot = "hat", rarity = "epic", icon = "🪶", model = "wingcap", rng = 18, spd = 4, ko = "익선관", en = "Winged Royal Cap" },
@@ -1080,6 +1087,8 @@ Shared.GEAR = {
 	{ id = "crimson_cape", slot = "cape", rarity = "rare", icon = "🧣", model = "cape", atk = 10, ko = "진홍 망토", en = "Crimson Cape" },
 	{ id = "silk_robe", slot = "cape", rarity = "epic", icon = "🥻", model = "robe", spd = 12, ko = "비단 도포", en = "Silk Robe" },
 	{ id = "neon_dragon_cape", slot = "cape", rarity = "mythic", icon = "🐉", model = "dragoncape", rng = 25, atk = 20, ko = "네온 용 망토", en = "Neon Dragon Cape" },
+	{ id = "turtle_flag", slot = "cape", rarity = "legendary", icon = "⚓", model = "dragoncape", atk = 28, rng = 12, ko = "거북선 깃발", en = "Turtle Ship Flag" },
+	{ id = "yongpo_robe", slot = "cape", rarity = "mythic", icon = "🟡", model = "robe", atk = 30, spd = 15, crit = 6, ko = "용포 도포", en = "Dragon Robe" },
 	{ id = "jade_charm", slot = "aura", rarity = "rare", icon = "🔮", model = "charm", crit = 8, ko = "옥 부적", en = "Jade Charm" },
 	{ id = "white_tiger_aura", slot = "aura", rarity = "epic", icon = "🐯", model = "tigeraura", atk = 15, crit = 6, ko = "백호 오라", en = "White Tiger Aura" },
 	{ id = "jade_dragon_aura", slot = "aura", rarity = "legendary", icon = "💠", model = "jadeaura", spd = 30, ko = "청룡 오라", en = "Jade Dragon Aura" },
@@ -1170,15 +1179,21 @@ Shared.HERO_SKILLS = {
 		descKo = "어좌 회복 + 아군 공속 증가", descEn = "Heal throne + ally attack speed" },
 	hwangsan = { id = "hwangsan", cd = 11, icon = "🩸", ko = "황산벌 결사", en = "Final Charge",
 		descKo = "단일 강타 치명타", descEn = "Massive critical cleave" },
+	hunmin = { id = "hunmin", cd = 16, icon = "📜", ko = "훈민정음 어명", en = "Hunminjeongeum Edict",
+		descKo = "전장 2초 기절 + 아군 훈속·경험치 +40%", descEn = "Field-wide 2s stun + ally attack speed & EXP +40%" },
+	hwarang = { id = "hwarang", cd = 12, icon = "🗡️", ko = "화랑 통일검", en = "Hwarang Unification Blade",
+		descKo = "난무 검격 5연타 + 아군 치명타 +20%", descEn = "Five-hit sword storm + ally crit rate +20%" },
+	tangeum = { id = "tangeum", cd = 9, icon = "🐎", ko = "탄금대 기병돌격", en = "Tangeum Cavalry Charge",
+		descKo = "직선 돌격 + 출혈 (쿨이 가장 짧다)", descEn = "Line charge + bleed (shortest cooldown)" },
 }
 
 -- 위인 5인 — 덱에 넣으면 전장에서 전용 스킬을 자동으로 쓴다
 local GREAT_FIGURES = {
-	{ id = "h_yisunsin", tier = "legendary", unitKind = "geumwi", icon = "⚓", mul = 1.80, skill = "crane", ko = "이순신", en = "Admiral Yi Sun-sin" },
-	{ id = "h_gangamchan", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.74, skill = "gwijoo", ko = "강감찬", en = "Gen. Gang Gam-chan" },
-	{ id = "h_eulji", tier = "epic", unitKind = "changbyeong", icon = "🌊", mul = 1.40, skill = "salsu", ko = "을지문덕", en = "Gen. Eulji Mundeok" },
-	{ id = "h_heojun", tier = "epic", unitKind = "uibyeong", icon = "🌿", mul = 1.34, skill = "elixir", ko = "허준", en = "Royal Physician Heo Jun" },
-	{ id = "h_gyebaek", tier = "rare", unitKind = "changbyeong", icon = "🩸", mul = 1.30, skill = "hwangsan", ko = "계백", en = "Gen. Gyebaek" },
+	{ id = "h_yisunsin", tier = "mythic", unitKind = "geumwi", icon = "⚓", mul = 2.05, skill = "crane", ko = "이순신", en = "Admiral Yi Sun-sin" },
+	{ id = "h_gangamchan", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.66, skill = "gwijoo", ko = "강감찬", en = "Gen. Gang Gam-chan" },
+	{ id = "h_eulji", tier = "legendary", unitKind = "changbyeong", icon = "🌊", mul = 1.62, skill = "salsu", ko = "을지문덕", en = "Gen. Eulji Mundeok" },
+	{ id = "h_heojun", tier = "epic", unitKind = "uibyeong", icon = "🌿", mul = 1.40, skill = "elixir", ko = "허준", en = "Royal Physician Heo Jun" },
+	{ id = "h_gyebaek", tier = "epic", unitKind = "changbyeong", icon = "🩸", mul = 1.38, skill = "hwangsan", ko = "계백", en = "Gen. Gyebaek" },
 }
 for _, hero in ipairs(GREAT_FIGURES) do
 	if not Shared.HERO_BY_ID[hero.id] then
@@ -1209,7 +1224,9 @@ end
 -- 장비 코드: GEAR2026 (장비 3종 + 옥패·금전)
 Shared.CODES.GEAR2026 = { jade = 100, gold = 500, gear = { "jade_bow", "crimson_cape", "jade_charm" },
 	ko = "장비 하사품", en = "Gear Grant" }
-Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING", "GEAR2026" }
+-- V8: 황금 5번째 덱 칸 (덱 5번째 칸 해금)
+Shared.CODES.HERO5 = { jade = 150, gold = 800, slot5 = true, ko = "황금 다섯째 칸", en = "Golden Fifth Slot" }
+Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING", "GEAR2026", "HERO5" }
 
 -- V6 HUD 문구
 kv("lobby.tabGear", "장비", "Gear")
@@ -1327,7 +1344,7 @@ function Shared.arenaPower(deck, cards, equipped, rank)
 	local power = Shared.ARENA.BASE_POWER
 	cards = cards or {}
 	if type(deck) == "table" then
-		for i = 1, math.min(#deck, Shared.DECK_SLOTS or 4) do
+		for i = 1, math.min(#deck, Shared.DECK_SLOT_MAX or 5) do
 			local entry = deck[i]
 			local id = type(entry) == "table" and entry.id or entry
 			local golden = type(entry) == "table" and entry.g or (cards[id] and cards[id].g) or false
@@ -1348,8 +1365,10 @@ function Shared.arenaSide(deck, cards, equipped, rank, name)
 	cards = cards or {}
 	local heroes = {}
 	local sumMul = 0
+	local syn = Shared.synBonus and Shared.synBonus(deck) or { atk = 1, cd = 1, crit = 0, critDmg = 1, boss = 1, heal = 0 }
+	local ex = Shared.exclusiveBonus and Shared.exclusiveBonus(deck, equipped) or { crit = 0, heal = 0, craneAoe = 1, chain = 0, stun = 0, buffDur = 1 }
 	if type(deck) == "table" then
-		for i = 1, math.min(#deck, Shared.DECK_SLOTS or 4) do
+		for i = 1, math.min(#deck, Shared.DECK_SLOT_MAX or 5) do
 			local entry = deck[i]
 			local id = type(entry) == "table" and entry.id or entry
 			local golden = type(entry) == "table" and entry.g or (cards[id] and cards[id].g) or false
@@ -1372,7 +1391,7 @@ function Shared.arenaSide(deck, cards, equipped, rank, name)
 	local power = Shared.arenaPower(deck, cards, equipped, rank)
 	local totals = Shared.gearStatTotals(equipped)
 	local teamHp = Shared.ARENA.BASE_HP + power * Shared.ARENA.HP_PER_POWER
-	local teamAtk = Shared.ARENA.BASE_ATK + power * Shared.ARENA.ATK_PER_POWER
+	local teamAtk = (Shared.ARENA.BASE_ATK + power * Shared.ARENA.ATK_PER_POWER) * (syn.atk or 1)
 	local spd = 10 + (totals.spd or 0) / 6
 	local per = {}
 	for _, h in ipairs(heroes) do
@@ -1387,7 +1406,9 @@ function Shared.arenaSide(deck, cards, equipped, rank, name)
 	return {
 		name = name or "?", power = power, heroes = per,
 		maxHp = teamHp, hp = teamHp,
-		crit = Shared.ARENA.CRIT_BASE + (totals.crit or 0) / 100,
+		crit = Shared.ARENA.CRIT_BASE + (totals.crit or 0) / 100 + (syn.crit or 0) + (ex.crit or 0),
+		critMult = Shared.ARENA.CRIT_MULT * (syn.critDmg or 1),
+		cdMul = syn.cd or 1, buffAtk = 1, syn = syn, ex = ex,
 		spd = spd,
 	}
 end
@@ -1403,7 +1424,7 @@ local function arenaRng(seed)
 	end
 end
 
-local SKILL_ACTIONS = { crane = 3, gwijoo = 3, salsu = 3, elixir = 3, hwangsan = 2 }
+local SKILL_ACTIONS = { crane = 3, gwijoo = 3, salsu = 3, elixir = 3, hwangsan = 2, hunmin = 3, hwarang = 2, tangeum = 2 }
 
 local function aliveOf(side)
 	local n = 0
@@ -1436,9 +1457,10 @@ end
 
 local function hit(side, hero, target, mult, kind, skill, rnd, critMult, events)
 	if not target or target.hp <= 0 then return end
-	local dmg = hero.atk * mult * (0.88 + 0.24 * rnd())
+	local dmg = hero.atk * mult * (side.buffAtk or 1) * (0.88 + 0.24 * rnd())
 	local crit = false
-	if rnd() < (side.crit or 0) then crit = true; dmg = dmg * critMult end
+	if rnd() < (side.crit or 0) then crit = true; dmg = dmg * (side.critMult or critMult) end
+	if side.ex and side.ex.boss then dmg = dmg * (1 + side.ex.boss * 0.5) end
 	local before = target.hp
 	target.hp = math.max(0, target.hp - dmg)
 	events[#events + 1] = {
@@ -1474,12 +1496,13 @@ function Shared.arenaDuel(aSide, bSide, seed)
 		local foe = actorSide == aSide and bSide or aSide
 		local ndx = { a = aSide, b = bSide }
 		if actor.skill and actor.skillCd <= 0 and SKILL_ACTIONS[actor.skill] then
-			actor.skillCd = SKILL_ACTIONS[actor.skill]
+			actor.skillCd = math.floor(SKILL_ACTIONS[actor.skill] * (actorSide.cdMul or 1) + 0.5)
 			local sk = actor.skill
 			if sk == "elixir" then
+				local healMul = 0.28 * (1 + (actorSide.ex and actorSide.ex.heal or 0) + ((actorSide.syn and actorSide.syn.heal or 0) > 0 and 0.2 or 0))
 				for _, ally in ipairs(actorSide.heroes) do
 					if ally.hp > 0 then
-						local heal = math.min(ally.maxHp - ally.hp, ally.maxHp * 0.28)
+						local heal = math.min(ally.maxHp - ally.hp, ally.maxHp * healMul)
 						ally.hp = ally.hp + heal
 						if heal > 0 then
 							events[#events + 1] = { kind = "heal", side = actorSide.tag, heroId = actor.id, skill = sk,
@@ -1489,16 +1512,46 @@ function Shared.arenaDuel(aSide, bSide, seed)
 					end
 				end
 			elseif sk == "crane" then
-				for _, tgt in ipairs(foe.heroes) do hit(actorSide, actor, tgt, 0.78, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+				local craneMult = 0.78 * (actorSide.ex and actorSide.ex.craneAoe or 1)
+				for _, tgt in ipairs(foe.heroes) do hit(actorSide, actor, tgt, craneMult, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
 			elseif sk == "salsu" then
 				for _, tgt in ipairs(foe.heroes) do
 					hit(actorSide, actor, tgt, 0.62, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
 					tgt.nextAt = tgt.nextAt + 14   -- 둔화
 				end
 			elseif sk == "gwijoo" then
-				for _ = 1, 2 do hit(actorSide, actor, pickTarget(foe, rnd), 1.05, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+				local hits = 2 + (actorSide.ex and actorSide.ex.chain or 0)
+				for _ = 1, hits do hit(actorSide, actor, pickTarget(foe, rnd), 1.05, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
 			elseif sk == "hwangsan" then
-				hit(actorSide, actor, pickTarget(foe, rnd), 2.3, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+				hit(actorSide, actor, pickTarget(foe, rnd), 2.3 * (1 + (actorSide.ex and actorSide.ex.boss or 0)), "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+			elseif sk == "hunmin" then
+				local stunT = 24 + (actorSide.ex and actorSide.ex.stun or 0) * 8
+				for _, tgt in ipairs(foe.heroes) do
+					if tgt.hp > 0 then
+						hit(actorSide, actor, tgt, 0.7, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+						tgt.nextAt = tgt.nextAt + stunT
+					end
+				end
+				actorSide.buffAtk = 1 + 0.4 * (actorSide.ex and actorSide.ex.buffDur or 1)
+				for _, ally in ipairs(actorSide.heroes) do
+					if ally.hp > 0 then ally.nextAt = math.max(0, ally.nextAt - 10) end
+				end
+			elseif sk == "hwarang" then
+				for _ = 1, 5 do hit(actorSide, actor, pickTarget(foe, rnd), 0.55, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+				actorSide.crit = math.min(0.85, (actorSide.crit or 0) + 0.20)
+			elseif sk == "tangeum" then
+				local tb = pickTarget(foe, rnd)
+				hit(actorSide, actor, tb, 1.45, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+				if tb and tb.hp > 0 then
+					local bleed = math.floor(tb.maxHp * 0.06)
+					tb.hp = math.max(0, tb.hp - bleed)
+					events[#events + 1] = { kind = "skill", side = actorSide.tag, heroId = actor.id, skill = sk,
+						targetId = tb.id, dmg = bleed, crit = false, hp = math.floor(tb.hp), maxHp = math.floor(tb.maxHp),
+						killed = tb.hp <= 0 or false }
+				end
+				for _, tgt in ipairs(foe.heroes) do
+					if tgt.hp > 0 and tgt ~= tb then tgt.nextAt = tgt.nextAt + 6 end
+				end
 			end
 		else
 			hit(actorSide, actor, pickTarget(foe, rnd), 1.0, "attack", nil, rnd, Shared.ARENA.CRIT_MULT, events)
@@ -1710,6 +1763,306 @@ local V7_PHRASES = {
 	{ "이름은 필요 없다. 실력만 있으면 된다.", "No name needed. Only skill." },
 }
 for _, pair in ipairs(V7_PHRASES) do
+	table.insert(Shared.PHRASES, pair)
+end
+
+-- ================================================================ V8 : 위인 8인 · 인연 시너지 · 황금 5번째 칸 · 전용 장비 매칭 · 각성
+-- 사파리판(palace-world/index.html)의 HERO_SYNERGIES / EXCLUSIVE_GEAR / AWAKEN 과 같은 표를 쓴다.
+Shared.VERSION = "8.0"
+Shared.DECK_SLOT_BASE = 4
+Shared.DECK_SLOT_MAX = 5
+Shared.SLOT5 = { code = "HERO5", milestone = 50, jade = 150, gold = 800 }
+
+-- ---------------------------------------------------------------- 위인 3인 추가 (신화 2 · 전설 3 · 영웅 3)
+local V8_FIGHTERS = {
+	{ id = "h_sejong", tier = "mythic", unitKind = "hwacha", icon = "📜", mul = 1.98, skill = "hunmin",
+		ko = "세종대왕", en = "King Sejong the Great",
+		qKo = "백성이 쉽게 읽고 쓰도록 하라.", qEn = "Let my people read and write with ease." },
+	{ id = "h_kimyusin", tier = "legendary", unitKind = "geumwi", icon = "🗡️", mul = 1.60, skill = "hwarang",
+		ko = "김유신", en = "Gen. Kim Yu-sin",
+		qKo = "화랑의 검은 삼국을 하나로.", qEn = "The Hwarang blade unites the three realms." },
+	{ id = "h_shinlip", tier = "epic", unitKind = "posu", icon = "🐎", mul = 1.36, skill = "tangeum",
+		ko = "신립", en = "Gen. Shin Rip",
+		qKo = "탄금대에서 기병이 달린다.", qEn = "The cavalry charges at Tangeum." },
+}
+for _, hero in ipairs(V8_FIGHTERS) do
+	if not Shared.HERO_BY_ID[hero.id] then
+		table.insert(Shared.HEROES, hero)
+		Shared.HERO_BY_ID[hero.id] = hero
+	end
+end
+Shared.V8_FIGHTERS = V8_FIGHTERS
+
+-- 위인 명언 (소환 컷신)
+Shared.HERO_QUOTES = {
+	h_yisunsin = { ko = "필사즉생 필생즉사!", en = "Fight to die, and you shall live." },
+	h_sejong = { ko = "백성이 쉽게 읽고 쓰도록 하라.", en = "Let my people read and write with ease." },
+	h_eulji = { ko = "살수에서 강물이 적을 삼켰다.", en = "The Salsu river swallowed the enemy." },
+	h_gangamchan = { ko = "귀주에서 천둥이 내리친다.", en = "Thunder falls at Gwijoo." },
+	h_kimyusin = { ko = "화랑의 검은 삼국을 하나로.", en = "The Hwarang blade unites the three realms." },
+	h_heojun = { ko = "약 한 첩에 목숨을 살린다.", en = "One dose revives a life." },
+	h_gyebaek = { ko = "한 사람이 천 명을 당해낼 수 있다.", en = "One man can hold a thousand." },
+	h_shinlip = { ko = "탄금대에서 기병이 달린다.", en = "The cavalry charges at Tangeum." },
+}
+
+function Shared.heroQuote(heroId, lang)
+	local q = Shared.HERO_QUOTES[heroId]
+	if not q then return "" end
+	return (lang == "en" and q.en) or q.ko
+end
+
+function Shared.heroTierName(tier, lang)
+	local map = { epic = { ko = "영웅", en = "Epic" }, legendary = { ko = "전설", en = "Legendary" }, mythic = { ko = "신화", en = "Mythic" } }
+	local t = map[tier] or map.epic
+	return (lang == "en" and t.en) or t.ko
+end
+
+-- ---------------------------------------------------------------- 황금 5번째 덱 칸
+function Shared.deckSlotCount(pd)
+	return (pd and pd.slot5) and Shared.DECK_SLOT_MAX or Shared.DECK_SLOT_BASE
+end
+
+-- 칸을 열고 true (이미 열려 있으면 false)
+function Shared.unlockSlot5(pd, source)
+	if not pd then return false end
+	if pd.slot5 then return false end
+	pd.slot5 = true
+	pd.slot5Source = tostring(source or "manual")
+	return true
+end
+
+-- 50웨이브 달성 시 자동 해금 (02 웨이브 클리어에서 호출)
+function Shared.checkSlot5Milestone(pd, wave)
+	if not pd or pd.slot5 then return false end
+	if (tonumber(wave) or 0) < Shared.SLOT5.milestone then return false end
+	return Shared.unlockSlot5(pd, "wave " .. tostring(wave))
+end
+
+-- ---------------------------------------------------------------- 인연 시너지 4종
+Shared.HERO_SYNERGIES = {
+	{ id = "savior", icon = "🌊", ko = "구국의 명장", en = "Saviors of the Nation",
+		pair = { "h_yisunsin", "h_eulji" }, atk = 1.25,
+		descKo = "모든 아군 공격력 +25%", descEn = "All allies ATK +25%" },
+	{ id = "genius", icon = "⚡", ko = "천재 병법가", en = "Genius Strategists",
+		pair = { "h_gangamchan", "h_kimyusin" }, cd = 0.80, critDmg = 1.30,
+		descKo = "스킬 쿨다운 -20% · 치명타 피해 +30%", descEn = "Skill cooldown -20% · Crit DMG +30%" },
+	{ id = "peace", icon = "👑", ko = "태평성대", en = "Golden Age",
+		pair = { "h_sejong", "h_heojun" }, gold = 1.20, jade = 1.20, heal = 6,
+		descKo = "웨이브 금전·옥패 +20% · 어좌 자동 회복", descEn = "Wave gold & jade +20% · Throne auto-heal" },
+	{ id = "laststand", icon = "🔥", ko = "결사 항전", en = "Last Stand",
+		pair = { "h_gyebaek", "h_shinlip" }, boss = 1.35,
+		descKo = "보스 피해 +35%", descEn = "Boss DMG +35%" },
+}
+
+-- 덱 항목은 문자열 또는 { id = ..., g = true } 모두 받는다
+function Shared.heroIdOf(entry)
+	if type(entry) == "table" then return entry.id end
+	return entry
+end
+
+function Shared.activeSynergies(deck)
+	local ids = {}
+	if type(deck) == "table" then
+		for _, entry in ipairs(deck) do
+			local id = Shared.heroIdOf(entry)
+			if id then ids[id] = true end
+		end
+	end
+	local out = {}
+	for _, syn in ipairs(Shared.HERO_SYNERGIES) do
+		local on = true
+		for _, need in ipairs(syn.pair) do
+			if not ids[need] then on = false; break end
+		end
+		if on then out[#out + 1] = syn end
+	end
+	return out
+end
+
+function Shared.synBonus(deck)
+	local b = { atk = 1, cd = 1, crit = 0, critDmg = 1, gold = 1, jade = 1, boss = 1, heal = 0, count = 0 }
+	for _, syn in ipairs(Shared.activeSynergies(deck)) do
+		b.count = b.count + 1
+		if syn.atk then b.atk = b.atk * syn.atk end
+		if syn.cd then b.cd = b.cd * syn.cd end
+		if syn.crit then b.crit = b.crit + syn.crit end
+		if syn.critDmg then b.critDmg = b.critDmg * syn.critDmg end
+		if syn.gold then b.gold = b.gold * syn.gold end
+		if syn.jade then b.jade = b.jade * syn.jade end
+		if syn.boss then b.boss = b.boss * syn.boss end
+		if syn.heal then b.heal = b.heal + syn.heal end
+	end
+	return b
+end
+
+function Shared.synergyList(deck, lang)
+	local active = {}
+	for _, syn in ipairs(Shared.activeSynergies(deck)) do active[syn.id] = true end
+	local out = {}
+	for _, syn in ipairs(Shared.HERO_SYNERGIES) do
+		out[#out + 1] = {
+			id = syn.id, icon = syn.icon, on = active[syn.id] or false,
+			name = (lang == "en" and syn.en) or syn.ko,
+			desc = (lang == "en" and syn.descEn) or syn.descKo,
+			pair = syn.pair,
+		}
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- 전용 장비 매칭 5종
+Shared.EXCLUSIVE_GEAR = {
+	{ id = "yisunsin", heroes = { "h_yisunsin" }, gear = { "dragon_flame_sword", "turtle_flag" },
+		icon = "⚓", craneAoe = 1.40, burn = 2,
+		ko = "학익진 포격 범위 +40% · 화상 2배", en = "Crane blast AoE +40% · 2x burn" },
+	{ id = "sejong", heroes = { "h_sejong" }, gear = { "gwangmu_crown", "yongpo_robe" },
+		icon = "📜", stun = 1.5, buffDur = 1.5,
+		ko = "기절 +1.5초 · 버프 지속 +50%", en = "Stun +1.5s · buff duration +50%" },
+	{ id = "storm", heroes = { "h_eulji", "h_gangamchan" }, gear = { "lightning_spear", "jade_dragon_aura" },
+		icon = "🌩️", chain = 3,
+		ko = "연쇄 번개 +3기", en = "Chain lightning +3 targets" },
+	{ id = "blade", heroes = { "h_kimyusin", "h_gyebaek" }, gear = { "joseon_blade", "white_tiger_aura" },
+		icon = "🗡️", crit = 0.15, boss = 0.30,
+		ko = "치명타 +15% · 보스·결정타 피해 +30%", en = "Crit +15% · boss & decisive DMG +30%" },
+	{ id = "healer", heroes = { "h_heojun" }, gear = { "jade_charm", "silk_robe" },
+		icon = "🌿", heal = 0.50,
+		ko = "회복량 +50%", en = "Heal +50%" },
+}
+
+function Shared.exclusiveMatches(deck, equipped)
+	local ids = {}
+	if type(deck) == "table" then
+		for _, entry in ipairs(deck) do
+			local id = Shared.heroIdOf(entry)
+			if id then ids[id] = true end
+		end
+	end
+	equipped = equipped or {}
+	local out = {}
+	for _, ex in ipairs(Shared.EXCLUSIVE_GEAR) do
+		local heroId, gearId = nil, nil
+		for _, h in ipairs(ex.heroes) do
+			if ids[h] then heroId = h; break end
+		end
+		if heroId then
+			for _, slot in ipairs(Shared.GEAR_SLOTS) do
+				local eq = equipped[slot]
+				for _, g in ipairs(ex.gear) do
+					if eq == g then gearId = g; break end
+				end
+				if gearId then break end
+			end
+		end
+		if heroId and gearId then
+			out[#out + 1] = { id = ex.id, heroId = heroId, gearId = gearId, icon = ex.icon, ex = ex }
+		end
+	end
+	return out
+end
+
+function Shared.exclusiveBonus(deck, equipped)
+	local b = { craneAoe = 1, burn = 1, stun = 0, buffDur = 1, chain = 0, crit = 0, boss = 0, heal = 0, count = 0 }
+	for _, m in ipairs(Shared.exclusiveMatches(deck, equipped)) do
+		local ex = m.ex
+		b.count = b.count + 1
+		if ex.craneAoe then b.craneAoe = math.max(b.craneAoe, ex.craneAoe) end
+		if ex.burn then b.burn = math.max(b.burn, ex.burn) end
+		if ex.stun then b.stun = b.stun + ex.stun end
+		if ex.buffDur then b.buffDur = math.max(b.buffDur, ex.buffDur) end
+		if ex.chain then b.chain = b.chain + ex.chain end
+		if ex.crit then b.crit = b.crit + ex.crit end
+		if ex.boss then b.boss = b.boss + ex.boss end
+		if ex.heal then b.heal = b.heal + ex.heal end
+	end
+	return b
+end
+
+-- 장비 한 종과 덱의 매칭 여부 (UI ✨ 전용 매칭 배지)
+function Shared.exclusiveBadge(gearId, deck, equipped)
+	for _, m in ipairs(Shared.exclusiveMatches(deck, equipped)) do
+		if m.gearId == gearId then return m end
+	end
+	return nil
+end
+
+function Shared.exclusiveList(deck, equipped, lang)
+	local out = {}
+	for _, m in ipairs(Shared.exclusiveMatches(deck, equipped)) do
+		out[#out + 1] = {
+			id = m.id, heroId = m.heroId, gearId = m.gearId, icon = m.icon,
+			desc = (lang == "en" and m.ex.en) or m.ex.ko,
+		}
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- 병사 각성 (병사 3장 + 옥패 300 → 위인)
+Shared.AWAKEN = { cards = 3, jade = 300 }
+
+function Shared.awakenable(cards)
+	local out = {}
+	cards = cards or {}
+	for _, h in ipairs(Shared.HEROES) do
+		if not h.skill and cards[h.id] then
+			local n = cards[h.id].n or 0
+			out[#out + 1] = { id = h.id, ko = h.ko, en = h.en, icon = h.icon, n = n, ok = n >= Shared.AWAKEN.cards }
+		end
+	end
+	return out
+end
+
+function Shared.awakenPool()
+	local out = {}
+	for _, h in ipairs(Shared.HEROES) do
+		if h.skill and h.tier ~= "mythic" then out[#out + 1] = h end
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- V8 HUD 문구
+kv("slot5.locked", "황금 칸 (잠김)", "Golden slot (locked)")
+kv("slot5.open", "황금 칸 해금!", "Golden slot unlocked!")
+kv("slot5.desc", "코드 HERO5 · 황금 패스 · 50웨이브 달성으로 열립니다", "Open with code HERO5, Golden Pass, or wave 50")
+kv("slot5.unlock", "5번째 황금 칸 해금", "Unlock 5th golden slot")
+kv("syn.title", "인연 시너지", "Hero synergies")
+kv("syn.savior", "구국의 명장", "Saviors of the Nation")
+kv("syn.genius", "천재 병법가", "Genius Strategists")
+kv("syn.peace", "태평성대", "Golden Age")
+kv("syn.laststand", "결사 항전", "Last Stand")
+kv("ex.title", "전용 장비 매칭", "Exclusive relics")
+kv("ex.badge", "전용 매칭", "EXCLUSIVE")
+kv("awaken.title", "병사 각성", "Awakening")
+kv("awaken.desc", "병사 %d장 + 옥패 %d → 무작위 위인", "%d soldier cards + %d jade → a random great figure")
+kv("awaken.ok", "각성! %s", "Awakened! %s")
+kv("awaken.cards", "병사 카드가 부족합니다", "Not enough soldier cards")
+kv("awaken.jade", "옥패가 부족합니다 (각성 300)", "Not enough jade (300 needed)")
+kv("cut.kicker", "위인 강림", "GREAT FIGURE")
+kv("cut.tier", "신화", "Mythic")
+kv("banner.boss", "보스 등장", "BOSS")
+kv("banner.wave", "웨이브", "WAVE")
+kv("banner.jackpot", "잭팟", "JACKPOT")
+kv("banner.rank", "승급", "RANK UP")
+
+-- V8: 서버가 보내는 한국어 문장 → 영어
+local V8_PHRASES = {
+	{ "황금 칸 해금!", "Golden slot unlocked!" },
+	{ "황금 5번째 칸 해금!", "Golden 5th slot unlocked!" },
+	{ "각성!", "Awakened!" },
+	{ "세종대왕", "King Sejong the Great" },
+	{ "김유신", "Gen. Kim Yu-sin" },
+	{ "신립", "Gen. Shin Rip" },
+	{ "훈민정음 어명", "Hunminjeongeum Edict" },
+	{ "화랑 통일검", "Hwarang Unification Blade" },
+	{ "탄금대 기병돌격", "Tangeum Cavalry Charge" },
+	{ "구국의 명장", "Saviors of the Nation" },
+	{ "천재 병법가", "Genius Strategists" },
+	{ "태평성대", "Golden Age" },
+	{ "결사 항전", "Last Stand" },
+	{ "조선 명검", "Joseon Master Blade" },
+	{ "거북선 깃발", "Turtle Ship Flag" },
+	{ "용포 도포", "Dragon Robe" },
+}
+for _, pair in ipairs(V8_PHRASES) do
 	table.insert(Shared.PHRASES, pair)
 end
 

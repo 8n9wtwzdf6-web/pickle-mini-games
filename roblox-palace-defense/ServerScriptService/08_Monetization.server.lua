@@ -166,8 +166,7 @@ local function unlockPass(player, key)
 	if passCache[player.UserId][key] then
 		Core.notify(player, "이미 보유 중인 게임패스입니다", "warn")
 		return false
-	end
-	passCache[player.UserId][key] = true
+	end	passCache[player.UserId][key] = true
 	local pd = Core.getData(player)
 	if pd then
 		pd.passes = pd.passes or {}
@@ -175,6 +174,8 @@ local function unlockPass(player, key)
 		if key == "VIPRoyal" then pd.royalBonus = 0.25 end
 	end
 	if key == "DoubleSpeed" then applyWalkSpeed(player) end
+	-- V8 황금 패스: 덱 5번째 칸 해금
+	if key == "GoldenSlot" and pd then Shared.unlockSlot5(pd, "Golden Pass") end
 	Core.hooks.banner("게임패스 해금!", item.name .. " · " .. item.desc, "rank")
 	Core.notify(player, "게임패스 해금: " .. item.name, "gold")
 	Core.syncPlayer(player)

@@ -952,7 +952,13 @@ Shared.GAMEPASSES.GameSpeed2x = {
 	id = 0, icon = "⏩", name = "전투 2배속", nameEn = "Battle 2x Speed",
 	desc = "전투 속도 2배 (영구)", descEn = "2x battle speed (permanent)",
 }
-Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon", "GameSpeed2x" }
+Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon", "GameSpeed2x", "GoldenSlot" }
+
+-- V8: 황금 패스 — 덱 5번째 황금 칸 해금 (영구)
+Shared.GAMEPASSES.GoldenSlot = {
+	id = 0, icon = "🌟", name = "황금 패스", nameEn = "Golden Pass",
+	desc = "덱 5번째 황금 칸 해금 (영구)", descEn = "Unlocks the 5th golden deck slot (permanent)",
+}
 
 -- ---------------------------------------------------------------- 영웅 카드 (영구 수집)
 Shared.HEROES = {
@@ -1116,6 +1122,7 @@ Shared.GEAR = {
 	{ id = "jade_bow", slot = "weapon", rarity = "rare", icon = "🏹", model = "bow", atk = 18, rng = 8, ko = "옥 궁", en = "Jade Bow" },
 	{ id = "lightning_spear", slot = "weapon", rarity = "epic", icon = "⚡", model = "spear", atk = 34, spd = 6, ko = "뇌전 창", en = "Lightning Spear" },
 	{ id = "dragon_flame_sword", slot = "weapon", rarity = "mythic", icon = "🔥", model = "blade", atk = 85, crit = 10, ko = "용염검", en = "Dragon Flame Sword" },
+	{ id = "joseon_blade", slot = "weapon", rarity = "legendary", icon = "🗡️", model = "sword", atk = 62, crit = 8, ko = "조선 명검", en = "Joseon Master Blade" },
 	{ id = "bamboo_hat", slot = "hat", rarity = "common", icon = "🎋", model = "bamboo", rng = 6, ko = "죽립", en = "Bamboo Hat" },
 	{ id = "warrior_helm", slot = "hat", rarity = "rare", icon = "🪖", model = "helm", atk = 8, rng = 8, ko = "무사 투구", en = "Warrior Helm" },
 	{ id = "winged_royal_cap", slot = "hat", rarity = "epic", icon = "🪶", model = "wingcap", rng = 18, spd = 4, ko = "익선관", en = "Winged Royal Cap" },
@@ -1123,6 +1130,8 @@ Shared.GEAR = {
 	{ id = "crimson_cape", slot = "cape", rarity = "rare", icon = "🧣", model = "cape", atk = 10, ko = "진홍 망토", en = "Crimson Cape" },
 	{ id = "silk_robe", slot = "cape", rarity = "epic", icon = "🥻", model = "robe", spd = 12, ko = "비단 도포", en = "Silk Robe" },
 	{ id = "neon_dragon_cape", slot = "cape", rarity = "mythic", icon = "🐉", model = "dragoncape", rng = 25, atk = 20, ko = "네온 용 망토", en = "Neon Dragon Cape" },
+	{ id = "turtle_flag", slot = "cape", rarity = "legendary", icon = "⚓", model = "dragoncape", atk = 28, rng = 12, ko = "거북선 깃발", en = "Turtle Ship Flag" },
+	{ id = "yongpo_robe", slot = "cape", rarity = "mythic", icon = "🟡", model = "robe", atk = 30, spd = 15, crit = 6, ko = "용포 도포", en = "Dragon Robe" },
 	{ id = "jade_charm", slot = "aura", rarity = "rare", icon = "🔮", model = "charm", crit = 8, ko = "옥 부적", en = "Jade Charm" },
 	{ id = "white_tiger_aura", slot = "aura", rarity = "epic", icon = "🐯", model = "tigeraura", atk = 15, crit = 6, ko = "백호 오라", en = "White Tiger Aura" },
 	{ id = "jade_dragon_aura", slot = "aura", rarity = "legendary", icon = "💠", model = "jadeaura", spd = 30, ko = "청룡 오라", en = "Jade Dragon Aura" },
@@ -1213,15 +1222,21 @@ Shared.HERO_SKILLS = {
 		descKo = "어좌 회복 + 아군 공속 증가", descEn = "Heal throne + ally attack speed" },
 	hwangsan = { id = "hwangsan", cd = 11, icon = "🩸", ko = "황산벌 결사", en = "Final Charge",
 		descKo = "단일 강타 치명타", descEn = "Massive critical cleave" },
+	hunmin = { id = "hunmin", cd = 16, icon = "📜", ko = "훈민정음 어명", en = "Hunminjeongeum Edict",
+		descKo = "전장 2초 기절 + 아군 훈속·경험치 +40%", descEn = "Field-wide 2s stun + ally attack speed & EXP +40%" },
+	hwarang = { id = "hwarang", cd = 12, icon = "🗡️", ko = "화랑 통일검", en = "Hwarang Unification Blade",
+		descKo = "난무 검격 5연타 + 아군 치명타 +20%", descEn = "Five-hit sword storm + ally crit rate +20%" },
+	tangeum = { id = "tangeum", cd = 9, icon = "🐎", ko = "탄금대 기병돌격", en = "Tangeum Cavalry Charge",
+		descKo = "직선 돌격 + 출혈 (쿨이 가장 짧다)", descEn = "Line charge + bleed (shortest cooldown)" },
 }
 
 -- 위인 5인 — 덱에 넣으면 전장에서 전용 스킬을 자동으로 쓴다
 local GREAT_FIGURES = {
-	{ id = "h_yisunsin", tier = "legendary", unitKind = "geumwi", icon = "⚓", mul = 1.80, skill = "crane", ko = "이순신", en = "Admiral Yi Sun-sin" },
-	{ id = "h_gangamchan", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.74, skill = "gwijoo", ko = "강감찬", en = "Gen. Gang Gam-chan" },
-	{ id = "h_eulji", tier = "epic", unitKind = "changbyeong", icon = "🌊", mul = 1.40, skill = "salsu", ko = "을지문덕", en = "Gen. Eulji Mundeok" },
-	{ id = "h_heojun", tier = "epic", unitKind = "uibyeong", icon = "🌿", mul = 1.34, skill = "elixir", ko = "허준", en = "Royal Physician Heo Jun" },
-	{ id = "h_gyebaek", tier = "rare", unitKind = "changbyeong", icon = "🩸", mul = 1.30, skill = "hwangsan", ko = "계백", en = "Gen. Gyebaek" },
+	{ id = "h_yisunsin", tier = "mythic", unitKind = "geumwi", icon = "⚓", mul = 2.05, skill = "crane", ko = "이순신", en = "Admiral Yi Sun-sin" },
+	{ id = "h_gangamchan", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.66, skill = "gwijoo", ko = "강감찬", en = "Gen. Gang Gam-chan" },
+	{ id = "h_eulji", tier = "legendary", unitKind = "changbyeong", icon = "🌊", mul = 1.62, skill = "salsu", ko = "을지문덕", en = "Gen. Eulji Mundeok" },
+	{ id = "h_heojun", tier = "epic", unitKind = "uibyeong", icon = "🌿", mul = 1.40, skill = "elixir", ko = "허준", en = "Royal Physician Heo Jun" },
+	{ id = "h_gyebaek", tier = "epic", unitKind = "changbyeong", icon = "🩸", mul = 1.38, skill = "hwangsan", ko = "계백", en = "Gen. Gyebaek" },
 }
 for _, hero in ipairs(GREAT_FIGURES) do
 	if not Shared.HERO_BY_ID[hero.id] then
@@ -1252,7 +1267,9 @@ end
 -- 장비 코드: GEAR2026 (장비 3종 + 옥패·금전)
 Shared.CODES.GEAR2026 = { jade = 100, gold = 500, gear = { "jade_bow", "crimson_cape", "jade_charm" },
 	ko = "장비 하사품", en = "Gear Grant" }
-Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING", "GEAR2026" }
+-- V8: 황금 5번째 덱 칸 (덱 5번째 칸 해금)
+Shared.CODES.HERO5 = { jade = 150, gold = 800, slot5 = true, ko = "황금 다섯째 칸", en = "Golden Fifth Slot" }
+Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING", "GEAR2026", "HERO5" }
 
 -- V6 HUD 문구
 kv("lobby.tabGear", "장비", "Gear")
@@ -1370,7 +1387,7 @@ function Shared.arenaPower(deck, cards, equipped, rank)
 	local power = Shared.ARENA.BASE_POWER
 	cards = cards or {}
 	if type(deck) == "table" then
-		for i = 1, math.min(#deck, Shared.DECK_SLOTS or 4) do
+		for i = 1, math.min(#deck, Shared.DECK_SLOT_MAX or 5) do
 			local entry = deck[i]
 			local id = type(entry) == "table" and entry.id or entry
 			local golden = type(entry) == "table" and entry.g or (cards[id] and cards[id].g) or false
@@ -1391,8 +1408,10 @@ function Shared.arenaSide(deck, cards, equipped, rank, name)
 	cards = cards or {}
 	local heroes = {}
 	local sumMul = 0
+	local syn = Shared.synBonus and Shared.synBonus(deck) or { atk = 1, cd = 1, crit = 0, critDmg = 1, boss = 1, heal = 0 }
+	local ex = Shared.exclusiveBonus and Shared.exclusiveBonus(deck, equipped) or { crit = 0, heal = 0, craneAoe = 1, chain = 0, stun = 0, buffDur = 1 }
 	if type(deck) == "table" then
-		for i = 1, math.min(#deck, Shared.DECK_SLOTS or 4) do
+		for i = 1, math.min(#deck, Shared.DECK_SLOT_MAX or 5) do
 			local entry = deck[i]
 			local id = type(entry) == "table" and entry.id or entry
 			local golden = type(entry) == "table" and entry.g or (cards[id] and cards[id].g) or false
@@ -1415,7 +1434,7 @@ function Shared.arenaSide(deck, cards, equipped, rank, name)
 	local power = Shared.arenaPower(deck, cards, equipped, rank)
 	local totals = Shared.gearStatTotals(equipped)
 	local teamHp = Shared.ARENA.BASE_HP + power * Shared.ARENA.HP_PER_POWER
-	local teamAtk = Shared.ARENA.BASE_ATK + power * Shared.ARENA.ATK_PER_POWER
+	local teamAtk = (Shared.ARENA.BASE_ATK + power * Shared.ARENA.ATK_PER_POWER) * (syn.atk or 1)
 	local spd = 10 + (totals.spd or 0) / 6
 	local per = {}
 	for _, h in ipairs(heroes) do
@@ -1430,7 +1449,9 @@ function Shared.arenaSide(deck, cards, equipped, rank, name)
 	return {
 		name = name or "?", power = power, heroes = per,
 		maxHp = teamHp, hp = teamHp,
-		crit = Shared.ARENA.CRIT_BASE + (totals.crit or 0) / 100,
+		crit = Shared.ARENA.CRIT_BASE + (totals.crit or 0) / 100 + (syn.crit or 0) + (ex.crit or 0),
+		critMult = Shared.ARENA.CRIT_MULT * (syn.critDmg or 1),
+		cdMul = syn.cd or 1, buffAtk = 1, syn = syn, ex = ex,
 		spd = spd,
 	}
 end
@@ -1446,7 +1467,7 @@ local function arenaRng(seed)
 	end
 end
 
-local SKILL_ACTIONS = { crane = 3, gwijoo = 3, salsu = 3, elixir = 3, hwangsan = 2 }
+local SKILL_ACTIONS = { crane = 3, gwijoo = 3, salsu = 3, elixir = 3, hwangsan = 2, hunmin = 3, hwarang = 2, tangeum = 2 }
 
 local function aliveOf(side)
 	local n = 0
@@ -1479,9 +1500,10 @@ end
 
 local function hit(side, hero, target, mult, kind, skill, rnd, critMult, events)
 	if not target or target.hp <= 0 then return end
-	local dmg = hero.atk * mult * (0.88 + 0.24 * rnd())
+	local dmg = hero.atk * mult * (side.buffAtk or 1) * (0.88 + 0.24 * rnd())
 	local crit = false
-	if rnd() < (side.crit or 0) then crit = true; dmg = dmg * critMult end
+	if rnd() < (side.crit or 0) then crit = true; dmg = dmg * (side.critMult or critMult) end
+	if side.ex and side.ex.boss then dmg = dmg * (1 + side.ex.boss * 0.5) end
 	local before = target.hp
 	target.hp = math.max(0, target.hp - dmg)
 	events[#events + 1] = {
@@ -1517,12 +1539,13 @@ function Shared.arenaDuel(aSide, bSide, seed)
 		local foe = actorSide == aSide and bSide or aSide
 		local ndx = { a = aSide, b = bSide }
 		if actor.skill and actor.skillCd <= 0 and SKILL_ACTIONS[actor.skill] then
-			actor.skillCd = SKILL_ACTIONS[actor.skill]
+			actor.skillCd = math.floor(SKILL_ACTIONS[actor.skill] * (actorSide.cdMul or 1) + 0.5)
 			local sk = actor.skill
 			if sk == "elixir" then
+				local healMul = 0.28 * (1 + (actorSide.ex and actorSide.ex.heal or 0) + ((actorSide.syn and actorSide.syn.heal or 0) > 0 and 0.2 or 0))
 				for _, ally in ipairs(actorSide.heroes) do
 					if ally.hp > 0 then
-						local heal = math.min(ally.maxHp - ally.hp, ally.maxHp * 0.28)
+						local heal = math.min(ally.maxHp - ally.hp, ally.maxHp * healMul)
 						ally.hp = ally.hp + heal
 						if heal > 0 then
 							events[#events + 1] = { kind = "heal", side = actorSide.tag, heroId = actor.id, skill = sk,
@@ -1532,16 +1555,46 @@ function Shared.arenaDuel(aSide, bSide, seed)
 					end
 				end
 			elseif sk == "crane" then
-				for _, tgt in ipairs(foe.heroes) do hit(actorSide, actor, tgt, 0.78, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+				local craneMult = 0.78 * (actorSide.ex and actorSide.ex.craneAoe or 1)
+				for _, tgt in ipairs(foe.heroes) do hit(actorSide, actor, tgt, craneMult, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
 			elseif sk == "salsu" then
 				for _, tgt in ipairs(foe.heroes) do
 					hit(actorSide, actor, tgt, 0.62, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
 					tgt.nextAt = tgt.nextAt + 14   -- 둔화
 				end
 			elseif sk == "gwijoo" then
-				for _ = 1, 2 do hit(actorSide, actor, pickTarget(foe, rnd), 1.05, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+				local hits = 2 + (actorSide.ex and actorSide.ex.chain or 0)
+				for _ = 1, hits do hit(actorSide, actor, pickTarget(foe, rnd), 1.05, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
 			elseif sk == "hwangsan" then
-				hit(actorSide, actor, pickTarget(foe, rnd), 2.3, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+				hit(actorSide, actor, pickTarget(foe, rnd), 2.3 * (1 + (actorSide.ex and actorSide.ex.boss or 0)), "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+			elseif sk == "hunmin" then
+				local stunT = 24 + (actorSide.ex and actorSide.ex.stun or 0) * 8
+				for _, tgt in ipairs(foe.heroes) do
+					if tgt.hp > 0 then
+						hit(actorSide, actor, tgt, 0.7, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+						tgt.nextAt = tgt.nextAt + stunT
+					end
+				end
+				actorSide.buffAtk = 1 + 0.4 * (actorSide.ex and actorSide.ex.buffDur or 1)
+				for _, ally in ipairs(actorSide.heroes) do
+					if ally.hp > 0 then ally.nextAt = math.max(0, ally.nextAt - 10) end
+				end
+			elseif sk == "hwarang" then
+				for _ = 1, 5 do hit(actorSide, actor, pickTarget(foe, rnd), 0.55, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events) end
+				actorSide.crit = math.min(0.85, (actorSide.crit or 0) + 0.20)
+			elseif sk == "tangeum" then
+				local tb = pickTarget(foe, rnd)
+				hit(actorSide, actor, tb, 1.45, "skill", sk, rnd, Shared.ARENA.CRIT_MULT, events)
+				if tb and tb.hp > 0 then
+					local bleed = math.floor(tb.maxHp * 0.06)
+					tb.hp = math.max(0, tb.hp - bleed)
+					events[#events + 1] = { kind = "skill", side = actorSide.tag, heroId = actor.id, skill = sk,
+						targetId = tb.id, dmg = bleed, crit = false, hp = math.floor(tb.hp), maxHp = math.floor(tb.maxHp),
+						killed = tb.hp <= 0 or false }
+				end
+				for _, tgt in ipairs(foe.heroes) do
+					if tgt.hp > 0 and tgt ~= tb then tgt.nextAt = tgt.nextAt + 6 end
+				end
 			end
 		else
 			hit(actorSide, actor, pickTarget(foe, rnd), 1.0, "attack", nil, rnd, Shared.ARENA.CRIT_MULT, events)
@@ -1756,6 +1809,306 @@ for _, pair in ipairs(V7_PHRASES) do
 	table.insert(Shared.PHRASES, pair)
 end
 
+-- ================================================================ V8 : 위인 8인 · 인연 시너지 · 황금 5번째 칸 · 전용 장비 매칭 · 각성
+-- 사파리판(palace-world/index.html)의 HERO_SYNERGIES / EXCLUSIVE_GEAR / AWAKEN 과 같은 표를 쓴다.
+Shared.VERSION = "8.0"
+Shared.DECK_SLOT_BASE = 4
+Shared.DECK_SLOT_MAX = 5
+Shared.SLOT5 = { code = "HERO5", milestone = 50, jade = 150, gold = 800 }
+
+-- ---------------------------------------------------------------- 위인 3인 추가 (신화 2 · 전설 3 · 영웅 3)
+local V8_FIGHTERS = {
+	{ id = "h_sejong", tier = "mythic", unitKind = "hwacha", icon = "📜", mul = 1.98, skill = "hunmin",
+		ko = "세종대왕", en = "King Sejong the Great",
+		qKo = "백성이 쉽게 읽고 쓰도록 하라.", qEn = "Let my people read and write with ease." },
+	{ id = "h_kimyusin", tier = "legendary", unitKind = "geumwi", icon = "🗡️", mul = 1.60, skill = "hwarang",
+		ko = "김유신", en = "Gen. Kim Yu-sin",
+		qKo = "화랑의 검은 삼국을 하나로.", qEn = "The Hwarang blade unites the three realms." },
+	{ id = "h_shinlip", tier = "epic", unitKind = "posu", icon = "🐎", mul = 1.36, skill = "tangeum",
+		ko = "신립", en = "Gen. Shin Rip",
+		qKo = "탄금대에서 기병이 달린다.", qEn = "The cavalry charges at Tangeum." },
+}
+for _, hero in ipairs(V8_FIGHTERS) do
+	if not Shared.HERO_BY_ID[hero.id] then
+		table.insert(Shared.HEROES, hero)
+		Shared.HERO_BY_ID[hero.id] = hero
+	end
+end
+Shared.V8_FIGHTERS = V8_FIGHTERS
+
+-- 위인 명언 (소환 컷신)
+Shared.HERO_QUOTES = {
+	h_yisunsin = { ko = "필사즉생 필생즉사!", en = "Fight to die, and you shall live." },
+	h_sejong = { ko = "백성이 쉽게 읽고 쓰도록 하라.", en = "Let my people read and write with ease." },
+	h_eulji = { ko = "살수에서 강물이 적을 삼켰다.", en = "The Salsu river swallowed the enemy." },
+	h_gangamchan = { ko = "귀주에서 천둥이 내리친다.", en = "Thunder falls at Gwijoo." },
+	h_kimyusin = { ko = "화랑의 검은 삼국을 하나로.", en = "The Hwarang blade unites the three realms." },
+	h_heojun = { ko = "약 한 첩에 목숨을 살린다.", en = "One dose revives a life." },
+	h_gyebaek = { ko = "한 사람이 천 명을 당해낼 수 있다.", en = "One man can hold a thousand." },
+	h_shinlip = { ko = "탄금대에서 기병이 달린다.", en = "The cavalry charges at Tangeum." },
+}
+
+function Shared.heroQuote(heroId, lang)
+	local q = Shared.HERO_QUOTES[heroId]
+	if not q then return "" end
+	return (lang == "en" and q.en) or q.ko
+end
+
+function Shared.heroTierName(tier, lang)
+	local map = { epic = { ko = "영웅", en = "Epic" }, legendary = { ko = "전설", en = "Legendary" }, mythic = { ko = "신화", en = "Mythic" } }
+	local t = map[tier] or map.epic
+	return (lang == "en" and t.en) or t.ko
+end
+
+-- ---------------------------------------------------------------- 황금 5번째 덱 칸
+function Shared.deckSlotCount(pd)
+	return (pd and pd.slot5) and Shared.DECK_SLOT_MAX or Shared.DECK_SLOT_BASE
+end
+
+-- 칸을 열고 true (이미 열려 있으면 false)
+function Shared.unlockSlot5(pd, source)
+	if not pd then return false end
+	if pd.slot5 then return false end
+	pd.slot5 = true
+	pd.slot5Source = tostring(source or "manual")
+	return true
+end
+
+-- 50웨이브 달성 시 자동 해금 (02 웨이브 클리어에서 호출)
+function Shared.checkSlot5Milestone(pd, wave)
+	if not pd or pd.slot5 then return false end
+	if (tonumber(wave) or 0) < Shared.SLOT5.milestone then return false end
+	return Shared.unlockSlot5(pd, "wave " .. tostring(wave))
+end
+
+-- ---------------------------------------------------------------- 인연 시너지 4종
+Shared.HERO_SYNERGIES = {
+	{ id = "savior", icon = "🌊", ko = "구국의 명장", en = "Saviors of the Nation",
+		pair = { "h_yisunsin", "h_eulji" }, atk = 1.25,
+		descKo = "모든 아군 공격력 +25%", descEn = "All allies ATK +25%" },
+	{ id = "genius", icon = "⚡", ko = "천재 병법가", en = "Genius Strategists",
+		pair = { "h_gangamchan", "h_kimyusin" }, cd = 0.80, critDmg = 1.30,
+		descKo = "스킬 쿨다운 -20% · 치명타 피해 +30%", descEn = "Skill cooldown -20% · Crit DMG +30%" },
+	{ id = "peace", icon = "👑", ko = "태평성대", en = "Golden Age",
+		pair = { "h_sejong", "h_heojun" }, gold = 1.20, jade = 1.20, heal = 6,
+		descKo = "웨이브 금전·옥패 +20% · 어좌 자동 회복", descEn = "Wave gold & jade +20% · Throne auto-heal" },
+	{ id = "laststand", icon = "🔥", ko = "결사 항전", en = "Last Stand",
+		pair = { "h_gyebaek", "h_shinlip" }, boss = 1.35,
+		descKo = "보스 피해 +35%", descEn = "Boss DMG +35%" },
+}
+
+-- 덱 항목은 문자열 또는 { id = ..., g = true } 모두 받는다
+function Shared.heroIdOf(entry)
+	if type(entry) == "table" then return entry.id end
+	return entry
+end
+
+function Shared.activeSynergies(deck)
+	local ids = {}
+	if type(deck) == "table" then
+		for _, entry in ipairs(deck) do
+			local id = Shared.heroIdOf(entry)
+			if id then ids[id] = true end
+		end
+	end
+	local out = {}
+	for _, syn in ipairs(Shared.HERO_SYNERGIES) do
+		local on = true
+		for _, need in ipairs(syn.pair) do
+			if not ids[need] then on = false; break end
+		end
+		if on then out[#out + 1] = syn end
+	end
+	return out
+end
+
+function Shared.synBonus(deck)
+	local b = { atk = 1, cd = 1, crit = 0, critDmg = 1, gold = 1, jade = 1, boss = 1, heal = 0, count = 0 }
+	for _, syn in ipairs(Shared.activeSynergies(deck)) do
+		b.count = b.count + 1
+		if syn.atk then b.atk = b.atk * syn.atk end
+		if syn.cd then b.cd = b.cd * syn.cd end
+		if syn.crit then b.crit = b.crit + syn.crit end
+		if syn.critDmg then b.critDmg = b.critDmg * syn.critDmg end
+		if syn.gold then b.gold = b.gold * syn.gold end
+		if syn.jade then b.jade = b.jade * syn.jade end
+		if syn.boss then b.boss = b.boss * syn.boss end
+		if syn.heal then b.heal = b.heal + syn.heal end
+	end
+	return b
+end
+
+function Shared.synergyList(deck, lang)
+	local active = {}
+	for _, syn in ipairs(Shared.activeSynergies(deck)) do active[syn.id] = true end
+	local out = {}
+	for _, syn in ipairs(Shared.HERO_SYNERGIES) do
+		out[#out + 1] = {
+			id = syn.id, icon = syn.icon, on = active[syn.id] or false,
+			name = (lang == "en" and syn.en) or syn.ko,
+			desc = (lang == "en" and syn.descEn) or syn.descKo,
+			pair = syn.pair,
+		}
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- 전용 장비 매칭 5종
+Shared.EXCLUSIVE_GEAR = {
+	{ id = "yisunsin", heroes = { "h_yisunsin" }, gear = { "dragon_flame_sword", "turtle_flag" },
+		icon = "⚓", craneAoe = 1.40, burn = 2,
+		ko = "학익진 포격 범위 +40% · 화상 2배", en = "Crane blast AoE +40% · 2x burn" },
+	{ id = "sejong", heroes = { "h_sejong" }, gear = { "gwangmu_crown", "yongpo_robe" },
+		icon = "📜", stun = 1.5, buffDur = 1.5,
+		ko = "기절 +1.5초 · 버프 지속 +50%", en = "Stun +1.5s · buff duration +50%" },
+	{ id = "storm", heroes = { "h_eulji", "h_gangamchan" }, gear = { "lightning_spear", "jade_dragon_aura" },
+		icon = "🌩️", chain = 3,
+		ko = "연쇄 번개 +3기", en = "Chain lightning +3 targets" },
+	{ id = "blade", heroes = { "h_kimyusin", "h_gyebaek" }, gear = { "joseon_blade", "white_tiger_aura" },
+		icon = "🗡️", crit = 0.15, boss = 0.30,
+		ko = "치명타 +15% · 보스·결정타 피해 +30%", en = "Crit +15% · boss & decisive DMG +30%" },
+	{ id = "healer", heroes = { "h_heojun" }, gear = { "jade_charm", "silk_robe" },
+		icon = "🌿", heal = 0.50,
+		ko = "회복량 +50%", en = "Heal +50%" },
+}
+
+function Shared.exclusiveMatches(deck, equipped)
+	local ids = {}
+	if type(deck) == "table" then
+		for _, entry in ipairs(deck) do
+			local id = Shared.heroIdOf(entry)
+			if id then ids[id] = true end
+		end
+	end
+	equipped = equipped or {}
+	local out = {}
+	for _, ex in ipairs(Shared.EXCLUSIVE_GEAR) do
+		local heroId, gearId = nil, nil
+		for _, h in ipairs(ex.heroes) do
+			if ids[h] then heroId = h; break end
+		end
+		if heroId then
+			for _, slot in ipairs(Shared.GEAR_SLOTS) do
+				local eq = equipped[slot]
+				for _, g in ipairs(ex.gear) do
+					if eq == g then gearId = g; break end
+				end
+				if gearId then break end
+			end
+		end
+		if heroId and gearId then
+			out[#out + 1] = { id = ex.id, heroId = heroId, gearId = gearId, icon = ex.icon, ex = ex }
+		end
+	end
+	return out
+end
+
+function Shared.exclusiveBonus(deck, equipped)
+	local b = { craneAoe = 1, burn = 1, stun = 0, buffDur = 1, chain = 0, crit = 0, boss = 0, heal = 0, count = 0 }
+	for _, m in ipairs(Shared.exclusiveMatches(deck, equipped)) do
+		local ex = m.ex
+		b.count = b.count + 1
+		if ex.craneAoe then b.craneAoe = math.max(b.craneAoe, ex.craneAoe) end
+		if ex.burn then b.burn = math.max(b.burn, ex.burn) end
+		if ex.stun then b.stun = b.stun + ex.stun end
+		if ex.buffDur then b.buffDur = math.max(b.buffDur, ex.buffDur) end
+		if ex.chain then b.chain = b.chain + ex.chain end
+		if ex.crit then b.crit = b.crit + ex.crit end
+		if ex.boss then b.boss = b.boss + ex.boss end
+		if ex.heal then b.heal = b.heal + ex.heal end
+	end
+	return b
+end
+
+-- 장비 한 종과 덱의 매칭 여부 (UI ✨ 전용 매칭 배지)
+function Shared.exclusiveBadge(gearId, deck, equipped)
+	for _, m in ipairs(Shared.exclusiveMatches(deck, equipped)) do
+		if m.gearId == gearId then return m end
+	end
+	return nil
+end
+
+function Shared.exclusiveList(deck, equipped, lang)
+	local out = {}
+	for _, m in ipairs(Shared.exclusiveMatches(deck, equipped)) do
+		out[#out + 1] = {
+			id = m.id, heroId = m.heroId, gearId = m.gearId, icon = m.icon,
+			desc = (lang == "en" and m.ex.en) or m.ex.ko,
+		}
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- 병사 각성 (병사 3장 + 옥패 300 → 위인)
+Shared.AWAKEN = { cards = 3, jade = 300 }
+
+function Shared.awakenable(cards)
+	local out = {}
+	cards = cards or {}
+	for _, h in ipairs(Shared.HEROES) do
+		if not h.skill and cards[h.id] then
+			local n = cards[h.id].n or 0
+			out[#out + 1] = { id = h.id, ko = h.ko, en = h.en, icon = h.icon, n = n, ok = n >= Shared.AWAKEN.cards }
+		end
+	end
+	return out
+end
+
+function Shared.awakenPool()
+	local out = {}
+	for _, h in ipairs(Shared.HEROES) do
+		if h.skill and h.tier ~= "mythic" then out[#out + 1] = h end
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- V8 HUD 문구
+kv("slot5.locked", "황금 칸 (잠김)", "Golden slot (locked)")
+kv("slot5.open", "황금 칸 해금!", "Golden slot unlocked!")
+kv("slot5.desc", "코드 HERO5 · 황금 패스 · 50웨이브 달성으로 열립니다", "Open with code HERO5, Golden Pass, or wave 50")
+kv("slot5.unlock", "5번째 황금 칸 해금", "Unlock 5th golden slot")
+kv("syn.title", "인연 시너지", "Hero synergies")
+kv("syn.savior", "구국의 명장", "Saviors of the Nation")
+kv("syn.genius", "천재 병법가", "Genius Strategists")
+kv("syn.peace", "태평성대", "Golden Age")
+kv("syn.laststand", "결사 항전", "Last Stand")
+kv("ex.title", "전용 장비 매칭", "Exclusive relics")
+kv("ex.badge", "전용 매칭", "EXCLUSIVE")
+kv("awaken.title", "병사 각성", "Awakening")
+kv("awaken.desc", "병사 %d장 + 옥패 %d → 무작위 위인", "%d soldier cards + %d jade → a random great figure")
+kv("awaken.ok", "각성! %s", "Awakened! %s")
+kv("awaken.cards", "병사 카드가 부족합니다", "Not enough soldier cards")
+kv("awaken.jade", "옥패가 부족합니다 (각성 300)", "Not enough jade (300 needed)")
+kv("cut.kicker", "위인 강림", "GREAT FIGURE")
+kv("cut.tier", "신화", "Mythic")
+kv("banner.boss", "보스 등장", "BOSS")
+kv("banner.wave", "웨이브", "WAVE")
+kv("banner.jackpot", "잭팟", "JACKPOT")
+kv("banner.rank", "승급", "RANK UP")
+
+-- V8: 서버가 보내는 한국어 문장 → 영어
+local V8_PHRASES = {
+	{ "황금 칸 해금!", "Golden slot unlocked!" },
+	{ "황금 5번째 칸 해금!", "Golden 5th slot unlocked!" },
+	{ "각성!", "Awakened!" },
+	{ "세종대왕", "King Sejong the Great" },
+	{ "김유신", "Gen. Kim Yu-sin" },
+	{ "신립", "Gen. Shin Rip" },
+	{ "훈민정음 어명", "Hunminjeongeum Edict" },
+	{ "화랑 통일검", "Hwarang Unification Blade" },
+	{ "탄금대 기병돌격", "Tangeum Cavalry Charge" },
+	{ "구국의 명장", "Saviors of the Nation" },
+	{ "천재 병법가", "Genius Strategists" },
+	{ "태평성대", "Golden Age" },
+	{ "결사 항전", "Last Stand" },
+	{ "조선 명검", "Joseon Master Blade" },
+	{ "거북선 깃발", "Turtle Ship Flag" },
+	{ "용포 도포", "Dragon Robe" },
+}
+for _, pair in ipairs(V8_PHRASES) do
+	table.insert(Shared.PHRASES, pair)
+end
+
 return Shared
 ]]></ProtectedString>
 			</Properties>
@@ -1925,6 +2278,9 @@ function Core.newData()
 		gear = { owned = {}, equipped = {} },   -- owned[id]=true · equipped[slot]=id
 		-- V7 1v1 결투장 (10_PvPArena 가 갱신 · 05_Persistence 가 저장)
 		arena = { points = 0, wins = 0, losses = 0 },
+		-- V8 황금 5번째 칸 · 각성
+		slot5 = false,
+		slot5Source = nil,
 	}
 end
 
@@ -1945,7 +2301,6 @@ function Core.gainMul(pd)
 	if (pd.royalBonus or 0) > 0 then m = m * (1 + pd.royalBonus) end
 	return m
 end
-
 function Core.addMoney(pd, amount)
 	if not pd or not amount then return 0 end
 	local v = amount * Core.gainMul(pd)
@@ -2016,7 +2371,7 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk")
+	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1)
 end
 
 -- ---------------------------------------------------------------- V6 장비
@@ -2046,6 +2401,50 @@ function Core.gearCrit(owner)
 	local pd = owner and Core.playerData[owner]
 	if not pd then return 0 end
 	return (Shared.gearStatTotals(Core.gearOf(pd).equipped).crit or 0) / 100
+end
+
+-- V8 인연 시너지 · 전용 장비 매칭 — 덱과 장비에서 매번 계산한다 (순수 함수 위임)
+function Core.synOf(owner)
+	local pd = owner and Core.playerData[owner]
+	return Shared.synBonus(pd and pd.deck or {})
+end
+
+function Core.exOf(owner)
+	local pd = owner and Core.playerData[owner]
+	return Shared.exclusiveBonus(pd and pd.deck or {}, Core.gearOf(pd).equipped)
+end
+
+-- 보스 피해 배수 (결사 항전 +35% · 전용 장비 +30%)
+function Core.bossDmgMul(owner)
+	local syn = Core.synOf(owner)
+	local ex = Core.exOf(owner)
+	return (syn.boss or 1) * (1 + (ex.boss or 0))
+end
+
+-- 상시 적용 시너지: 접속자 중 태평성대(구국) 등을 가진 사람의 값
+function Core.worldSyn(key)
+	local best = 1
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		local pd = Core.playerData[player]
+		if pd then
+			local b = Shared.synBonus(pd.deck or {})
+			local v = b[key] or 1
+			if v > best then best = v end
+		end
+	end
+	return best
+end
+
+function Core.worldSynHeal()
+	local best = 0
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		local pd = Core.playerData[player]
+		if pd then
+			local b = Shared.synBonus(pd.deck or {})
+			if (b.heal or 0) > best then best = b.heal end
+		end
+	end
+	return best
 end
 
 -- 장비 지급 — 중복은 영웅~신화 등급만 옥패로 환급한다
@@ -2245,6 +2644,10 @@ function Core.buildSave(pd, data)
 		gearOwned = Core.gearOf(pd).owned,
 		gearEquipped = Core.gearOf(pd).equipped,
 		gearVersion = 6,
+		-- V8 황금 5번째 칸
+		slot5 = pd.slot5 and true or false,
+		slot5Source = pd.slot5Source,
+		saveVersion = 8,
 		-- V7 1v1 결투장 (점수 · 승 · 패)
 		arena = pd.arena or { points = 0, wins = 0, losses = 0 },
 		arenaVersion = 7,
@@ -2287,6 +2690,11 @@ function Core.applySave(pd, data)
 			local id = data.gearEquipped[slot]
 			if id and Shared.GEAR_BY_ID[id] and g.owned[id] then g.equipped[slot] = id end
 		end
+	end
+	-- V8 황금 5번째 칸 복원
+	if data.slot5 then
+		pd.slot5 = true
+		pd.slot5Source = data.slot5Source
 	end
 	-- V7 결투장 전적 복원 (없던 저장본은 0점 훈련병)
 	if type(data.arena) == "table" then
@@ -4178,6 +4586,8 @@ end
 
 local function damageEnemy(e, dmg, owner, crit)
 	if e.dead then return end
+	-- V8 결사 항전(+35%) · 전용 장비(+30%) — 보스에게만 적용
+	if e.kind == "boss" then dmg = dmg * Core.bossDmgMul(owner) end
 	e.hp = e.hp - dmg
 	e.flash = 0.13
 	e.highlight.Enabled = true
@@ -4334,10 +4744,11 @@ function Core.castHeroSkill(u)
 	Core.world.skillCasts = (Core.world.skillCasts or 0) + 1
 
 	if sk.id == "crane" then
+		local ex = Core.exOf(owner)
 		local cx = tg and tg.x or (u.x + math.sin(u.yaw or 0) * 14)
 		local cz = tg and tg.z or (u.z + math.cos(u.yaw or 0) * 14)
-		damageEnemiesInRadius(cx, cz, 26, 110 * mul, owner)
-		addZone("fire", Vector3.new(cx, 0.3, cz), 18, 5, 22 * mul, owner)
+		damageEnemiesInRadius(cx, cz, 26 * (ex.craneAoe or 1), 110 * mul, owner)
+		addZone("fire", Vector3.new(cx, 0.3, cz), 18, 5 * (ex.burn or 1), 22 * mul * (ex.burn or 1), owner)
 		pulse(Vector3.new(cx, 0.6, cz), 26, Color3.fromRGB(255, 138, 43), 0.6, 0.5)
 		burst(cx, 3, cz, Color3.fromRGB(255, 179, 71), 34, 14)
 	elseif sk.id == "salsu" then
@@ -4357,8 +4768,9 @@ function Core.castHeroSkill(u)
 		burst(u.x, 1.6, u.z, Color3.fromRGB(159, 232, 255), 36, 14)
 	elseif sk.id == "gwijoo" then
 		local hits = 0
+		local maxHits = 5 + (Core.exOf(owner).chain or 0)
 		for _, e in ipairs(Core.enemies) do
-			if not e.dead and hits < 5 then
+			if not e.dead and hits < maxHits then
 				local dx, dz = e.x - u.x, e.z - u.z
 				if dx * dx + dz * dz <= 46 * 46 then
 					beam("BoltArc", Vector3.new(u.x, 4.6, u.z), Vector3.new(e.x, (e.y or 0) + 4.6, e.z),
@@ -4372,8 +4784,9 @@ function Core.castHeroSkill(u)
 		pulse(Vector3.new(u.x, 3.2, u.z), 12, Color3.fromRGB(168, 240, 255), 0.55, 0.35)
 	elseif sk.id == "elixir" then
 		local w = Core.world
-		w.throneHp = math.min(w.throneMax, w.throneHp + 60)
-		healAllies(u.x, u.z, 30, math.max(20, (u.maxHp or 100) * 0.22))
+		local healMul = 1 + (Core.exOf(owner).heal or 0)
+		w.throneHp = math.min(w.throneMax, w.throneHp + 60 * healMul)
+		healAllies(u.x, u.z, 30, math.max(20, (u.maxHp or 100) * 0.22 * healMul))
 		local pd = owner and Core.playerData[owner]
 		if pd then pd.haste = math.max(pd.haste or 0, 6) end
 		pulse(Vector3.new(u.x, 0.5, u.z), 30, Color3.fromRGB(123, 255, 176), 0.9, 0.35)
@@ -4381,9 +4794,55 @@ function Core.castHeroSkill(u)
 	elseif sk.id == "hwangsan" then
 		if not tg then return false end
 		local yaw = math.atan2(tg.x - u.x, tg.z - u.z)
-		damageEnemy(tg, 240 * mul, owner, true)
+		damageEnemy(tg, 240 * mul * (1 + (Core.exOf(owner).boss or 0)), owner, true)
 		crescent(Vector3.new(u.x, 3, u.z), yaw, 14, Color3.fromRGB(255, 61, 99), 0, "황산벌 결사")
 		burst(tg.x, 3, tg.z, Color3.fromRGB(255, 61, 99), 26, 11)
+	elseif sk.id == "hunmin" then
+		-- 훈민정음 어명: 전장 2초 기절 + 아군 공속·경험치 +40%
+		local ex = Core.exOf(owner)
+		local stunSec = 2 + (ex.stun or 0)
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead then
+				e.stunT = math.max(e.stunT or 0, stunSec)
+				damageEnemy(e, 40 * mul, owner)
+			end
+		end
+		local pd = owner and Core.playerData[owner]
+		if pd then
+			pd.allySpd = math.max(pd.allySpd or 0, 8 * (ex.buffDur or 1))
+			pd.expBuff = math.max(pd.expBuff or 0, 8 * (ex.buffDur or 1))
+		end
+		pulse(Vector3.new(u.x, 1, u.z), 54, Color3.fromRGB(255, 214, 106), 1.2, 0.5)
+		burst(u.x, 4, u.z, Color3.fromRGB(255, 230, 168), 40, 14)
+	elseif sk.id == "hwarang" then
+		if not tg then return false end
+		local yaw = math.atan2(tg.x - u.x, tg.z - u.z)
+		for i = 1, 5 do
+			if not tg.dead then damageEnemy(tg, 46 * mul, owner) end
+			crescent(Vector3.new(u.x, 3 + i * 0.3, u.z), yaw + (i - 3) * 0.3, 12, Color3.fromRGB(159, 232, 255), 0, nil)
+		end
+		local pd = owner and Core.playerData[owner]
+		if pd then pd.critBuff = math.max(pd.critBuff or 0, 10) end
+		burst(u.x, 3, u.z, Color3.fromRGB(159, 232, 255), 26, 10)
+	elseif sk.id == "tangeum" then
+		local yaw = tg and math.atan2(tg.x - u.x, tg.z - u.z) or (u.yaw or 0)
+		local sx, sz = math.sin(yaw), math.cos(yaw)
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead then
+				local vx, vz = e.x - u.x, e.z - u.z
+				local along = vx * sx + vz * sz
+				local side = math.abs(vx * sz - vz * sx)
+				if along >= -3 and along <= 42 and side <= 7 then
+					damageEnemy(e, 120 * mul, owner)
+					e.bleedT = math.max(e.bleedT or 0, 4)
+					e.bleedDps = math.max(e.bleedDps or 0, 14 * mul)
+				end
+			end
+		end
+		for i = 0, 5 do
+			pulse(Vector3.new(u.x + sx * (4 + i * 6), 0.6, u.z + sz * (4 + i * 6)), 9, Color3.fromRGB(255, 184, 106), 0.4, 0.12 * i)
+		end
+		burst(u.x + sx * 16, 2, u.z + sz * 16, Color3.fromRGB(255, 208, 160), 24, 9)
 	end
 	return true
 end
@@ -4398,7 +4857,7 @@ function Core.heroBurst(player)
 		if not u.dead and u.skill and (not player or u.owner == player) then
 			if Core.castHeroSkill(u) then
 				n = n + 1
-				u.skillCd = u.skill.cd
+				u.skillCd = u.skill.cd * (Core.synOf(u.owner).cd or 1)
 			end
 		end
 	end
@@ -4761,15 +5220,25 @@ local function updateWave(dt)
 				-- V5: 스테이지 보상 배수 · 스테이지별 최고 웨이브 기록
 				local goldMul = Shared.stageMul(Core.world.stage or "normal", "gold")
 				rm, re = math.floor(rm * goldMul), math.floor(re * goldMul)
+				-- V8 태평성대: 웨이브 금전·옥패 +20%
+				local synGold = Core.worldSyn("gold")
+				local synJade = Core.worldSyn("jade")
 				for _, player in ipairs(Players:GetPlayers()) do
 					local pd = Core.getData(player)
 					if pd then
 						pd.bestStage = pd.bestStage or {}
 						local sid = pd.stage or "normal"
 						if (pd.bestStage[sid] or 0) < w.wave then pd.bestStage[sid] = w.wave end
-						Core.addMoney(pd, rm)
+						local jadeGain = math.floor((3 + math.floor(w.wave / 3)) * goldMul * synJade + 0.5)
+						Core.addMoney(pd, math.floor(rm * synGold + 0.5))
 						Core.addExp(pd, re)
-						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. rm .. "냥 · +" .. re .. "EXP", "gold")
+						pd.jade = math.floor((pd.jade or 0) + jadeGain)
+						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. math.floor(rm * synGold + 0.5) .. "냥 · 옥패 +" .. jadeGain .. " · +" .. re .. "EXP", "gold")
+						-- V8: 50웨이브 달성 시 황금 5번째 칸 자동 해금
+						if Shared.checkSlot5Milestone(pd, w.wave) then
+							Core.notify(player, "황금 5번째 칸 해금! 덱 5명 출전", "gold")
+							Core.hooks.banner("황금 칸 해금!", "덱 5번째 칸이 열렸습니다", "jackpot")
+						end
 					end
 				end
 				-- V6: 5웨이브마다 장비 드롭 (웨이브가 높을수록 높은 등급)
@@ -4936,11 +5405,13 @@ local function updateUnits(dt)
 			local gearRng = Core.gearMul(u.owner, "rng")
 			u.cd = u.cd - dt * haste * gearSpd
 			u.bob = u.bob + dt * 6
+			-- V8 훈민정음: 아군 공속 +40% (유지 시간 동안)
+			if hpd and (hpd.allySpd or 0) > 0 then u.cd = u.cd - dt * 0.4 * gearSpd end
 			-- V6 위인 스킬: cd 마다 자동 발동
 			if u.skill then
 				u.skillCd = (u.skillCd or 0) - dt
-				if u.skillCd <= 0 and (u.skill.id == "elixir" or #Core.enemies > 0) then
-					u.skillCd = u.skill.cd
+				if u.skillCd <= 0 and (u.skill.id == "elixir" or u.skill.id == "hunmin" or #Core.enemies > 0) then
+					u.skillCd = u.skill.cd * (Core.synOf(u.owner).cd or 1)
 					if Core.castHeroSkill then Core.castHeroSkill(u) end
 				end
 			end
@@ -4970,8 +5441,11 @@ local function updateUnits(dt)
 					u.cd = t.cd / gearSpd
 					u.swing = 0.3
 					local mul = Core.atkBuffMul(u.owner)
-					local crit = math.random() < (CFG.CRIT_CHANCE + Core.gearCrit(u.owner))
-					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
+					local synU = Core.synOf(u.owner)
+					local exU = Core.exOf(u.owner)
+					local critBuff = (hpd and (hpd.critBuff or 0) > 0) and 0.20 or 0
+					local crit = math.random() < (CFG.CRIT_CHANCE + Core.gearCrit(u.owner) + (synU.crit or 0) + (exU.crit or 0) + critBuff)
+					local dmg = t.atk * mul * (crit and (CFG.CRIT_MULT * (synU.critDmg or 1)) or 1)
 					if t.bolt and math.random() < CFG.BOLT_CHANCE then
 						-- 번개 변종: 연쇄 감전
 						chainBolt(u, tg, t.atk * mul, u.owner)
@@ -5066,6 +5540,18 @@ local function updateEnemies(dt)
 			e.cd -= dt
 			e.bob += dt * 5.5
 			if e.slowT and e.slowT > 0 then e.slowT = math.max(0, e.slowT - dt) end
+			-- V8 출혈(신립) · 기절(세종)
+			if e.bleedT and e.bleedT > 0 then
+				e.bleedT = math.max(0, e.bleedT - dt)
+				damageEnemy(e, (e.bleedDps or 0) * dt, nil)
+				if e.dead then
+					if e.model then e.model:Destroy(); e.model = nil end
+					table.remove(Core.enemies, i)
+					break
+				end
+			end
+			if e.stunT and e.stunT > 0 then e.stunT = math.max(0, e.stunT - dt) end
+			local stunned = (e.stunT or 0) > 0
 			if e.flash > 0 then
 				e.flash -= dt
 				if e.flash <= 0 then e.highlight.Enabled = false end
@@ -5095,7 +5581,9 @@ local function updateEnemies(dt)
 				local d = math.sqrt(dx * dx + dz * dz)
 				local range = t.range or (e.kind == "bull" and 10.5 or e.kind == "boss" and 9 or 6.2)
 				if d > 0.01 then e.yaw = math.atan2(dx, dz) end
-				if d > range then
+				if stunned then
+					-- 기절 중에는 움직이지도 공격하지도 않는다
+				elseif d > range then
 					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
 					local step = math.min(t.spd * slowMul * dt, d - range + 0.1)
 					e.x += dx / d * step
@@ -5285,6 +5773,14 @@ RunService.Heartbeat:Connect(function(dt)
 		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - gdt) end
 		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - gdt) end
 		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - gdt) end
+		if (pd.allySpd or 0) > 0 then pd.allySpd = math.max(0, pd.allySpd - gdt) end
+		if (pd.expBuff or 0) > 0 then pd.expBuff = math.max(0, pd.expBuff - gdt) end
+		if (pd.critBuff or 0) > 0 then pd.critBuff = math.max(0, pd.critBuff - gdt) end
+	end
+	-- V8 태평성대: 어좌 자동 회복
+	local healRate = Core.worldSynHeal()
+	if healRate > 0 and Core.world.throneHp > 0 and Core.world.throneHp < Core.world.throneMax then
+		Core.world.throneHp = math.min(Core.world.throneMax, Core.world.throneHp + healRate * gdt)
 	end
 
 	updateRigs(gdt)
@@ -6130,8 +6626,7 @@ local function unlockPass(player, key)
 	if passCache[player.UserId][key] then
 		Core.notify(player, "이미 보유 중인 게임패스입니다", "warn")
 		return false
-	end
-	passCache[player.UserId][key] = true
+	end	passCache[player.UserId][key] = true
 	local pd = Core.getData(player)
 	if pd then
 		pd.passes = pd.passes or {}
@@ -6139,6 +6634,8 @@ local function unlockPass(player, key)
 		if key == "VIPRoyal" then pd.royalBonus = 0.25 end
 	end
 	if key == "DoubleSpeed" then applyWalkSpeed(player) end
+	-- V8 황금 패스: 덱 5번째 칸 해금
+	if key == "GoldenSlot" and pd then Shared.unlockSlot5(pd, "Golden Pass") end
 	Core.hooks.banner("게임패스 해금!", item.name .. " · " .. item.desc, "rank")
 	Core.notify(player, "게임패스 해금: " .. item.name, "gold")
 	Core.syncPlayer(player)
@@ -6526,9 +7023,9 @@ local function equip(pd, id)
 	if type(pd.cards) ~= "table" or not pd.cards[id] then return false, "locked" end
 	pd.deck = pd.deck or {}
 	for _, v in ipairs(pd.deck) do
-		if v == id then return false, "already" end
+		if Shared.heroIdOf(v) == id then return false, "already" end
 	end
-	if #pd.deck >= (Shared.DECK_SLOTS or 4) then table.remove(pd.deck, 1) end
+	if #pd.deck >= Shared.deckSlotCount(pd) then table.remove(pd.deck, 1) end
 	pd.deck[#pd.deck + 1] = id
 	return true
 end
@@ -6536,7 +7033,7 @@ end
 local function unequip(pd, id)
 	pd.deck = pd.deck or {}
 	for i, v in ipairs(pd.deck) do
-		if v == id then
+		if Shared.heroIdOf(v) == id then
 			table.remove(pd.deck, i)
 			return true
 		end
@@ -6556,7 +7053,9 @@ local function spawnDeck(player)
 	if post then px, pz = post.x, post.z end
 	local n = #pd.deck
 	local spawned = 0
-	for i, id in ipairs(pd.deck) do
+	local syn = Shared.synBonus(pd.deck)
+	for i, entry in ipairs(pd.deck) do
+		local id = Shared.heroIdOf(entry)
 		local hero = Shared.HERO_BY_ID[id]
 		if hero then
 			local owned = pd.cards and pd.cards[id]
@@ -6577,7 +7076,7 @@ local function spawnDeck(player)
 				if sk then
 					u.skill = sk
 					u.heroId = id
-					u.skillCd = 4 + math.random() * 3
+					u.skillCd = (4 + math.random() * 3) * (syn.cd or 1)
 				end
 				spawned = spawned + 1
 				if Core.hooks.burst then Core.hooks.burst(u.x, 3, u.z, Color3.fromRGB(154, 216, 255), 10, 4) end
@@ -6602,6 +7101,10 @@ local function redeem(pd, raw)
 			for _, gid in ipairs(entry.gear) do
 				if Core.grantGear(pd, gid, true) then r.gear[#r.gear + 1] = gid end
 			end
+		end
+		-- V8: HERO5 코드는 황금 5번째 칸을 열어 준다
+		if entry and entry.slot5 then
+			r.slot5 = Shared.unlockSlot5(pd, "code " .. tostring(r.code))
 		end
 	end
 	return r
@@ -6639,6 +7142,7 @@ local function gearPayload(pd)
 				ko = item.ko, en = item.en,
 				atk = item.atk or 0, rng = item.rng or 0, spd = item.spd or 0, crit = item.crit or 0,
 				score = Shared.gearScore(item),
+				exclusive = Shared.exclusiveBadge(id, pd.deck or {}, g.equipped) ~= nil,
 			}
 		end
 	end
@@ -6650,6 +7154,31 @@ local function gearPayload(pd)
 		count = #owned, total = #Shared.GEAR,
 		slots = Shared.GEAR_SLOTS,
 	}
+end
+
+-- V8 병사 각성: 병사 카드 3장 + 옥패 300 → 무작위 위인
+local function awaken(pd, id)
+	local hero = Shared.HERO_BY_ID[id]
+	if not hero or hero.skill then return { ok = false, reason = "not-soldier" } end
+	local c = pd.cards and pd.cards[id]
+	if not c or (c.n or 0) < Shared.AWAKEN.cards then return { ok = false, reason = "cards" } end
+	if (pd.jade or 0) < Shared.AWAKEN.jade then return { ok = false, reason = "jade" } end
+	local pool = Shared.awakenPool()
+	if #pool == 0 then return { ok = false, reason = "pool" } end
+	local pick = pool[math.random(1, #pool)]
+	pd.jade = math.floor((pd.jade or 0) - Shared.AWAKEN.jade)
+	c.n = (c.n or 0) - Shared.AWAKEN.cards
+	if c.n <= 0 then
+		pd.cards[id] = nil
+		unequip(pd, id)
+	end
+	pd.cards[pick.id] = pd.cards[pick.id] or { n = 0, g = false }
+	pd.cards[pick.id].n = (pd.cards[pick.id].n or 0) + 1
+	if #(pd.deck or {}) < Shared.deckSlotCount(pd) then
+		pd.deck = pd.deck or {}
+		pd.deck[#pd.deck + 1] = pick.id
+	end
+	return { ok = true, from = id, hero = pick.id, cost = Shared.AWAKEN.jade, cards = Shared.AWAKEN.cards }
 end
 
 -- ---------------------------------------------------------------- 클라이언트 payload
@@ -6688,6 +7217,19 @@ local function payload(pd)
 		-- V6 4칸 장비
 		gear = gearPayload(pd),
 		heroBurstCd = math.max(0, math.ceil((Core.world.heroBurstCd or 0) - os.clock())),
+		-- V8 황금 5번째 칸 · 인연 시너지 · 전용 장비 매칭 · 각성
+		slot5 = pd.slot5 and true or false,
+		slots = Shared.deckSlotCount(pd),
+		slotMax = Shared.DECK_SLOT_MAX,
+		slot5Code = Shared.SLOT5.code,
+		synergies = Shared.synergyList(pd.deck or {}, "ko"),
+		synergyListEn = Shared.synergyList(pd.deck or {}, "en"),
+		synBonus = Shared.synBonus(pd.deck or {}),
+		exclusive = Shared.exclusiveList(pd.deck or {}, Core.gearOf(pd).equipped, "ko"),
+		exclusiveEn = Shared.exclusiveList(pd.deck or {}, Core.gearOf(pd).equipped, "en"),
+		awakenable = Shared.awakenable(pd.cards),
+		awaken = { cards = Shared.AWAKEN.cards, jade = Shared.AWAKEN.jade },
+		heroes = Shared.HEROES,
 	}
 end
 
@@ -6728,8 +7270,7 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 		local n = Core.unequipAllGear(pd)
 		Core.notify(player, n > 0 and "장비를 모두 해제했습니다" or "장착한 장비가 없습니다", "info")
 		push(player)
-	elseif action == "HeroBurst" then
-		local n, cd = Core.heroBurst(player)
+	elseif action == "HeroBurst" then		local n, cd = Core.heroBurst(player)
 		if n > 0 then
 			Core.hooks.banner("위인 스킬!", ("%d명 위인 발동"):format(n), "wave")
 			Core.notify(player, ("위인 스킬! %d명 발동"):format(n), "gold")
@@ -6737,6 +7278,28 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 			Core.notify(player, ("위인 스킬 대기 %d초"):format(cd), "warn")
 		else
 			Core.notify(player, "위인 유닛이 없습니다 — 덱에 위인을 넣으세요", "warn")
+		end
+		push(player)
+	elseif action == "UnlockSlot" then
+		if Shared.unlockSlot5(pd, "manual") then
+			Core.notify(player, "황금 5번째 칸 해금! 덱 5명 출전", "gold")
+			Core.hooks.banner("황금 칸 해금!", "덱 5번째 칸이 열렸습니다", "jackpot")
+		else
+			Core.notify(player, "이미 해금했습니다", "warn")
+		end
+		push(player)
+	elseif action == "Awaken" then
+		local ar = awaken(pd, tostring(arg or ""))
+		if ar.ok then
+			local h = Shared.HERO_BY_ID[ar.hero]
+			Core.notify(player, ("각성! %s"):format(h and h.ko or ar.hero), "gold")
+			Core.hooks.banner("위인 각성!", h and h.ko or ar.hero, "jackpot")
+		elseif ar.reason == "jade" then
+			Core.notify(player, "옥패가 부족합니다 (각성 300)", "warn")
+		elseif ar.reason == "cards" then
+			Core.notify(player, "병사 카드가 부족합니다", "warn")
+		else
+			Core.notify(player, "각성할 수 없습니다", "warn")
 		end
 		push(player)
 	elseif action == "SummonDeck" then
@@ -6748,6 +7311,10 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 		if r.ok then
 			Core.notify(player, ("코드 사용! 옥패 +%d · 금전 +%d"):format(r.jade, r.gold), "gold")
 			Core.hooks.banner("코드 사용!", tostring(r.code) .. " · 옥패 +" .. r.jade, "jackpot")
+			if r.slot5 then
+				Core.notify(player, "황금 5번째 칸 해금! 덱 5명 출전", "gold")
+				Core.hooks.banner("황금 칸 해금!", "덱 5번째 칸이 열렸습니다", "jackpot")
+			end
 		elseif r.reason == "used" then
 			Core.notify(player, "이미 사용한 코드입니다", "warn")
 		elseif r.reason == "empty" then
@@ -6815,6 +7382,7 @@ Core.progression = {
 	bump = bump,
 	reach = reach,
 	todayProg = todayProg,
+	awaken = awaken,
 }
 
 print("[PalaceDefense] 09_Progression 시작 — 도감·덱·코드·임무·스테이지 (Studio: " .. tostring(IS_STUDIO) .. ")")
@@ -6829,7 +7397,7 @@ print("[PalaceDefense] 09_Progression 시작 — 도감·덱·코드·임무·�
   붙여넣는 곳 : ServerScriptService → Script, 이름 "10_PvPArena"  (09 뒤)
 
   V7 — 1대1 PvP 결투장
-    · 전투력 = 장착 덱 4칸(황금 변이 포함) + 장비 4칸 능력치 + 신분 (PalaceShared.arenaPower)
+    · 전투력 = 장착 덱 4~5칸(황금 변이 포함) + 장비 4칸 + 신분 (PalaceShared.arenaPower)
     · 점수 · 승/패 · 등급(훈련병 → 수문장 → 금위군 → 대장군 → 어사대장)은 pd.arena 에 남고
       05_Persistence 가 DataStore 에 저장한다
     · 상대 3명: 같은 서버 접속자 → 저장된 다른 플레이어 스냅샷(OrderedDataStore 순위표)
@@ -6878,7 +7446,7 @@ end
 
 local function deckIcons(deck, cards)
 	local out = {}
-	for i = 1, math.min(#(deck or {}), Shared.DECK_SLOTS or 4) do
+	for i = 1, math.min(#(deck or {}), Shared.DECK_SLOT_MAX or 5) do
 		local entry = deck[i]
 		local id = type(entry) == "table" and entry.id or entry
 		local hero = Shared.HERO_BY_ID[id]
@@ -7005,7 +7573,7 @@ local function publish(player, pd)
 	local rec = recordOf(pd)
 	local gear = Core.gearOf(pd)
 	local deckOut = {}
-	for i = 1, math.min(#(pd.deck or {}), Shared.DECK_SLOTS or 4) do
+	for i = 1, math.min(#(pd.deck or {}), Shared.deckSlotCount(pd)) do
 		local id = pd.deck[i]
 		deckOut[i] = { id = id, g = (pd.cards and pd.cards[id] and pd.cards[id].g) or false }
 	end
@@ -7474,48 +8042,48 @@ local root = frame(gui, "Root", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI
 root.ClipsDescendants = false
 
 -- ---------------------------------------------------------------- 상단 바
-local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.06)
+local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 82), UI.bg, 0.1)
 glass(top, 0, UI.neon, 1.2)
 frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.neon, 0.15)
 
 -- 1행: 어좌 HP · 웨이브
-local throneLabel = label(top, "ThroneLabel", UDim2.new(0, 12, 0, 8), UDim2.new(0, 52, 0, 30), T("hud.throne"), UI.gold, 20)
-local hpBack = frame(top, "HpBack", UDim2.new(0.055, 0, 0, 8), UDim2.new(0.29, 0, 0, 30), UI.bg2, 0.1)
-corner(hpBack, 6)
+local throneLabel = label(top, "ThroneLabel", UDim2.new(0, 10, 0, 5), UDim2.new(0, 44, 0, 26), "🐉", UI.gold, 18)
+local hpBack = frame(top, "HpBack", UDim2.new(0.045, 0, 0, 7), UDim2.new(0.30, 0, 0, 22), UI.bg2, 0.08)
+corner(hpBack, 11)
 local hpFill = frame(hpBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI.red, 0.05)
-corner(hpFill, 6)
+corner(hpFill, 11)
 label(hpBack, "HpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "1000 / 1000", UI.text, 18)
 
-local waveLabel = label(top, "WaveLabel", UDim2.new(0.355, 0, 0, 8), UDim2.new(0.19, 0, 0, 30), "", UI.text, 18)
-local waveBtn = button(top, "WaveBtn", UDim2.new(0.555, 0, 0, 7), UDim2.new(0.17, 0, 0, 32), T("hud.start"), UI.red, function()
+local waveLabel = label(top, "WaveLabel", UDim2.new(0.35, 0, 0, 7), UDim2.new(0.20, 0, 0, 22), "", UI.text, 15)
+local waveBtn = button(top, "WaveBtn", UDim2.new(0.555, 0, 0, 6), UDim2.new(0.15, 0, 0, 24), T("hud.start"), UI.red, function()
 	ACTION:FireServer("WaveStart")
 end)
-local rightInfo = label(top, "RightInfo", UDim2.new(0.735, 0, 0, 8), UDim2.new(0.255, -12, 0, 30), "", UI.dim, 16)
+local rightInfo = label(top, "RightInfo", UDim2.new(0.71, 0, 0, 7), UDim2.new(0.28, -12, 0, 22), "", UI.dim, 13)
 
 -- 2행: 신분 · 금전 · 옥패 · 목재 · 석재 · 경험치 · 승급
-local rankChip = frame(top, "RankChip", UDim2.new(0, 12, 0, 50), UDim2.new(0.12, 0, 0, 36), UI.goldDark, 0.15)
+local rankChip = frame(top, "RankChip", UDim2.new(0, 10, 0, 36), UDim2.new(0.105, 0, 0, 26), UI.goldDark, 0.15)
 corner(rankChip, 18)
 local rankText = label(rankChip, "RankText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "", UI.text, 20)
 
-local moneyText = label(top, "Money", UDim2.new(0.128, 0, 0, 50), UDim2.new(0.115, 0, 0, 36), "", UI.gold, 18)
-local jadeText = label(top, "Jade", UDim2.new(0.245, 0, 0, 50), UDim2.new(0.078, 0, 0, 36), "", UI.jade, 17)
-local woodText = label(top, "Wood", UDim2.new(0.325, 0, 0, 50), UDim2.new(0.082, 0, 0, 36), "", Color3.fromRGB(214, 178, 116), 17)
-local stoneText = label(top, "Stone", UDim2.new(0.409, 0, 0, 50), UDim2.new(0.082, 0, 0, 36), "", Color3.fromRGB(190, 196, 204), 17)
+local moneyText = label(top, "Money", UDim2.new(0.118, 0, 0, 36), UDim2.new(0.115, 0, 0, 26), "", UI.gold, 15)
+local jadeText = label(top, "Jade", UDim2.new(0.235, 0, 0, 36), UDim2.new(0.075, 0, 0, 26), "", UI.jade, 15)
+local woodText = label(top, "Wood", UDim2.new(0.312, 0, 0, 36), UDim2.new(0.08, 0, 0, 26), "", Color3.fromRGB(214, 178, 116), 14)
+local stoneText = label(top, "Stone", UDim2.new(0.394, 0, 0, 36), UDim2.new(0.08, 0, 0, 26), "", Color3.fromRGB(190, 196, 204), 14)
 
-local expBack = frame(top, "ExpBack", UDim2.new(0.495, 0, 0, 50), UDim2.new(0.205, 0, 0, 36), UI.bg2, 0.1)
-corner(expBack, 6)
+local expBack = frame(top, "ExpBack", UDim2.new(0.478, 0, 0, 40), UDim2.new(0.215, 0, 0, 8), UI.bg2, 0.1)
+corner(expBack, 5)
 local expFill = frame(expBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(0, 0, 1, 0), UI.blue, 0.1)
 corner(expFill, 6)
 local expText = label(expBack, "ExpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "", UI.text, 16)
 
-local rankBtn = button(top, "RankBtn", UDim2.new(0.705, 0, 0, 50), UDim2.new(0.13, 0, 0, 36), T("hud.promote"), UI.goldDark, function()
+local rankBtn = button(top, "RankBtn", UDim2.new(0.70, 0, 0, 36), UDim2.new(0.115, 0, 0, 26), T("hud.promote"), UI.goldDark, function()
 	ACTION:FireServer("RankUp")
 end)
 
-local nearText = label(top, "NearPad", UDim2.new(0.84, 0, 0, 50), UDim2.new(0.16, -12, 0, 36), "", UI.dim, 14)
+local nearText = label(top, "NearPad", UDim2.new(0.82, 0, 0, 36), UDim2.new(0.17, -12, 0, 26), "", UI.dim, 12)
 
 -- ---------------------------------------------------------------- 좌측: 구역 워프 · 조명 · 언어
-local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.28, 0), UDim2.new(0, 104, 0, 452), UI.bg, 1)
+local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.30, 0), UDim2.new(0, 86, 0, 392), UI.bg, 1)
 glass(left, 14, UI.neon, 1.2)
 local leftLayout = Instance.new("UIListLayout")
 leftLayout.Padding = UDim.new(0, 5)
@@ -7539,7 +8107,8 @@ end
 local orderIndex = 0
 local function addLeftButton(text, color, cb)
 	orderIndex = orderIndex + 1
-	local b = button(left, "Left" .. orderIndex, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 40), text, color, cb)
+	local b = button(left, "Left" .. orderIndex, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 30), text, color, cb)
+	if b:FindFirstChildOfClass("TextLabel") then b:FindFirstChildOfClass("TextLabel").TextSize = 14 end
 	b.LayoutOrder = orderIndex
 	return b
 end
@@ -7669,15 +8238,48 @@ local function showToast(text, kind)
 	toastUntil = softClock + 3.2
 end
 
--- ---------------------------------------------------------------- 대형 금빛 배너
--- V6: 네온 번개 배너 — 웨이브·보스·승급·잭팟이 같은 틀을 쓰고 색만 바뀐다
-local banner = frame(root, "Banner", UDim2.new(0.5, -240, 0.34, 0), UDim2.new(0, 480, 0, 112), UI.bg, 0.04)
-glass(banner, 20, UI.neon, 2.4)
+-- ---------------------------------------------------------------- V8 모던 크레스트 리본 배너
+-- 사선 메탈 리본 + 측면 날개 + 크레스트 엠블럼 + 키커/제목/부제. 웨이브·보스·승급·잭팟이 색만 바꾼다.
+local banner = frame(root, "Banner", UDim2.new(0.5, -240, 0.30, 0), UDim2.new(0, 480, 0, 104), UI.bg, 1)
 banner.Visible = false
-local bannerGrad = gradient(banner, Color3.fromRGB(24, 40, 84), Color3.fromRGB(5, 8, 22), 90)
-local bannerStroke = banner:FindFirstChildOfClass("UIStroke")
-local bannerTitle = label(banner, "Title", UDim2.new(0, 14, 0, 12), UDim2.new(1, -28, 0, 50), "", UI.neon, 36)
+banner.ClipsDescendants = false
+
+local function wing(name, x, rot)
+	local w = frame(banner, name, UDim2.new(0, x, 0.5, -24), UDim2.new(0, 68, 0, 48), UI.gold, 0)
+	w.Rotation = rot
+	w.ZIndex = 1
+	local g = gradient(w, Color3.fromRGB(255, 242, 200), Color3.fromRGB(150, 96, 26), 90)
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(1, 0.75),
+	})
+	w.Visible = true
+	return w
+end
+local wingL = wing("WingL", -34, -12)
+local wingR = wing("WingR", 446, 12)
+
+local ribbon = frame(banner, "Ribbon", UDim2.new(0, 18, 0, 8), UDim2.new(1, -36, 1, -16), UI.bg, 0)
+ribbon.ZIndex = 2
+glass(ribbon, 14, UI.gold, 2.6)
+local ribbonGrad = gradient(ribbon, Color3.fromRGB(16, 26, 56), Color3.fromRGB(5, 8, 20), 90)
+
+-- 크레스트(마름모 엠블럼)
+local crest = frame(banner, "Crest", UDim2.new(0.5, -16, 0, -12), UDim2.new(0, 32, 0, 32), UI.gold, 0)
+crest.Rotation = 45
+crest.ZIndex = 5
+gradient(crest, Color3.fromRGB(255, 244, 201), Color3.fromRGB(182, 112, 12), 90)
+local crestIcon = label(crest, "Icon", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "🏯", UI.goldDark, 15)
+crestIcon.Rotation = -45
+crestIcon.ZIndex = 6
+crestIcon.TextScaled = false
+
+local kicker = label(banner, "Kicker", UDim2.new(0, 44, 0, 22), UDim2.new(1, -88, 0, 16), "WAVE", UI.gold, 13)
+kicker.Font = Enum.Font.GothamBlack
+kicker.ZIndex = 4
+local bannerTitle = label(banner, "Title", UDim2.new(0, 44, 0, 38), UDim2.new(1, -88, 0, 38), "", UI.neon, 30)
 bannerTitle.Font = Enum.Font.GothamBlack
+bannerTitle.ZIndex = 4
 local titleGrad = Instance.new("UIGradient")
 titleGrad.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
@@ -7686,66 +8288,121 @@ titleGrad.Color = ColorSequence.new({
 })
 titleGrad.Rotation = 90
 titleGrad.Parent = bannerTitle
-local bannerSub = label(banner, "Sub", UDim2.new(0, 14, 0, 62), UDim2.new(1, -28, 0, 34), "", UI.text, 18)
+local bannerSub = label(banner, "Sub", UDim2.new(0, 44, 0, 76), UDim2.new(1, -88, 0, 20), "", UI.text, 15)
 bannerSub.TextWrapped = true
--- 번개 줄기 2개 + 스파클 4개 (장식)
+bannerSub.ZIndex = 4
+local bannerStroke = ribbon:FindFirstChildOfClass("UIStroke")
+
+-- 은은한 빛 줄기 (장식)
 local function boltDeco(inx, rot, col)
-	local b = frame(banner, "Bolt", UDim2.new(inx, 0, -0.08, 0), UDim2.new(0, 5, 1.16, 0), Color3.new(1, 1, 1), 0)
+	local b = frame(banner, "Bolt", UDim2.new(inx, 0, 0.06, 0), UDim2.new(0, 3, 0.88, 0), Color3.new(1, 1, 1), 0.45)
 	b.Rotation = rot
-	b.ZIndex = 2
+	b.ZIndex = 3
 	gradient(b, Color3.new(1, 1, 1), col or UI.neon, 90)
 	return b
 end
-boltDeco(0.05, 16, UI.neon)
-boltDeco(0.93, -16, UI.crimson)
-for i = 1, 4 do
-	local sp = frame(banner, "Spark" .. i, UDim2.new(0.12 + (i - 1) * 0.24, 0, 0.12 + (i % 2) * 0.62, 0),
-		UDim2.new(0, 7, 0, 7), Color3.fromRGB(190, 250, 255), 0)
-	corner(sp, 4)
-	sp.ZIndex = 3
-end
+boltDeco(0.10, 14, UI.neon)
+boltDeco(0.90, -14, UI.gold)
+
 local bannerUntil = 0
 
 local function showBanner(title, sub, style)
 	local accent = UI.neon
-	local top = Color3.fromRGB(24, 40, 84)
-	local bottom = Color3.fromRGB(5, 8, 22)
+	local kick = "WAVE"
+	local icon = "🏯"
+	local top = Color3.fromRGB(16, 28, 62)
 	if style == "rift" then
-		accent = UI.crimson
-		top = Color3.fromRGB(56, 10, 30)
+		accent, kick, icon = UI.crimson, "PLAGUE RIFT", "☠️"
+		top = Color3.fromRGB(54, 10, 30)
 	elseif style == "jackpot" then
-		accent = UI.gold
-		top = Color3.fromRGB(64, 44, 8)
+		accent, kick, icon = UI.gold, "JACKPOT", "🏆"
+		top = Color3.fromRGB(60, 42, 8)
 	elseif style == "hook" then
-		accent = Color3.fromRGB(168, 240, 255)
+		accent, kick, icon = Color3.fromRGB(168, 240, 255), "ALERT", "⚠️"
+	elseif style == "rank" then
+		accent, kick, icon = Color3.fromRGB(186, 150, 255), "RANK UP", "👑"
+	elseif style == "boss" then
+		accent, kick, icon = Color3.fromRGB(208, 120, 255), "BOSS", "👹"
 	elseif style == "wave" then
-		accent = Color3.fromRGB(255, 214, 106)
+		accent, kick, icon = Color3.fromRGB(255, 214, 106), "WAVE", "🏯"
 		top = Color3.fromRGB(20, 52, 96)
 	end
 	if bannerStroke then bannerStroke.Color = accent end
-	bannerGrad.Color = ColorSequence.new({
+	ribbonGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, top),
-		ColorSequenceKeypoint.new(1, bottom),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 8, 20)),
 	})
 	titleGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.55, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.45)),
+		ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.55)),
 		ColorSequenceKeypoint.new(1, accent),
 	})
+	kicker.Text = kick
+	kicker.TextColor3 = accent
+	crestIcon.Text = icon
 	bannerTitle.Text = tostring(title or "")
 	bannerSub.Text = tostring(sub or "")
-	bannerSub.TextColor3 = Color3.fromRGB(217, 238, 255)
+	bannerSub.TextColor3 = Color3.fromRGB(255, 238, 203)
 	banner.Visible = true
-	banner.Size = UDim2.new(0, 380, 0, 96)
-	banner.Position = UDim2.new(0.5, -190, 0.34, 0)
-	bannerUntil = softClock + 2.6
-	TweenService:Create(banner, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 480, 0, 112),
-		Position = UDim2.new(0.5, -240, 0.33, 0),
+	banner.Size = UDim2.new(0, 420, 0, 90)
+	banner.Position = UDim2.new(0.5, -210, 0.31, 0)
+	wingL.BackgroundTransparency = 0.15
+	wingR.BackgroundTransparency = 0.15
+	bannerUntil = softClock + 2.8
+	TweenService:Create(banner, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 480, 0, 104),
+		Position = UDim2.new(0.5, -240, 0.30, 0),
 	}):Play()
+	ribbon.BackgroundTransparency = 0.02
 end
 BANNER.OnClientEvent:Connect(function(title, sub, style)
 	showBanner(tr(tostring(title or "")), tr(tostring(sub or "")), tostring(style or "rank"))
+end)
+
+-- ---------------------------------------------------------------- V8 위인 소환 컷신
+local cut = frame(root, "Cutscene", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(2, 4, 12), 0.12)
+cut.Visible = false
+cut.Active = true
+local cutPillar = frame(cut, "Pillar", UDim2.new(0.5, -24, 0, 0), UDim2.new(0, 48, 1, 0), Color3.new(1, 1, 1), 0)
+local pg = gradient(cutPillar, Color3.fromRGB(255, 244, 200), Color3.fromRGB(160, 240, 255), 90)
+pg.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.45, 0.45),
+	NumberSequenceKeypoint.new(0.8, 0.05),
+	NumberSequenceKeypoint.new(1, 0.7),
+})
+local cutIcon = label(cut, "Icon", UDim2.new(0.5, -70, 0.42, -70), UDim2.new(0, 140, 0, 140), "⚓", UI.gold, 64)
+cutIcon.Font = Enum.Font.GothamBlack
+local cutKick = label(cut, "Kicker", UDim2.new(0, 0, 0.55, 0), UDim2.new(1, 0, 0, 24), T("cut.kicker"), UI.gold, 16)
+cutKick.Font = Enum.Font.GothamBlack
+local cutName = label(cut, "Name", UDim2.new(0, 0, 0.58, 0), UDim2.new(1, 0, 0, 48), "", UI.text, 40)
+cutName.Font = Enum.Font.GothamBlack
+local cutQuote = label(cut, "Quote", UDim2.new(0, 40, 0.66, 0), UDim2.new(1, -80, 0, 52), "", UI.gold, 18)
+cutQuote.TextWrapped = true
+local cutUntil = 0
+
+local function showCutscene(heroId)
+	local hero = Shared.HERO_BY_ID[heroId]
+	if not hero then return end
+	local col = UI.gold
+	if hero.tier == "mythic" then col = Color3.fromRGB(255, 134, 214)
+	elseif hero.tier == "legendary" then col = UI.gold
+	else col = Color3.fromRGB(186, 128, 246) end
+	cutIcon.Text = hero.icon
+	cutIcon.TextColor3 = col
+	cutKick.Text = T("cut.kicker") .. " · " .. Shared.heroTierName(hero.tier, lang)
+	cutKick.TextColor3 = col
+	cutName.Text = (lang == "en" and hero.en) or hero.ko
+	cutQuote.Text = Shared.heroQuote(heroId, lang)
+	cut.Visible = true
+	cut.BackgroundTransparency = 0.9
+	cutUntil = softClock + 3.0
+	TweenService:Create(cut, TweenInfo.new(0.25), { BackgroundTransparency = 0.12 }):Play()
+end
+cut.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		cutUntil = 0
+	end
 end)
 
 -- ---------------------------------------------------------------- 모달 틀
@@ -8179,11 +8836,29 @@ end
 
 local function renderDeckTab(index)
 	index = index + 1
+	local slots = tonumber(prog.slots) or Shared.deckSlotCount(prog)
 	local head = buildRow(index, 26)
 	head.BackgroundTransparency = 1
 	label(head, "DeckHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
-		T("lobby.deckSlots", #(prog.deck or {}), Shared.DECK_SLOTS), UI.gold, 16)
-	for slot = 1, Shared.DECK_SLOTS do
+		T("lobby.deckSlots", #(prog.deck or {}), slots), UI.gold, 16)
+	-- V8 황금 5번째 칸: 잠겨 있으면 해금 줄을 먼저 보여 준다
+	if not prog.slot5 then
+		index = index + 1
+		local gold = buildRow(index, 44)
+		gold.BackgroundColor3 = Color3.fromRGB(46, 34, 10)
+		label(gold, "Gold", UDim2.new(0, 8, 0, 6), UDim2.new(1, -150, 0, 18), "🌟 " .. T("slot5.locked"), UI.gold, 15)
+		label(gold, "GoldDs", UDim2.new(0, 8, 0, 24), UDim2.new(1, -150, 0, 16), T("slot5.desc"), UI.dim, 11)
+		button(gold, "Unlock", UDim2.new(1, -136, 0, 6), UDim2.new(0, 128, 0, 32), T("slot5.unlock"), UI.goldDark, function()
+			PROG:FireServer("UnlockSlot")
+		end)
+	end
+	for slot = 1, math.max(Shared.DECK_SLOT_MAX, slots) do
+		if slot > slots then
+			index = index + 1
+			local locked = buildRow(index, 34)
+			locked.BackgroundColor3 = Color3.fromRGB(30, 24, 10)
+			label(locked, "Lock", UDim2.new(0, 8, 0, 6), UDim2.new(1, -16, 0, 22), "🔒 " .. T("slot5.locked"), UI.dim, 13)
+		else
 		index = index + 1
 		local id = (prog.deck or {})[slot]
 		local c = id and cardById(id) or nil
@@ -8195,6 +8870,38 @@ local function renderDeckTab(index)
 			button(row, "Off", UDim2.new(1, -110, 0, 11), UDim2.new(0, 100, 0, 30), T("deck.unequip"), UI.bg2, function()
 				PROG:FireServer("Unequip", c.id)
 			end)
+		end
+		end
+	end
+	-- V8 인연 시너지 배지
+	index = index + 1
+	local synRow = buildRow(index, 52)
+	synRow.BackgroundTransparency = 1
+	label(synRow, "SynHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 0, 16), T("syn.title"), UI.gold, 13)
+	local synText = {}
+	local synList = (lang == "en" and prog.synergyListEn) or prog.synergies or {}
+	for _, syn in ipairs(synList) do
+		synText[#synText + 1] = (syn.on and "● " or "○ ") .. syn.icon .. " " .. syn.name
+	end
+	label(synRow, "SynList", UDim2.new(0, 6, 0, 17), UDim2.new(1, -12, 0, 34), table.concat(synText, "   "), UI.dim, 11)
+	-- V8 병사 각성
+	local aw = prog.awakenable or {}
+	if #aw > 0 then
+		index = index + 1
+		local awHead = buildRow(index, 22)
+		awHead.BackgroundTransparency = 1
+		label(awHead, "AwHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0), T("awaken.title"), UI.gold, 13)
+		for _, a in ipairs(aw) do
+			index = index + 1
+			local row = buildRow(index, 46)
+			label(row, "Icon", UDim2.new(0, 8, 0, 8), UDim2.new(0, 32, 0, 28), a.icon, UI.text, 18)
+			label(row, "Name", UDim2.new(0, 44, 0, 4), UDim2.new(1, -160, 0, 18), (lang == "en" and a.en) or a.ko, UI.text, 14)
+			label(row, "Ds", UDim2.new(0, 44, 0, 22), UDim2.new(1, -160, 0, 18),
+				T("awaken.desc", Shared.AWAKEN.cards, Shared.AWAKEN.jade) .. " · " .. tostring(a.n) .. "/" .. tostring(Shared.AWAKEN.cards), UI.dim, 10)
+			button(row, "Aw", UDim2.new(1, -110, 0, 8), UDim2.new(0, 100, 0, 30), T("awaken.title"),
+				a.ok and UI.goldDark or UI.bg2, function()
+					PROG:FireServer("Awaken", a.id)
+				end)
 		end
 	end
 	index = index + 1
@@ -8339,8 +9046,14 @@ local function renderGearTab(index)
 		corner(accent, 3)
 		label(row, "Slot", UDim2.new(0, 12, 0, 4), UDim2.new(0.28, -12, 0, 20),
 			((lang == "en" and meta.en) or meta.ko), UI.dim, 13)
+		local exItem = nil
+		if item then
+			for _, it in ipairs(g.owned or {}) do
+				if it.id == item.id and it.exclusive then exItem = it end
+			end
+		end
 		label(row, "Name", UDim2.new(0, 12, 0, 22), UDim2.new(0.62, -12, 0, 24),
-			item and ((lang == "en" and item.en) or item.ko) or T("gear.empty"), col, 18)
+			(item and ((lang == "en" and item.en) or item.ko) or T("gear.empty")) .. (exItem and (" ✨" .. T("ex.badge")) or ""), col, 18)
 		if item then
 			label(row, "Rarity", UDim2.new(0.30, 0, 0, 4), UDim2.new(0.34, 0, 0, 20),
 				Shared.gearRarityName(item.rarity, lang), col, 12)
@@ -8383,7 +9096,8 @@ local function renderGearTab(index)
 			label(row, "Name", UDim2.new(0, 10, 0, 5), UDim2.new(0.56, -10, 0, 22),
 				(lang == "en" and it.en) or it.ko, col, 16)
 			label(row, "Info", UDim2.new(0, 10, 0, 27), UDim2.new(0.72, -10, 0, 18),
-				gearStatText(it) .. (on and (" · " .. T("gear.equipped")) or ""), UI.dim, 11)
+				gearStatText(it) .. (on and (" · " .. T("gear.equipped")) or "")
+					.. (it.exclusive and (" · ✨ " .. T("ex.badge")) or ""), it.exclusive and UI.gold or UI.dim, 11)
 			button(row, "Eq", UDim2.new(1, -104, 0, 10), UDim2.new(0, 94, 0, 30),
 				on and T("gear.unequip") or T("gear.equip"), on and UI.bg2 or Color3.fromRGB(20, 96, 120), function()
 					if on then
@@ -8627,8 +9341,29 @@ end
 
 local applyCharacterGear   -- 아래 V6 캐릭터 장비 절에서 채운다
 
+local cardSeen = nil
 PROG.OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" or payload.kind ~= "progress" then return end
+	-- V8: 새 위인 카드가 들어오면 소환 컷신 (첫 동기화 때는 기준값만 잡는다)
+	if type(payload.cards) == "table" then
+		if cardSeen == nil then
+			cardSeen = {}
+			for _, c in ipairs(payload.cards) do cardSeen[c.id] = c.n or 1 end
+		else
+			local bestHero = nil
+			for _, c in ipairs(payload.cards) do
+				local before = cardSeen[c.id] or 0
+				if (c.n or 1) > before then
+					local hero = Shared.HERO_BY_ID[c.id]
+					if hero and hero.skill then
+						if not bestHero or (hero.tier == "mythic") then bestHero = c.id end
+					end
+				end
+				cardSeen[c.id] = c.n or 1
+			end
+			if bestHero then showCutscene(bestHero) end
+		end
+	end
 	prog = payload
 	prog.loaded = true
 	updateSpeedButtons()
@@ -8963,6 +9698,9 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if banner.Visible and softClock > bannerUntil then
 		banner.Visible = false
+	end
+	if cut.Visible and softClock > cutUntil then
+		cut.Visible = false
 	end
 	if auraPart and auraPart.Parent then
 		auraPart.CFrame = auraPart.CFrame * CFrame.Angles(0, dt * 1.2, 0)

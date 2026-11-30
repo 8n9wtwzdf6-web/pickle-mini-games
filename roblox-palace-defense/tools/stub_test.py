@@ -413,7 +413,7 @@ check("gacha.notEnough", #sent[#sent].results == 0 and pd.jade == 10, tostring(p
 
 -- 10) 상점 payload (이름·설명·보유·테스트 모드)
 local shop = M.shopPayload(player)
-check("shop.payloadLists", #shop.products == 4 and #shop.passes == 4, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
+check("shop.payloadLists", #shop.products == 4 and #shop.passes == 5, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
 check("shop.studioFlag", shop.studio == true, tostring(shop.studio))
 check("shop.passOwned", shop.passes[2].owned == true, tostring(shop.passes[2].key))
 check("shop.localized", shop.products[1].nameEn == "100 Jade" and shop.products[1].name == "옥패 100",
@@ -430,7 +430,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) V5 공용 표 (사파리판과 같은 수치)
-check("v5.version", Shared.VERSION == "7.0", tostring(Shared.VERSION))
+check("v5.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
 check("v5.heroes", #Shared.HEROES >= 12, tostring(#Shared.HEROES))
 check("v5.heroPool", #Shared.heroPoolOf("legendary") >= 3 and #Shared.heroPoolOf("common") >= 3, "")
 check("v5.heroMul", math.abs(Shared.heroMul("h_dragon", false) - 1.75) < 1e-6
@@ -536,8 +536,8 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) 장비 표 (사파리판과 같은 15종 · 4칸 · 5등급)
-check("v6.version", Shared.VERSION == "7.0", tostring(Shared.VERSION))
-check("v6.gearCount", #Shared.GEAR == 15, tostring(#Shared.GEAR))
+check("v6.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
+check("v6.gearCount", #Shared.GEAR == 18, tostring(#Shared.GEAR))
 check("v6.gearSlots", #Shared.GEAR_SLOTS == 4 and Shared.GEAR_SLOTS[1] == "weapon" and Shared.GEAR_SLOTS[4] == "aura",
   table.concat(Shared.GEAR_SLOTS, ","))
 local slots, rarities = {}, {}
@@ -559,9 +559,9 @@ check("v6.gearTotals", totals.atk == 85 and totals.rng == 45, totals.atk .. "/" 
 check("v6.gearMul", math.abs(Shared.gearMul({ weapon = "dragon_flame_sword" }, "atk") - 1.85) < 1e-6,
   tostring(Shared.gearMul({ weapon = "dragon_flame_sword" }, "atk")))
 check("v6.gearBest", Shared.gearBest({ iron_sword = true, dragon_flame_sword = true }, "weapon").id == "dragon_flame_sword", "")
-check("v6.gearPool", #Shared.gearPoolOf("mythic") == 3 and #Shared.gearPoolOf("common") == 2,
+check("v6.gearPool", #Shared.gearPoolOf("mythic") == 4 and #Shared.gearPoolOf("common") == 2,
   tostring(#Shared.gearPoolOf("mythic")))
-check("v6.gearSlotPool", #Shared.gearSlotPool("weapon") == 4, tostring(#Shared.gearSlotPool("weapon")))
+check("v6.gearSlotPool", #Shared.gearSlotPool("weapon") == 5, tostring(#Shared.gearSlotPool("weapon")))
 
 -- 3) 지급 · 장착 · 최적 장착 · 해제
 local player = { UserId = 9001, Name = "V6" }
@@ -594,7 +594,7 @@ check("v6.unequipGear", Core.unequipGear(pd, "weapon") == true and g.equipped.we
 check("v6.unequipAll", Core.unequipAllGear(pd) >= 1 and next(g.equipped) == nil, "")
 
 -- 4) 위인 5인 · 전용 스킬
-check("v6.heroes17", #Shared.HEROES == 17, tostring(#Shared.HEROES))
+check("v6.heroes20", #Shared.HEROES == 20, tostring(#Shared.HEROES))
 check("v6.greatFigures", #Shared.GREAT_FIGURES == 5, tostring(#Shared.GREAT_FIGURES))
 local sk = Shared.heroSkillOf("h_yisunsin")
 check("v6.skillCrane", sk and sk.id == "crane" and sk.cd == 14 and sk.ko == "학익진 포격" and sk.en == "Crane Wing Bombardment",
@@ -618,7 +618,7 @@ check("v6.codeGearOnce", (not cr2.ok) and cr2.reason == "used", tostring(cr2.rea
 pd.cards = { h_militia = { n = 1, g = false }, h_yisunsin = { n = 1, g = true } }
 pd.deck = { "h_militia", "h_yisunsin" }
 local pay = P.payload(pd)
-check("v6.payloadGear", pay.gear ~= nil and pay.gear.count >= 5 and pay.gear.total == 15, tostring(pay.gear and pay.gear.count))
+check("v6.payloadGear", pay.gear ~= nil and pay.gear.count >= 5 and pay.gear.total == 18, tostring(pay.gear and pay.gear.count))
 local foundSkill = false
 for _, c in ipairs(pay.cards) do
   if c.id == "h_yisunsin" then foundSkill = c.skill == "crane" and c.skillKo == "학익진 포격" and c.skillCd == 14 end
@@ -648,7 +648,7 @@ local res = {}
 local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
 
 -- 1) 버전 · 결투장 등급 5단계
-check("v7.version", Shared.VERSION == "7.0", tostring(Shared.VERSION))
+check("v7.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
 check("v7.tiers", #Shared.ARENA_TIERS == 5 and Shared.ARENA_TIERS[1].ko == "훈련병"
   and Shared.ARENA_TIERS[5].ko == "어사대장" and Shared.ARENA_TIERS[5].en == "Inspector Marshal", tostring(#Shared.ARENA_TIERS))
 check("v7.tierIndex", Shared.arenaTierIndex(0) == 0 and Shared.arenaTierIndex(249) == 0
@@ -673,7 +673,7 @@ local rp = {}
 for _, r in ipairs(Shared.ARENA_RIVALS) do rp[#rp + 1] = Shared.arenaRivalPower(r) end
 local ascending = true
 for i = 2, #rp do if rp[i] <= rp[i - 1] then ascending = false end end
-check("v7.rivals", #Shared.ARENA_RIVALS == 6 and rp[1] == 188 and rp[6] == 1232 and ascending,
+check("v7.rivals", #Shared.ARENA_RIVALS == 6 and rp[1] == 188 and rp[6] == 1253 and ascending,
   table.concat(rp, "/"))
 
 -- 3) 전적 · 등급 변화
@@ -804,6 +804,200 @@ check("v7.trLose", trLose == "Duel lost · -10 · Gold +80", trLose)
 return res
 """
 
+
+V8_TEST = r"""
+local Core = require("Core")
+local Shared = require("Shared")
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+-- 1) 버전 · 덱 4+1
+check("v8.version", Shared.VERSION == "8.0", tostring(Shared.VERSION))
+check("v8.slots", Shared.DECK_SLOT_BASE == 4 and Shared.DECK_SLOT_MAX == 5, tostring(Shared.DECK_SLOT_MAX))
+check("v8.slot5Default", Shared.deckSlotCount({}) == 4 and Shared.deckSlotCount({ slot5 = true }) == 5, "")
+
+-- 2) 위인 8인 (신화 2 · 전설 3 · 영웅 3) · 전용 스킬 8종
+local fighters = {}
+for _, h in ipairs(Shared.HEROES) do if h.skill then fighters[#fighters + 1] = h end end
+local tiers = { mythic = 0, legendary = 0, epic = 0 }
+for _, h in ipairs(fighters) do tiers[h.tier] = (tiers[h.tier] or 0) + 1 end
+check("v8.heroCount8", #fighters == 8, tostring(#fighters))
+check("v8.heroTiers", tiers.mythic == 2 and tiers.legendary == 3 and tiers.epic == 3,
+  tostring(tiers.mythic) .. "/" .. tostring(tiers.legendary) .. "/" .. tostring(tiers.epic))
+local skillIds = {}
+for _, h in ipairs(fighters) do skillIds[h.skill] = true end
+check("v8.skillIds", skillIds.crane and skillIds.hunmin and skillIds.hwarang and skillIds.tangeum
+  and skillIds.salsu and skillIds.gwijoo and skillIds.elixir and skillIds.hwangsan, tostring(#fighters))
+local sejong = Shared.heroSkillOf("h_sejong")
+check("v8.hunminText", sejong and sejong.ko == "훈민정음 어명" and sejong.en == "Hunminjeongeum Edict" and sejong.cd == 16,
+  sejong and sejong.ko or "nil")
+check("v8.heroQuotes", Shared.heroQuote("h_sejong", "en") ~= "" and Shared.heroQuote("h_shinlip", "ko") ~= "", "")
+
+-- 3) 황금 5번째 칸: 코드 HERO5 · 황금 패스 · 50웨이브
+local player = { UserId = 9800, Name = "V8" }
+table.insert(players, player)
+local pd = Core.getData(player)
+check("v8.slot5Locked", pd.slot5 ~= true and Shared.deckSlotCount(pd) == 4, "")
+local notYet = Shared.checkSlot5Milestone(pd, 49)
+check("v8.milestone49", notYet == false and pd.slot5 ~= true, "")
+local at50 = Shared.checkSlot5Milestone(pd, 50)
+check("v8.milestone50", at50 == true and pd.slot5 == true and Shared.deckSlotCount(pd) == 5, "")
+check("v8.unlockOnce", Shared.unlockSlot5(pd, "again") == false, "")
+local pd2 = Core.getData({ UserId = 9801, Name = "V8b" })
+pd2.cards = { h_yisunsin = { n = 1 }, h_sejong = { n = 1 }, h_eulji = { n = 1 }, h_gangamchan = { n = 1 }, h_kimyusin = { n = 1 }, h_heojun = { n = 1 } }
+local codeRes = Core.progression.redeem(pd2, "HERO5")
+check("v8.codeHero5", codeRes.ok and codeRes.slot5 == true and pd2.slot5 == true, tostring(codeRes.reason))
+for _, id in ipairs({ "h_yisunsin", "h_sejong", "h_eulji", "h_gangamchan", "h_kimyusin" }) do
+  Core.progression.equip(pd2, id)
+end
+check("v8.deckFive", #pd2.deck == 5, tostring(#pd2.deck))
+local passPd = Core.getData({ UserId = 9802, Name = "V8c" })
+check("v8.passCatalog", Shared.GAMEPASSES.GoldenSlot ~= nil and Shared.GAMEPASSES.GoldenSlot.id == 0, "")
+Shared.unlockSlot5(passPd, "Golden Pass")
+check("v8.passUnlock", passPd.slot5 == true and passPd.slot5Source == "Golden Pass", tostring(passPd.slot5Source))
+
+-- 4) 인연 시너지 4종
+local savior = Shared.synBonus({ "h_yisunsin", "h_eulji" })
+check("v8.synSavior", math.abs(savior.atk - 1.25) < 1e-6 and savior.count == 1, tostring(savior.atk))
+local genius = Shared.synBonus({ "h_gangamchan", "h_kimyusin" })
+check("v8.synGenius", math.abs(genius.cd - 0.8) < 1e-6 and math.abs(genius.critDmg - 1.3) < 1e-6, tostring(genius.cd))
+local peace = Shared.synBonus({ { id = "h_sejong" }, "h_heojun" })
+check("v8.synPeace", math.abs(peace.gold - 1.2) < 1e-6 and math.abs(peace.jade - 1.2) < 1e-6 and peace.heal == 6, tostring(peace.heal))
+local last = Shared.synBonus({ "h_gyebaek", "h_shinlip" })
+check("v8.synLastStand", math.abs(last.boss - 1.35) < 1e-6, tostring(last.boss))
+local none = Shared.synBonus({ "h_militia" })
+check("v8.synNone", none.count == 0 and none.atk == 1, tostring(none.count))
+local listKo = Shared.synergyList({ "h_yisunsin", "h_eulji" }, "ko")
+local listEn = Shared.synergyList({ "h_yisunsin", "h_eulji" }, "en")
+local anyOn = false
+for _, s in ipairs(listEn) do if s.on and s.name == "Saviors of the Nation" then anyOn = true end end
+check("v8.synList", #listKo == 4 and listKo[1].on and anyOn and listKo[1].desc:find("25") ~= nil, tostring(#listKo))
+
+-- 5) 필드 적용: ATK +25% · 보스 +35%
+local bossPlayer = { UserId = 9805, Name = "V8f" }
+table.insert(players, bossPlayer)
+local bp = Core.getData(bossPlayer)
+bp.deck = { "h_gyebaek", "h_shinlip" }
+check("v8.bossMulOwner", math.abs(Core.bossDmgMul(bossPlayer) - 1.35) < 1e-6, tostring(Core.bossDmgMul(bossPlayer)))
+Core.grantGear(bp, "joseon_blade")
+Core.equipGear(bp, "joseon_blade")
+bp.deck = { "h_kimyusin", "h_shinlip" }
+check("v8.bossMulGear", math.abs(Core.bossDmgMul(bossPlayer) - 1.3) < 1e-6, tostring(Core.bossDmgMul(bossPlayer)))
+local atkPlayer = { UserId = 9809, Name = "V8atk" }
+table.insert(players, atkPlayer)
+local ap = Core.getData(atkPlayer)
+ap.deck = { "h_yisunsin" }
+local soloAtk = Core.atkBuffMul(atkPlayer)
+ap.deck = { "h_yisunsin", "h_eulji" }
+local duoAtk = Core.atkBuffMul(atkPlayer)
+check("v8.fieldAtk", math.abs(duoAtk / soloAtk - 1.25) < 1e-6, tostring(duoAtk) .. "/" .. tostring(soloAtk))
+
+-- 6) 전용 장비 매칭 5종
+local exPd = Core.getData({ UserId = 9806, Name = "V8g" })
+for _, id in ipairs({ "dragon_flame_sword", "gwangmu_crown", "lightning_spear", "joseon_blade", "jade_charm", "jade_dragon_aura", "white_tiger_aura" }) do
+  Core.grantGear(exPd, id)
+end
+exPd.deck = { "h_yisunsin", "h_sejong", "h_eulji", "h_kimyusin", "h_heojun" }
+Core.equipGear(exPd, "dragon_flame_sword")
+local exY = Shared.exclusiveBonus(exPd.deck, Core.gearOf(exPd).equipped)
+check("v8.exYisunsin", math.abs(exY.craneAoe - 1.4) < 1e-6 and exY.burn == 2, tostring(exY.craneAoe))
+Core.equipGear(exPd, "gwangmu_crown")
+local exS = Shared.exclusiveBonus(exPd.deck, Core.gearOf(exPd).equipped)
+check("v8.exSejong", math.abs(exS.stun - 1.5) < 1e-6 and math.abs(exS.buffDur - 1.5) < 1e-6, tostring(exS.stun))
+Core.equipGear(exPd, "lightning_spear")
+exPd.deck = { "h_eulji", "h_gangamchan", "h_sejong", "h_heojun" }
+local exChain = Shared.exclusiveBonus(exPd.deck, Core.gearOf(exPd).equipped)
+check("v8.exChain", exChain.chain == 3, tostring(exChain.chain))
+Core.equipGear(exPd, "joseon_blade")
+Core.equipGear(exPd, "white_tiger_aura")
+exPd.deck = { "h_kimyusin", "h_gyebaek", "h_sejong", "h_heojun" }
+local exB = Shared.exclusiveBonus(exPd.deck, Core.gearOf(exPd).equipped)
+check("v8.exBlade", math.abs(exB.crit - 0.15) < 1e-6 and math.abs(exB.boss - 0.3) < 1e-6, tostring(exB.crit))
+Core.equipGear(exPd, "jade_charm")
+exPd.deck = { "h_heojun", "h_sejong" }
+local exH = Shared.exclusiveBonus(exPd.deck, Core.gearOf(exPd).equipped)
+check("v8.exHealer", math.abs(exH.heal - 0.5) < 1e-6, tostring(exH.heal))
+local badge = Shared.exclusiveBadge("jade_charm", exPd.deck, Core.gearOf(exPd).equipped)
+check("v8.exBadge", badge ~= nil and badge.id == "healer", badge and badge.id or "nil")
+local exList = Shared.exclusiveList(exPd.deck, Core.gearOf(exPd).equipped, "en")
+check("v8.exList", #exList >= 1 and exList[1].desc ~= "", tostring(#exList))
+
+-- 7) 병사 각성
+local awPd = Core.getData({ UserId = 9807, Name = "V8h" })
+awPd.cards = { h_militia = { n = 3 } }
+awPd.jade = 400
+local awRes = Core.progression.awaken(awPd, "h_militia")
+local awHero = awRes.ok and Shared.HERO_BY_ID[awRes.hero] or nil
+check("v8.awaken", awRes.ok == true and awHero ~= nil and awHero.skill ~= nil, tostring(awRes.reason))
+check("v8.awakenCost", awPd.jade == 100 and awPd.cards.h_militia == nil, tostring(awPd.jade))
+check("v8.awakenBlocked", Core.progression.awaken(awPd, "h_yisunsin").reason == "not-soldier", "")
+awPd.cards.h_archer = { n = 1 }
+check("v8.awakenCards", Core.progression.awaken(awPd, "h_archer").reason == "cards", "")
+local awList = Shared.awakenable({ h_militia = { n = 3 }, h_spear = { n = 1 } })
+check("v8.awakenableList", #awList == 2 and awList[1].ok == true and awList[2].ok == false, tostring(#awList))
+
+-- 8) 결투장: 5칸 · 시너지 · 새 스킬
+local arenaPd = Core.getData({ UserId = 9808, Name = "V8i" })
+arenaPd.cards = { h_yisunsin = { n = 1 }, h_eulji = { n = 1 }, h_gangamchan = { n = 1 }, h_kimyusin = { n = 1 }, h_sejong = { n = 1 } }
+arenaPd.deck = { "h_yisunsin", "h_eulji", "h_gangamchan", "h_kimyusin" }
+local p4 = Shared.arenaPower(arenaPd.deck, arenaPd.cards, Core.gearOf(arenaPd).equipped, 0)
+arenaPd.deck = { "h_yisunsin", "h_eulji", "h_gangamchan", "h_kimyusin", "h_sejong" }
+local p5 = Shared.arenaPower(arenaPd.deck, arenaPd.cards, Core.gearOf(arenaPd).equipped, 0)
+check("v8.arenaFive", p5 > p4, tostring(p4) .. "/" .. tostring(p5))
+local side5 = Shared.arenaSide(arenaPd.deck, arenaPd.cards, {}, 0, "me")
+check("v8.arenaSide5", #side5.heroes == 5, tostring(#side5.heroes))
+local plain = Shared.arenaSide({ "h_yisunsin" }, nil, {}, 0, "solo")
+local paired = Shared.arenaSide({ "h_yisunsin", "h_eulji" }, nil, {}, 0, "duo")
+local function teamAtk(side)
+  local t = 0
+  for _, h in ipairs(side.heroes) do t = t + h.atk end
+  return t
+end
+local expectPaired = (Shared.ARENA.BASE_ATK + paired.power * Shared.ARENA.ATK_PER_POWER) * 1.25
+local expectPlain = (Shared.ARENA.BASE_ATK + plain.power * Shared.ARENA.ATK_PER_POWER)
+check("v8.arenaSynAtk", math.abs(teamAtk(paired) - expectPaired) < 0.01 and math.abs(teamAtk(plain) - expectPlain) < 0.01,
+  tostring(teamAtk(paired)) .. "/" .. tostring(expectPaired))
+local duelDeck = { "h_sejong", "h_kimyusin", "h_shinlip", "h_heojun" }
+local seen = {}
+for seed = 1, 6 do
+  local a, b = Shared.arenaSide(duelDeck, nil, {}, 1, "a"), Shared.arenaSide(duelDeck, nil, {}, 1, "b")
+  local d = Shared.arenaDuel(a, b, seed)
+  for _, e in ipairs(d.events) do if e.skill then seen[e.skill] = (seen[e.skill] or 0) + 1 end end
+  check("v8.duelEnds" .. seed, d.actions > 0 and d.actions <= Shared.ARENA.MAX_ACTIONS, tostring(d.actions))
+end
+check("v8.duelNewSkills", (seen.hunmin or 0) + (seen.hwarang or 0) + (seen.tangeum or 0) >= 3,
+  tostring(seen.hunmin) .. "/" .. tostring(seen.hwarang) .. "/" .. tostring(seen.tangeum))
+
+-- 9) 저장 · 복원 (slot5)
+arenaPd.slot5 = true
+local snap2 = Core.buildSave(arenaPd, {})
+check("v8.saveSlot5", snap2.slot5 == true and snap2.saveVersion == 8, tostring(snap2.slot5))
+local restored = Core.newData()
+Core.applySave(restored, snap2)
+check("v8.restoreSlot5", restored.slot5 == true, tostring(restored.slot5))
+
+-- 10) 문구 (KO/EN)
+check("v8.i18nSlot5", Shared.T("en", "slot5.unlock") == "Unlock 5th golden slot" and Shared.T("ko", "slot5.unlock") == "5번째 황금 칸 해금",
+  Shared.T("en", "slot5.unlock"))
+check("v8.i18nSyn", Shared.T("en", "syn.savior") == "Saviors of the Nation" and Shared.T("ko", "syn.genius") == "천재 병법가", "")
+check("v8.i18nAwaken", Shared.T("en", "awaken.title") == "Awakening", Shared.T("en", "awaken.title"))
+check("v8.i18nHeroTier", Shared.heroTierName("mythic", "en") == "Mythic" and Shared.heroTierName("mythic", "ko") == "신화", "")
+check("v8.trSlot5", Shared.tr("en", "황금 5번째 칸 해금!") == "Golden 5th slot unlocked!", Shared.tr("en", "황금 5번째 칸 해금!"))
+local v8Phrases = {
+  "황금 5번째 칸 해금!", "황금 칸 해금!", "각성!", "세종대왕", "김유신", "신립",
+  "훈민정음 어명", "화랑 통일검", "탄금대 기병돌격",
+  "구국의 명장", "천재 병법가", "태평성대", "결사 항전",
+  "조선 명검", "거북선 깃발", "용포 도포",
+}
+local koLeft = 0
+for _, text in ipairs(v8Phrases) do
+  if Shared.tr("en", text):find("[가-힣]") then koLeft = koLeft + 1 end
+end
+check("v8.phraseHangul", koLeft == 0, tostring(koLeft))
+
+return res
+"""
+
 CORE_TEST = r"""
 local Core = require("Core")
 local Shared = require("Shared")
@@ -908,6 +1102,7 @@ def main():
         return 1
 
     progress = lua.execute(PROGRESS_TEST)
+    v8res = lua.execute(V8_TEST)
     v6res = lua.execute(V6_TEST)
     v7res = lua.execute(V7_TEST)
     extra = lua.execute(CORE_TEST)
@@ -919,7 +1114,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, progress, v6res, v7res, extra, monetize, results):
+    for block in (i18n, progress, v6res, v7res, v8res, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

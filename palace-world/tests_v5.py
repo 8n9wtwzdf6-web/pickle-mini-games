@@ -113,22 +113,24 @@ def run(lang, viewport, mobile, shot=False, lite=False):
         ok(tag + ".rigAnimates", isinstance(rig2.get("legX"), (int, float)) and abs(rig2["legX"]) > 0.01, str(rig2))
 
         # ---------------------------------------------------------- 2) 2배속
-        page.evaluate("() => { GAME.killAll(); GAME.setWave(0); }")
+        page.evaluate("() => { GAME.setAutoSkip(false); GAME.killAll(); GAME.setWave(0); GAME.sim(0.3); GAME.killAll(); GAME.sim(0.1); }")
         d1 = page.evaluate("""() => {
           GAME.setSpeed(1);
           GAME.spawnAt('zombie', 0, 700);
-          const z0 = GAME.foes()[0].z;
+          const pick = () => GAME.foes().reduce((b, f) => Math.abs(f.z - 700) < Math.abs(b.z - 700) ? f : b, { z: 1e9 });
+          const z0 = pick().z;
           GAME.sim(0.5);
-          const z1 = GAME.foes()[0].z;
+          const z1 = pick().z;
           GAME.killAll();
           return Math.abs(z0 - z1);
         }""")
         d2 = page.evaluate("""() => {
           GAME.setSpeed(2);
           GAME.spawnAt('zombie', 0, 700);
-          const z0 = GAME.foes()[0].z;
+          const pick = () => GAME.foes().reduce((b, f) => Math.abs(f.z - 700) < Math.abs(b.z - 700) ? f : b, { z: 1e9 });
+          const z0 = pick().z;
           GAME.sim(0.5);
-          const z1 = GAME.foes()[0].z;
+          const z1 = pick().z;
           GAME.killAll();
           return Math.abs(z0 - z1);
         }""")
@@ -206,7 +208,8 @@ def run(lang, viewport, mobile, shot=False, lite=False):
            "")
         page.evaluate("() => GAME.openLobby('deck')")
         page.wait_for_timeout(350)
-        ok(tag + ".deckSlots", page.evaluate("() => document.querySelectorAll('#modal .slot').length") == 4, "")
+        ok(tag + ".deckSlots", page.evaluate("() => { const n = document.querySelectorAll('#modal .slot').length; const g = document.querySelectorAll('#modal .slot.gold-slot').length; return n === 5 && g === 1; }"),
+           "")
         if shot and lang == "ko" and viewport["width"] == 390:
             page.screenshot(path=os.path.join(SHOTS, "palace-v5-deck.png"))
         page.evaluate("() => GAME.openLobby('codes')")

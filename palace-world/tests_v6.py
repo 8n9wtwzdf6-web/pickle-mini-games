@@ -371,10 +371,10 @@ def run(lang, viewport, mobile, shot=False, lite=False):
 
         # ---------------------------------------------------------- 8) 위인 소환 · 전용 스킬 (거상식)
         heroes = page.evaluate("() => GAME.heroSkills()")
-        ok(tag + ".heroCount", len(heroes) == 5, str(len(heroes)))
+        ok(tag + ".heroCount", len(heroes) == 8, str(len(heroes)))
         ok(tag + ".heroBilingual", all(h["ko"] and h["en"] and h["skillKo"] and h["skillEn"] and h["descKo"] for h in heroes), "")
         ok(tag + ".heroSkillCatalog",
-           sorted(h["skill"] for h in heroes) == ["crane", "elixir", "gwijoo", "hwangsan", "salsu"],
+           sorted(h["skill"] for h in heroes) == ["crane", "elixir", "gwijoo", "hunmin", "hwangsan", "hwarang", "salsu", "tangeum"],
            str(sorted(h["skill"] for h in heroes)))
         ok(tag + ".heroCd", all(8 <= h["cd"] <= 20 for h in heroes), str([h["cd"] for h in heroes]))
 

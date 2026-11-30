@@ -210,48 +210,48 @@ local root = frame(gui, "Root", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI
 root.ClipsDescendants = false
 
 -- ---------------------------------------------------------------- 상단 바
-local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.06)
+local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 82), UI.bg, 0.1)
 glass(top, 0, UI.neon, 1.2)
 frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.neon, 0.15)
 
 -- 1행: 어좌 HP · 웨이브
-local throneLabel = label(top, "ThroneLabel", UDim2.new(0, 12, 0, 8), UDim2.new(0, 52, 0, 30), T("hud.throne"), UI.gold, 20)
-local hpBack = frame(top, "HpBack", UDim2.new(0.055, 0, 0, 8), UDim2.new(0.29, 0, 0, 30), UI.bg2, 0.1)
-corner(hpBack, 6)
+local throneLabel = label(top, "ThroneLabel", UDim2.new(0, 10, 0, 5), UDim2.new(0, 44, 0, 26), "🐉", UI.gold, 18)
+local hpBack = frame(top, "HpBack", UDim2.new(0.045, 0, 0, 7), UDim2.new(0.30, 0, 0, 22), UI.bg2, 0.08)
+corner(hpBack, 11)
 local hpFill = frame(hpBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI.red, 0.05)
-corner(hpFill, 6)
+corner(hpFill, 11)
 label(hpBack, "HpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "1000 / 1000", UI.text, 18)
 
-local waveLabel = label(top, "WaveLabel", UDim2.new(0.355, 0, 0, 8), UDim2.new(0.19, 0, 0, 30), "", UI.text, 18)
-local waveBtn = button(top, "WaveBtn", UDim2.new(0.555, 0, 0, 7), UDim2.new(0.17, 0, 0, 32), T("hud.start"), UI.red, function()
+local waveLabel = label(top, "WaveLabel", UDim2.new(0.35, 0, 0, 7), UDim2.new(0.20, 0, 0, 22), "", UI.text, 15)
+local waveBtn = button(top, "WaveBtn", UDim2.new(0.555, 0, 0, 6), UDim2.new(0.15, 0, 0, 24), T("hud.start"), UI.red, function()
 	ACTION:FireServer("WaveStart")
 end)
-local rightInfo = label(top, "RightInfo", UDim2.new(0.735, 0, 0, 8), UDim2.new(0.255, -12, 0, 30), "", UI.dim, 16)
+local rightInfo = label(top, "RightInfo", UDim2.new(0.71, 0, 0, 7), UDim2.new(0.28, -12, 0, 22), "", UI.dim, 13)
 
 -- 2행: 신분 · 금전 · 옥패 · 목재 · 석재 · 경험치 · 승급
-local rankChip = frame(top, "RankChip", UDim2.new(0, 12, 0, 50), UDim2.new(0.12, 0, 0, 36), UI.goldDark, 0.15)
+local rankChip = frame(top, "RankChip", UDim2.new(0, 10, 0, 36), UDim2.new(0.105, 0, 0, 26), UI.goldDark, 0.15)
 corner(rankChip, 18)
 local rankText = label(rankChip, "RankText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "", UI.text, 20)
 
-local moneyText = label(top, "Money", UDim2.new(0.128, 0, 0, 50), UDim2.new(0.115, 0, 0, 36), "", UI.gold, 18)
-local jadeText = label(top, "Jade", UDim2.new(0.245, 0, 0, 50), UDim2.new(0.078, 0, 0, 36), "", UI.jade, 17)
-local woodText = label(top, "Wood", UDim2.new(0.325, 0, 0, 50), UDim2.new(0.082, 0, 0, 36), "", Color3.fromRGB(214, 178, 116), 17)
-local stoneText = label(top, "Stone", UDim2.new(0.409, 0, 0, 50), UDim2.new(0.082, 0, 0, 36), "", Color3.fromRGB(190, 196, 204), 17)
+local moneyText = label(top, "Money", UDim2.new(0.118, 0, 0, 36), UDim2.new(0.115, 0, 0, 26), "", UI.gold, 15)
+local jadeText = label(top, "Jade", UDim2.new(0.235, 0, 0, 36), UDim2.new(0.075, 0, 0, 26), "", UI.jade, 15)
+local woodText = label(top, "Wood", UDim2.new(0.312, 0, 0, 36), UDim2.new(0.08, 0, 0, 26), "", Color3.fromRGB(214, 178, 116), 14)
+local stoneText = label(top, "Stone", UDim2.new(0.394, 0, 0, 36), UDim2.new(0.08, 0, 0, 26), "", Color3.fromRGB(190, 196, 204), 14)
 
-local expBack = frame(top, "ExpBack", UDim2.new(0.495, 0, 0, 50), UDim2.new(0.205, 0, 0, 36), UI.bg2, 0.1)
-corner(expBack, 6)
+local expBack = frame(top, "ExpBack", UDim2.new(0.478, 0, 0, 40), UDim2.new(0.215, 0, 0, 8), UI.bg2, 0.1)
+corner(expBack, 5)
 local expFill = frame(expBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(0, 0, 1, 0), UI.blue, 0.1)
 corner(expFill, 6)
 local expText = label(expBack, "ExpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "", UI.text, 16)
 
-local rankBtn = button(top, "RankBtn", UDim2.new(0.705, 0, 0, 50), UDim2.new(0.13, 0, 0, 36), T("hud.promote"), UI.goldDark, function()
+local rankBtn = button(top, "RankBtn", UDim2.new(0.70, 0, 0, 36), UDim2.new(0.115, 0, 0, 26), T("hud.promote"), UI.goldDark, function()
 	ACTION:FireServer("RankUp")
 end)
 
-local nearText = label(top, "NearPad", UDim2.new(0.84, 0, 0, 50), UDim2.new(0.16, -12, 0, 36), "", UI.dim, 14)
+local nearText = label(top, "NearPad", UDim2.new(0.82, 0, 0, 36), UDim2.new(0.17, -12, 0, 26), "", UI.dim, 12)
 
 -- ---------------------------------------------------------------- 좌측: 구역 워프 · 조명 · 언어
-local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.28, 0), UDim2.new(0, 104, 0, 452), UI.bg, 1)
+local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.30, 0), UDim2.new(0, 86, 0, 392), UI.bg, 1)
 glass(left, 14, UI.neon, 1.2)
 local leftLayout = Instance.new("UIListLayout")
 leftLayout.Padding = UDim.new(0, 5)
@@ -275,7 +275,8 @@ end
 local orderIndex = 0
 local function addLeftButton(text, color, cb)
 	orderIndex = orderIndex + 1
-	local b = button(left, "Left" .. orderIndex, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 40), text, color, cb)
+	local b = button(left, "Left" .. orderIndex, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 30), text, color, cb)
+	if b:FindFirstChildOfClass("TextLabel") then b:FindFirstChildOfClass("TextLabel").TextSize = 14 end
 	b.LayoutOrder = orderIndex
 	return b
 end
@@ -405,15 +406,48 @@ local function showToast(text, kind)
 	toastUntil = softClock + 3.2
 end
 
--- ---------------------------------------------------------------- 대형 금빛 배너
--- V6: 네온 번개 배너 — 웨이브·보스·승급·잭팟이 같은 틀을 쓰고 색만 바뀐다
-local banner = frame(root, "Banner", UDim2.new(0.5, -240, 0.34, 0), UDim2.new(0, 480, 0, 112), UI.bg, 0.04)
-glass(banner, 20, UI.neon, 2.4)
+-- ---------------------------------------------------------------- V8 모던 크레스트 리본 배너
+-- 사선 메탈 리본 + 측면 날개 + 크레스트 엠블럼 + 키커/제목/부제. 웨이브·보스·승급·잭팟이 색만 바꾼다.
+local banner = frame(root, "Banner", UDim2.new(0.5, -240, 0.30, 0), UDim2.new(0, 480, 0, 104), UI.bg, 1)
 banner.Visible = false
-local bannerGrad = gradient(banner, Color3.fromRGB(24, 40, 84), Color3.fromRGB(5, 8, 22), 90)
-local bannerStroke = banner:FindFirstChildOfClass("UIStroke")
-local bannerTitle = label(banner, "Title", UDim2.new(0, 14, 0, 12), UDim2.new(1, -28, 0, 50), "", UI.neon, 36)
+banner.ClipsDescendants = false
+
+local function wing(name, x, rot)
+	local w = frame(banner, name, UDim2.new(0, x, 0.5, -24), UDim2.new(0, 68, 0, 48), UI.gold, 0)
+	w.Rotation = rot
+	w.ZIndex = 1
+	local g = gradient(w, Color3.fromRGB(255, 242, 200), Color3.fromRGB(150, 96, 26), 90)
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(1, 0.75),
+	})
+	w.Visible = true
+	return w
+end
+local wingL = wing("WingL", -34, -12)
+local wingR = wing("WingR", 446, 12)
+
+local ribbon = frame(banner, "Ribbon", UDim2.new(0, 18, 0, 8), UDim2.new(1, -36, 1, -16), UI.bg, 0)
+ribbon.ZIndex = 2
+glass(ribbon, 14, UI.gold, 2.6)
+local ribbonGrad = gradient(ribbon, Color3.fromRGB(16, 26, 56), Color3.fromRGB(5, 8, 20), 90)
+
+-- 크레스트(마름모 엠블럼)
+local crest = frame(banner, "Crest", UDim2.new(0.5, -16, 0, -12), UDim2.new(0, 32, 0, 32), UI.gold, 0)
+crest.Rotation = 45
+crest.ZIndex = 5
+gradient(crest, Color3.fromRGB(255, 244, 201), Color3.fromRGB(182, 112, 12), 90)
+local crestIcon = label(crest, "Icon", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "🏯", UI.goldDark, 15)
+crestIcon.Rotation = -45
+crestIcon.ZIndex = 6
+crestIcon.TextScaled = false
+
+local kicker = label(banner, "Kicker", UDim2.new(0, 44, 0, 22), UDim2.new(1, -88, 0, 16), "WAVE", UI.gold, 13)
+kicker.Font = Enum.Font.GothamBlack
+kicker.ZIndex = 4
+local bannerTitle = label(banner, "Title", UDim2.new(0, 44, 0, 38), UDim2.new(1, -88, 0, 38), "", UI.neon, 30)
 bannerTitle.Font = Enum.Font.GothamBlack
+bannerTitle.ZIndex = 4
 local titleGrad = Instance.new("UIGradient")
 titleGrad.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
@@ -422,66 +456,121 @@ titleGrad.Color = ColorSequence.new({
 })
 titleGrad.Rotation = 90
 titleGrad.Parent = bannerTitle
-local bannerSub = label(banner, "Sub", UDim2.new(0, 14, 0, 62), UDim2.new(1, -28, 0, 34), "", UI.text, 18)
+local bannerSub = label(banner, "Sub", UDim2.new(0, 44, 0, 76), UDim2.new(1, -88, 0, 20), "", UI.text, 15)
 bannerSub.TextWrapped = true
--- 번개 줄기 2개 + 스파클 4개 (장식)
+bannerSub.ZIndex = 4
+local bannerStroke = ribbon:FindFirstChildOfClass("UIStroke")
+
+-- 은은한 빛 줄기 (장식)
 local function boltDeco(inx, rot, col)
-	local b = frame(banner, "Bolt", UDim2.new(inx, 0, -0.08, 0), UDim2.new(0, 5, 1.16, 0), Color3.new(1, 1, 1), 0)
+	local b = frame(banner, "Bolt", UDim2.new(inx, 0, 0.06, 0), UDim2.new(0, 3, 0.88, 0), Color3.new(1, 1, 1), 0.45)
 	b.Rotation = rot
-	b.ZIndex = 2
+	b.ZIndex = 3
 	gradient(b, Color3.new(1, 1, 1), col or UI.neon, 90)
 	return b
 end
-boltDeco(0.05, 16, UI.neon)
-boltDeco(0.93, -16, UI.crimson)
-for i = 1, 4 do
-	local sp = frame(banner, "Spark" .. i, UDim2.new(0.12 + (i - 1) * 0.24, 0, 0.12 + (i % 2) * 0.62, 0),
-		UDim2.new(0, 7, 0, 7), Color3.fromRGB(190, 250, 255), 0)
-	corner(sp, 4)
-	sp.ZIndex = 3
-end
+boltDeco(0.10, 14, UI.neon)
+boltDeco(0.90, -14, UI.gold)
+
 local bannerUntil = 0
 
 local function showBanner(title, sub, style)
 	local accent = UI.neon
-	local top = Color3.fromRGB(24, 40, 84)
-	local bottom = Color3.fromRGB(5, 8, 22)
+	local kick = "WAVE"
+	local icon = "🏯"
+	local top = Color3.fromRGB(16, 28, 62)
 	if style == "rift" then
-		accent = UI.crimson
-		top = Color3.fromRGB(56, 10, 30)
+		accent, kick, icon = UI.crimson, "PLAGUE RIFT", "☠️"
+		top = Color3.fromRGB(54, 10, 30)
 	elseif style == "jackpot" then
-		accent = UI.gold
-		top = Color3.fromRGB(64, 44, 8)
+		accent, kick, icon = UI.gold, "JACKPOT", "🏆"
+		top = Color3.fromRGB(60, 42, 8)
 	elseif style == "hook" then
-		accent = Color3.fromRGB(168, 240, 255)
+		accent, kick, icon = Color3.fromRGB(168, 240, 255), "ALERT", "⚠️"
+	elseif style == "rank" then
+		accent, kick, icon = Color3.fromRGB(186, 150, 255), "RANK UP", "👑"
+	elseif style == "boss" then
+		accent, kick, icon = Color3.fromRGB(208, 120, 255), "BOSS", "👹"
 	elseif style == "wave" then
-		accent = Color3.fromRGB(255, 214, 106)
+		accent, kick, icon = Color3.fromRGB(255, 214, 106), "WAVE", "🏯"
 		top = Color3.fromRGB(20, 52, 96)
 	end
 	if bannerStroke then bannerStroke.Color = accent end
-	bannerGrad.Color = ColorSequence.new({
+	ribbonGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, top),
-		ColorSequenceKeypoint.new(1, bottom),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 8, 20)),
 	})
 	titleGrad.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.55, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.45)),
+		ColorSequenceKeypoint.new(0.5, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.55)),
 		ColorSequenceKeypoint.new(1, accent),
 	})
+	kicker.Text = kick
+	kicker.TextColor3 = accent
+	crestIcon.Text = icon
 	bannerTitle.Text = tostring(title or "")
 	bannerSub.Text = tostring(sub or "")
-	bannerSub.TextColor3 = Color3.fromRGB(217, 238, 255)
+	bannerSub.TextColor3 = Color3.fromRGB(255, 238, 203)
 	banner.Visible = true
-	banner.Size = UDim2.new(0, 380, 0, 96)
-	banner.Position = UDim2.new(0.5, -190, 0.34, 0)
-	bannerUntil = softClock + 2.6
-	TweenService:Create(banner, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.new(0, 480, 0, 112),
-		Position = UDim2.new(0.5, -240, 0.33, 0),
+	banner.Size = UDim2.new(0, 420, 0, 90)
+	banner.Position = UDim2.new(0.5, -210, 0.31, 0)
+	wingL.BackgroundTransparency = 0.15
+	wingR.BackgroundTransparency = 0.15
+	bannerUntil = softClock + 2.8
+	TweenService:Create(banner, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.new(0, 480, 0, 104),
+		Position = UDim2.new(0.5, -240, 0.30, 0),
 	}):Play()
+	ribbon.BackgroundTransparency = 0.02
 end
 BANNER.OnClientEvent:Connect(function(title, sub, style)
 	showBanner(tr(tostring(title or "")), tr(tostring(sub or "")), tostring(style or "rank"))
+end)
+
+-- ---------------------------------------------------------------- V8 위인 소환 컷신
+local cut = frame(root, "Cutscene", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(2, 4, 12), 0.12)
+cut.Visible = false
+cut.Active = true
+local cutPillar = frame(cut, "Pillar", UDim2.new(0.5, -24, 0, 0), UDim2.new(0, 48, 1, 0), Color3.new(1, 1, 1), 0)
+local pg = gradient(cutPillar, Color3.fromRGB(255, 244, 200), Color3.fromRGB(160, 240, 255), 90)
+pg.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.45, 0.45),
+	NumberSequenceKeypoint.new(0.8, 0.05),
+	NumberSequenceKeypoint.new(1, 0.7),
+})
+local cutIcon = label(cut, "Icon", UDim2.new(0.5, -70, 0.42, -70), UDim2.new(0, 140, 0, 140), "⚓", UI.gold, 64)
+cutIcon.Font = Enum.Font.GothamBlack
+local cutKick = label(cut, "Kicker", UDim2.new(0, 0, 0.55, 0), UDim2.new(1, 0, 0, 24), T("cut.kicker"), UI.gold, 16)
+cutKick.Font = Enum.Font.GothamBlack
+local cutName = label(cut, "Name", UDim2.new(0, 0, 0.58, 0), UDim2.new(1, 0, 0, 48), "", UI.text, 40)
+cutName.Font = Enum.Font.GothamBlack
+local cutQuote = label(cut, "Quote", UDim2.new(0, 40, 0.66, 0), UDim2.new(1, -80, 0, 52), "", UI.gold, 18)
+cutQuote.TextWrapped = true
+local cutUntil = 0
+
+local function showCutscene(heroId)
+	local hero = Shared.HERO_BY_ID[heroId]
+	if not hero then return end
+	local col = UI.gold
+	if hero.tier == "mythic" then col = Color3.fromRGB(255, 134, 214)
+	elseif hero.tier == "legendary" then col = UI.gold
+	else col = Color3.fromRGB(186, 128, 246) end
+	cutIcon.Text = hero.icon
+	cutIcon.TextColor3 = col
+	cutKick.Text = T("cut.kicker") .. " · " .. Shared.heroTierName(hero.tier, lang)
+	cutKick.TextColor3 = col
+	cutName.Text = (lang == "en" and hero.en) or hero.ko
+	cutQuote.Text = Shared.heroQuote(heroId, lang)
+	cut.Visible = true
+	cut.BackgroundTransparency = 0.9
+	cutUntil = softClock + 3.0
+	TweenService:Create(cut, TweenInfo.new(0.25), { BackgroundTransparency = 0.12 }):Play()
+end
+cut.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		cutUntil = 0
+	end
 end)
 
 -- ---------------------------------------------------------------- 모달 틀
@@ -915,11 +1004,29 @@ end
 
 local function renderDeckTab(index)
 	index = index + 1
+	local slots = tonumber(prog.slots) or Shared.deckSlotCount(prog)
 	local head = buildRow(index, 26)
 	head.BackgroundTransparency = 1
 	label(head, "DeckHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
-		T("lobby.deckSlots", #(prog.deck or {}), Shared.DECK_SLOTS), UI.gold, 16)
-	for slot = 1, Shared.DECK_SLOTS do
+		T("lobby.deckSlots", #(prog.deck or {}), slots), UI.gold, 16)
+	-- V8 황금 5번째 칸: 잠겨 있으면 해금 줄을 먼저 보여 준다
+	if not prog.slot5 then
+		index = index + 1
+		local gold = buildRow(index, 44)
+		gold.BackgroundColor3 = Color3.fromRGB(46, 34, 10)
+		label(gold, "Gold", UDim2.new(0, 8, 0, 6), UDim2.new(1, -150, 0, 18), "🌟 " .. T("slot5.locked"), UI.gold, 15)
+		label(gold, "GoldDs", UDim2.new(0, 8, 0, 24), UDim2.new(1, -150, 0, 16), T("slot5.desc"), UI.dim, 11)
+		button(gold, "Unlock", UDim2.new(1, -136, 0, 6), UDim2.new(0, 128, 0, 32), T("slot5.unlock"), UI.goldDark, function()
+			PROG:FireServer("UnlockSlot")
+		end)
+	end
+	for slot = 1, math.max(Shared.DECK_SLOT_MAX, slots) do
+		if slot > slots then
+			index = index + 1
+			local locked = buildRow(index, 34)
+			locked.BackgroundColor3 = Color3.fromRGB(30, 24, 10)
+			label(locked, "Lock", UDim2.new(0, 8, 0, 6), UDim2.new(1, -16, 0, 22), "🔒 " .. T("slot5.locked"), UI.dim, 13)
+		else
 		index = index + 1
 		local id = (prog.deck or {})[slot]
 		local c = id and cardById(id) or nil
@@ -931,6 +1038,38 @@ local function renderDeckTab(index)
 			button(row, "Off", UDim2.new(1, -110, 0, 11), UDim2.new(0, 100, 0, 30), T("deck.unequip"), UI.bg2, function()
 				PROG:FireServer("Unequip", c.id)
 			end)
+		end
+		end
+	end
+	-- V8 인연 시너지 배지
+	index = index + 1
+	local synRow = buildRow(index, 52)
+	synRow.BackgroundTransparency = 1
+	label(synRow, "SynHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 0, 16), T("syn.title"), UI.gold, 13)
+	local synText = {}
+	local synList = (lang == "en" and prog.synergyListEn) or prog.synergies or {}
+	for _, syn in ipairs(synList) do
+		synText[#synText + 1] = (syn.on and "● " or "○ ") .. syn.icon .. " " .. syn.name
+	end
+	label(synRow, "SynList", UDim2.new(0, 6, 0, 17), UDim2.new(1, -12, 0, 34), table.concat(synText, "   "), UI.dim, 11)
+	-- V8 병사 각성
+	local aw = prog.awakenable or {}
+	if #aw > 0 then
+		index = index + 1
+		local awHead = buildRow(index, 22)
+		awHead.BackgroundTransparency = 1
+		label(awHead, "AwHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0), T("awaken.title"), UI.gold, 13)
+		for _, a in ipairs(aw) do
+			index = index + 1
+			local row = buildRow(index, 46)
+			label(row, "Icon", UDim2.new(0, 8, 0, 8), UDim2.new(0, 32, 0, 28), a.icon, UI.text, 18)
+			label(row, "Name", UDim2.new(0, 44, 0, 4), UDim2.new(1, -160, 0, 18), (lang == "en" and a.en) or a.ko, UI.text, 14)
+			label(row, "Ds", UDim2.new(0, 44, 0, 22), UDim2.new(1, -160, 0, 18),
+				T("awaken.desc", Shared.AWAKEN.cards, Shared.AWAKEN.jade) .. " · " .. tostring(a.n) .. "/" .. tostring(Shared.AWAKEN.cards), UI.dim, 10)
+			button(row, "Aw", UDim2.new(1, -110, 0, 8), UDim2.new(0, 100, 0, 30), T("awaken.title"),
+				a.ok and UI.goldDark or UI.bg2, function()
+					PROG:FireServer("Awaken", a.id)
+				end)
 		end
 	end
 	index = index + 1
@@ -1075,8 +1214,14 @@ local function renderGearTab(index)
 		corner(accent, 3)
 		label(row, "Slot", UDim2.new(0, 12, 0, 4), UDim2.new(0.28, -12, 0, 20),
 			((lang == "en" and meta.en) or meta.ko), UI.dim, 13)
+		local exItem = nil
+		if item then
+			for _, it in ipairs(g.owned or {}) do
+				if it.id == item.id and it.exclusive then exItem = it end
+			end
+		end
 		label(row, "Name", UDim2.new(0, 12, 0, 22), UDim2.new(0.62, -12, 0, 24),
-			item and ((lang == "en" and item.en) or item.ko) or T("gear.empty"), col, 18)
+			(item and ((lang == "en" and item.en) or item.ko) or T("gear.empty")) .. (exItem and (" ✨" .. T("ex.badge")) or ""), col, 18)
 		if item then
 			label(row, "Rarity", UDim2.new(0.30, 0, 0, 4), UDim2.new(0.34, 0, 0, 20),
 				Shared.gearRarityName(item.rarity, lang), col, 12)
@@ -1119,7 +1264,8 @@ local function renderGearTab(index)
 			label(row, "Name", UDim2.new(0, 10, 0, 5), UDim2.new(0.56, -10, 0, 22),
 				(lang == "en" and it.en) or it.ko, col, 16)
 			label(row, "Info", UDim2.new(0, 10, 0, 27), UDim2.new(0.72, -10, 0, 18),
-				gearStatText(it) .. (on and (" · " .. T("gear.equipped")) or ""), UI.dim, 11)
+				gearStatText(it) .. (on and (" · " .. T("gear.equipped")) or "")
+					.. (it.exclusive and (" · ✨ " .. T("ex.badge")) or ""), it.exclusive and UI.gold or UI.dim, 11)
 			button(row, "Eq", UDim2.new(1, -104, 0, 10), UDim2.new(0, 94, 0, 30),
 				on and T("gear.unequip") or T("gear.equip"), on and UI.bg2 or Color3.fromRGB(20, 96, 120), function()
 					if on then
@@ -1363,8 +1509,29 @@ end
 
 local applyCharacterGear   -- 아래 V6 캐릭터 장비 절에서 채운다
 
+local cardSeen = nil
 PROG.OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" or payload.kind ~= "progress" then return end
+	-- V8: 새 위인 카드가 들어오면 소환 컷신 (첫 동기화 때는 기준값만 잡는다)
+	if type(payload.cards) == "table" then
+		if cardSeen == nil then
+			cardSeen = {}
+			for _, c in ipairs(payload.cards) do cardSeen[c.id] = c.n or 1 end
+		else
+			local bestHero = nil
+			for _, c in ipairs(payload.cards) do
+				local before = cardSeen[c.id] or 0
+				if (c.n or 1) > before then
+					local hero = Shared.HERO_BY_ID[c.id]
+					if hero and hero.skill then
+						if not bestHero or (hero.tier == "mythic") then bestHero = c.id end
+					end
+				end
+				cardSeen[c.id] = c.n or 1
+			end
+			if bestHero then showCutscene(bestHero) end
+		end
+	end
 	prog = payload
 	prog.loaded = true
 	updateSpeedButtons()
@@ -1699,6 +1866,9 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if banner.Visible and softClock > bannerUntil then
 		banner.Visible = false
+	end
+	if cut.Visible and softClock > cutUntil then
+		cut.Visible = false
 	end
 	if auraPart and auraPart.Parent then
 		auraPart.CFrame = auraPart.CFrame * CFrame.Angles(0, dt * 1.2, 0)

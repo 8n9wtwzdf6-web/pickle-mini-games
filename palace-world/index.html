@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#1a1410">
 <meta name="format-detection" content="telephone=no">
 <meta name="description" content="궁궐 신분상승 디펜스 v3 — 접속 15초 안에 첫 처치, 정문·동문·서문·북문 4방위 방어, 분열 귀신·번개 변종·황금 도깨비·잭팟으로 노비에서 왕까지 오르는 3D 사파리 플레이 버전.">
-<title>🏯 궁궐 신분상승 디펜스 v3 — 노비에서 왕까지</title>
+<title>🏯 궁궐 신분상승 디펜스 V8 — 노비에서 왕까지</title>
 <style>
   :root{
     --gold:#e7bd74;
@@ -862,6 +862,259 @@
   .resBig.lose{color:#ff8fa5;text-shadow:0 0 18px rgba(255,80,110,.8);}
   .resRew{font-size:10px;font-weight:900;color:#c9f5ff;margin-top:2px;}
   .resTier{font-size:10px;font-weight:900;color:#ffe08a;margin-top:2px;}
+
+  /* ============================================================ V8 · 2026 모던 HUD & 크레스트 배너
+     상단을 낮은 유리 필 바로 압축하고, 좌측 워프·유틸리티는 작은 아이콘 독으로 묶었다.
+     웨이브·보스·승급·전설 배너는 사선 메탈 리본 + 측면 날개 + 크레스트 엠블럼의 모던 게임 배너로 바꿨다. */
+  :root{
+    --v8glass:linear-gradient(165deg,rgba(20,32,66,.82),rgba(7,11,26,.9));
+    --v8edge:linear-gradient(135deg,rgba(120,235,255,.75),rgba(255,214,106,.5) 55%,rgba(255,61,99,.55));
+    --v8gold:linear-gradient(180deg,#fff4c9,#ffd469 46%,#e79a1f 78%,#a4620c);
+    --v8metal:linear-gradient(180deg,rgba(255,238,190,.98),rgba(214,160,64,.97) 42%,rgba(133,84,20,.98));
+  }
+  /* --- 상단 HP 필 --- */
+  #hpStrip{
+    left:10px;right:auto;width:calc(100% - 20px);max-width:420px;height:26px;
+    padding:0 6px 0 7px;gap:5px;border-radius:99px;
+    background:var(--v8glass) padding-box,var(--v8edge) border-box;border:1px solid transparent;
+    box-shadow:0 8px 24px -16px #000,inset 0 1px 0 rgba(180,235,255,.2),0 0 18px -12px rgba(56,230,255,.7);
+  }
+  #hpStrip .hplb{font-size:12px;}
+  #hpOuter{height:9px;border-radius:99px;}
+  #hpFill{border-radius:99px;}
+  #hpTxt{font-size:7px;}
+  #hpStrip .hpill{
+    height:16px;padding:0 6px;border-radius:99px;display:flex;align-items:center;
+    background:rgba(56,230,255,.12);border:1px solid rgba(120,235,255,.35);
+    font-size:8px;letter-spacing:.04em;
+  }
+  #hpStrip #waveTag{color:#a8f4ff;}
+  #hpStrip .hpill.foe{background:rgba(255,61,99,.12);border-color:rgba(255,120,150,.35);}
+  #waveBtn{
+    height:18px;min-width:26px;padding:0 5px;border-radius:99px;font-size:8px;
+    background:var(--v8gold) padding-box,linear-gradient(135deg,#fff6d8,#c78a20) border-box;
+    border:1px solid transparent;color:#1c1103;box-shadow:0 0 12px -4px rgba(255,196,80,.95);
+  }
+  /* --- 상단 재화 필 --- */
+  #statStrip{
+    left:10px;right:auto;width:calc(100% - 20px);max-width:420px;top:calc(env(safe-area-inset-top) + 34px);
+    padding:3px 7px 2px;border-radius:10px;
+    background:linear-gradient(180deg,rgba(14,22,48,.76),rgba(6,9,22,.82)) padding-box,linear-gradient(135deg,rgba(90,190,255,.35),rgba(255,214,106,.18)) border-box;
+    border:1px solid transparent;
+  }
+  .ssRow{gap:5px;}
+  #rankChip{font-size:9px;padding:2px 5px;border-radius:6px;}
+  #moneyTxt{font-size:10px;}
+  #jadeTxt{font-size:9px;}
+  #resTxt{font-size:8px;}
+  .hsep{width:1px;height:10px;background:rgba(150,200,255,.22);flex:none;}
+  #gearBtn,#rankBtn{
+    width:19px;height:19px;min-width:0;padding:0;border-radius:6px;font-size:9px;
+    background:rgba(56,230,255,.12);border:1px solid rgba(120,235,255,.35);color:#dcf6ff;
+  }
+  #gearBtn{margin-left:auto;}
+  #rankBtn{margin-left:2px;}
+  #expOuter{margin-top:3px;height:3px;border-radius:99px;}
+  #expTxt{position:static;font-size:6.5px;line-height:1;margin-top:1px;display:block;text-align:right;opacity:.75;}
+  #synRow{gap:3px;margin-top:2px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:1px;}
+  #synRow::-webkit-scrollbar{display:none;}
+  .schip{font-size:7px;padding:1px 4px;border-radius:99px;white-space:nowrap;flex:none;}
+  /* --- 좌상단 구역 · 아이콘 독 --- */
+  #topLeft{left:10px;top:calc(env(safe-area-inset-top) + 90px);width:auto;gap:4px;}
+  #zonePanel{padding:4px 8px 5px;border-radius:9px;}
+  #zTop{gap:4px;}
+  #zoneNo,#zoneTag{font-size:7px;}
+  #zoneName{font-size:11.5px;margin-top:0;letter-spacing:-.2px;}
+  #coord{font-size:7px;margin-top:1px;opacity:.8;}
+  .iconDock{display:flex;gap:4px;width:auto;}
+  .lchip{
+    width:24px;height:24px;flex:none;border-radius:7px;font-size:11px;
+    background:rgba(12,20,42,.75);border:1px solid rgba(120,200,255,.22);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  }
+  .lchip.on{background:linear-gradient(180deg,rgba(40,140,210,.95),rgba(10,30,64,.95)) padding-box,var(--v8edge) border-box;
+    border:1px solid transparent;box-shadow:0 0 14px -6px rgba(56,230,255,.9);}
+  #bLang{font-size:8px;font-weight:900;color:#d9f4ff;letter-spacing:0;}
+  /* --- 워프 아이콘 독 (가로) --- */
+  #warpBar{
+    left:10px;right:auto;bottom:calc(env(safe-area-inset-bottom) + 132px);
+    flex-direction:row;gap:4px;padding:4px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(12,20,42,.72),rgba(6,9,22,.78)) padding-box,linear-gradient(135deg,rgba(90,190,255,.32),rgba(255,214,106,.2)) border-box;
+    border:1px solid transparent;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  }
+  .tchip{
+    width:38px;height:34px;border-radius:8px;flex-direction:column;gap:0;
+    background:transparent;border:1px solid rgba(120,190,255,.18);
+    font-size:6.5px;letter-spacing:-.2px;
+  }
+  .tchip .e{font-size:12px;line-height:1.05;}
+  .tchip .tlb{font-size:6px;opacity:.85;letter-spacing:-.3px;white-space:nowrap;}
+  .tchip.on{background:linear-gradient(180deg,rgba(46,140,210,.95),rgba(9,26,58,.95)) padding-box,var(--v8edge) border-box;border:1px solid transparent;}
+  /* --- 가이드: 떠 있는 컴팩트 필 --- */
+  #guide{
+    left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 214px);
+    width:auto;max-width:min(340px,calc(100% - 24px));padding:5px 7px 5px 9px;border-radius:99px;gap:6px;
+    background:linear-gradient(100deg,rgba(12,22,48,.92),rgba(6,10,24,.9)) padding-box,linear-gradient(135deg,rgba(120,235,255,.5),rgba(255,214,106,.35)) border-box;
+    border:1px solid transparent;
+    box-shadow:0 10px 26px -18px #000,0 0 20px -12px rgba(56,230,255,.7);
+  }
+  #guide.off{transform:translate(-50%,-6px);}
+  #guide .gi{font-size:12px;}
+  #guide .gt{font-size:8.5px;line-height:1.28;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #guideBtn{height:19px;padding:0 7px;border-radius:99px;font-size:8px;}
+  #guideClose{width:18px;height:18px;border-radius:50%;font-size:8px;}
+  /* --- 모던 크레스트 배너 --- */
+  #banner{top:30%;align-items:center;transform:translateY(-16px) scale(.985);
+    transition:opacity .22s ease, transform .38s cubic-bezier(.16,1,.3,1);}
+  #banner.on{transform:none;}
+  #banner .bwrap{
+    position:relative;padding:9px 34px 10px;max-width:86vw;text-align:center;
+    background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,0));
+    border:0;box-shadow:none;overflow:visible;
+  }
+  #banner .bribbon{
+    position:absolute;inset:0;display:block;z-index:0;
+    clip-path:polygon(7% 0,93% 0,100% 50%,93% 100%,7% 100%,0 50%);
+    background:var(--v8metal);
+    box-shadow:0 18px 42px -20px rgba(255,180,80,.65);
+  }
+  #banner .bribbon::after{
+    content:'';position:absolute;inset:2px;clip-path:inherit;
+    background:linear-gradient(180deg,rgba(16,26,56,.94),rgba(5,8,20,.96));
+  }
+  #banner .bribbon::before{
+    content:'';position:absolute;top:0;bottom:0;width:34%;left:-40%;z-index:1;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.16) 45%,rgba(255,255,255,.38) 50%,rgba(255,255,255,.12) 55%,transparent);
+    animation:bShimmer 2.6s ease-in-out infinite;
+  }
+  @keyframes bShimmer{0%{left:-45%;}55%{left:105%;}100%{left:105%;}}
+  #banner .bwing{position:absolute;top:50%;width:66px;height:52px;z-index:-1;transform:translateY(-50%);
+    background:linear-gradient(180deg,rgba(255,242,200,.98),rgba(208,150,52,.75) 48%,rgba(120,74,16,0));
+    filter:drop-shadow(0 0 14px rgba(255,190,90,.5));}
+  #banner .bwing.left{left:-38px;clip-path:polygon(100% 0,42% 16%,8% 34%,0 50%,8% 66%,42% 84%,100% 100%,74% 50%);}
+  #banner .bwing.right{right:-38px;clip-path:polygon(0 0,58% 16%,92% 34%,100% 50%,92% 66%,58% 84%,0 100%,26% 50%);}
+  #banner .bwrap::before,#banner .bwrap::after{
+    content:'';position:absolute;top:50%;width:34px;height:22px;z-index:-2;transform:translateY(-50%) skewX(-22deg);
+    background:linear-gradient(180deg,rgba(255,230,170,.9),rgba(150,96,26,.85));
+    box-shadow:0 8px 18px -10px rgba(0,0,0,.8);
+  }
+  #banner .bwrap::before{left:2px;}
+  #banner .bwrap::after{right:2px;}
+  #banner .bcrest{
+    position:absolute;left:50%;top:-13px;transform:translateX(-50%);z-index:2;
+    width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:13px;
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    background:linear-gradient(180deg,#fff4c9,#ffc93f 55%,#b6700c);
+    filter:drop-shadow(0 0 14px rgba(255,190,70,.9));
+  }
+  #banner .bcrest::before{content:'';position:absolute;inset:2px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,0) 60%);}
+  #banner .bcrest{text-shadow:0 1px 2px rgba(120,60,0,.6);}
+  #banner .btx{position:relative;z-index:3;display:block;padding-top:6px;}
+  #banner .bk{
+    display:block;font-size:8px;font-weight:900;letter-spacing:.34em;color:#ffe6a8;
+    opacity:.9;text-transform:uppercase;text-shadow:0 0 10px rgba(255,190,80,.8);
+  }
+  #banner .bt{
+    display:block;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",system-ui,sans-serif;
+    font-size:23px;font-weight:900;letter-spacing:-.4px;line-height:1.16;
+    background-image:var(--v8gold);-webkit-background-clip:text;background-clip:text;
+    color:transparent;-webkit-text-fill-color:transparent;
+    text-shadow:0 0 18px rgba(255,200,90,.45),0 2px 4px rgba(0,0,0,.65);
+  }
+  #banner .bs{display:block;margin-top:2px;font-size:9.5px;font-weight:800;color:#ffeecb;letter-spacing:-.1px;opacity:.95;}
+  #banner .bline{position:absolute;left:12%;right:12%;top:-1px;height:2px;z-index:2;
+    background:linear-gradient(90deg,transparent,#fff0c0 25%,#ffd66a 50%,#fff0c0 75%,transparent);
+    box-shadow:0 0 12px rgba(255,214,120,.95);}
+  #banner .bbolts{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1;
+    clip-path:polygon(7% 0,93% 0,100% 50%,93% 100%,7% 100%,0 50%);}
+  #banner .bbolt{top:-10%;width:3px;height:120%;opacity:.5;
+    background:linear-gradient(180deg,transparent,rgba(255,240,200,.9) 40%,rgba(255,255,255,.95) 50%,rgba(255,240,200,.9) 60%,transparent);
+    filter:blur(.5px) drop-shadow(0 0 8px rgba(255,220,140,.9));
+    transform:rotate(14deg);animation:boltFlick 1.6s ease-in-out infinite;}
+  #banner .bbolt.b2{background:linear-gradient(180deg,transparent,rgba(160,240,255,.85) 40%,#fff 52%,rgba(160,240,255,.85) 64%,transparent);
+    filter:blur(.5px) drop-shadow(0 0 8px rgba(56,230,255,.9));}
+  #banner .bspark{width:5px;height:5px;background:radial-gradient(circle,#fff 0%,#ffe6a0 45%,transparent 72%);
+    box-shadow:0 0 10px rgba(255,214,120,.9);}
+  /* 장르별 색: 웨이브(시안·금) · 잭팟(금) · 균열(크림슨) · 보스(바이올렛) */
+  #banner.wave .bribbon{background:linear-gradient(180deg,rgba(190,246,255,.98),rgba(64,186,232,.95) 42%,rgba(20,86,150,.98));}
+  #banner.wave .bt{background-image:linear-gradient(180deg,#ffffff,#b6f4ff 46%,#38b9ff 78%,#0b57c7);}
+  #banner.jackpot .bribbon{background:var(--v8metal);}
+  #banner.rift .bribbon{background:linear-gradient(180deg,rgba(255,190,205,.98),rgba(220,60,96,.95) 45%,rgba(110,10,36,.98));}
+  #banner.rift .bt{background-image:linear-gradient(180deg,#fff2f6,#ff9fb2 46%,#ff3d63 80%,#8c0f26);}
+  #banner.rank .bribbon{background:linear-gradient(180deg,rgba(220,210,255,.98),rgba(150,110,240,.95) 45%,rgba(70,30,140,.98));}
+  #banner.rank .bt{background-image:linear-gradient(180deg,#ffffff,#ddd0ff 46%,#a870ff 80%,#5a20a8);}
+  #banner.boss .bribbon{background:linear-gradient(180deg,rgba(255,220,240,.98),rgba(190,70,200,.95) 45%,rgba(60,10,90,.98));}
+  #banner.boss .bt{background-image:linear-gradient(180deg,#ffffff,#ffd7ff 46%,#d06bff 80%,#5c0f8a);}
+  /* filter 는 background-clip:text 를 깨므로 배너 제목에서는 항상 끈다 (광은 text-shadow) */
+  #banner .bt,#banner.wave .bt,#banner.jackpot .bt,#banner.rift .bt,#banner.rank .bt,#banner.boss .bt,#banner.hook .bt{filter:none;}
+  #banner.wave .bcrest{background:linear-gradient(180deg,#e9fdff,#38e6ff 55%,#0f6fa8);}
+  #banner.rift .bcrest{background:linear-gradient(180deg,#ffe9ee,#ff5f7e 55%,#8c0f26);}
+  /* --- 위인 소환 컷신 --- */
+  #cutscene{
+    position:absolute;inset:0;z-index:28;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;pointer-events:none;opacity:0;transition:opacity .25s ease;overflow:hidden;
+    background:radial-gradient(circle at 50% 58%,rgba(10,26,60,.82),rgba(2,4,12,.94) 62%);
+  }
+  #cutscene.on{opacity:1;pointer-events:auto;}
+  #cutscene .cPillar{
+    position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:44px;height:100%;
+    background:linear-gradient(180deg,rgba(255,244,200,0),rgba(255,238,190,.5) 45%,rgba(255,255,255,.92) 78%,rgba(160,240,255,.5));
+    filter:blur(5px);animation:cPillarGrow .7s ease-out both;
+  }
+  #cutscene .cRays{
+    position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;transform:translate(-50%,-50%);
+    background:repeating-conic-gradient(from 0deg,rgba(255,236,170,.16) 0deg 2deg,transparent 2deg 16deg);
+    animation:cRaySpin 14s linear infinite;opacity:.55;
+  }
+  #cutscene .cSil{
+    position:relative;font-size:64px;line-height:1;filter:drop-shadow(0 0 26px var(--cut,#ffd66a)) drop-shadow(0 0 60px rgba(255,220,140,.7));
+    transform:scale(.6);opacity:0;animation:cPop .5s .12s cubic-bezier(.2,1.5,.4,1) forwards;
+  }
+  #cutscene .cKicker{position:relative;font-size:9px;font-weight:900;letter-spacing:.3em;color:#ffe6a8;margin-top:6px;
+    text-transform:uppercase;text-shadow:0 0 12px rgba(255,200,90,.9);animation:cFade .5s .2s ease both;}
+  #cutscene .cName{position:relative;font-size:30px;font-weight:900;letter-spacing:.04em;color:#fff;
+    text-shadow:0 0 22px var(--cut,#ffd66a),0 3px 6px #000;animation:cFade .5s .26s ease both;}
+  #cutscene .cQuote{position:relative;font-size:12px;font-weight:800;color:#ffeecb;margin-top:6px;max-width:80%;text-align:center;
+    text-shadow:0 2px 8px #000;animation:cFade .6s .36s ease both;}
+  #cutscene .cTap{position:absolute;bottom:16px;font-size:8px;letter-spacing:.34em;color:rgba(220,240,255,.5);}
+  @keyframes cPillarGrow{from{transform:translateX(-50%) scaleY(.1);opacity:0;}to{transform:translateX(-50%) scaleY(1);opacity:1;}}
+  @keyframes cRaySpin{to{transform:translate(-50%,-50%) rotate(360deg);}}
+  @keyframes cPop{to{transform:scale(1);opacity:1;}}
+  @keyframes cFade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  /* --- V8 덱/시너지/전용 배지 --- */
+  .deckRow.hasGolden .slot.gold-slot{border-color:rgba(255,214,106,.75);
+    background:linear-gradient(180deg,rgba(70,50,10,.9),rgba(20,14,4,.92)) padding-box,var(--v8gold) border-box;
+    border:1px solid transparent;box-shadow:0 0 18px -8px rgba(255,196,80,.95);}
+  .deckRow.hasGolden .slot.gold-slot .sn{color:#ffe9b0;}
+  .synBadges{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px;}
+  .synBadge{font-size:8.5px;font-weight:900;color:#8ea5c4;padding:3px 7px;border-radius:99px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(140,180,240,.22);}
+  .synBadge.on{color:#04241f;background:linear-gradient(180deg,#b6ffe9,#3ef2c0 60%,#12a37c);
+    border-color:#c8fff1;box-shadow:0 0 16px -6px rgba(60,240,200,.9);}
+  .synBadge.on i{font-style:normal;font-size:7px;margin-left:4px;opacity:.8;}
+  .synBadge.exclusive{color:#2a1a02;background:linear-gradient(180deg,#fff6cf,#ffd66a 60%,#e09a1a);border-color:#fff2c0;}
+  .synEff{font-size:8px;color:#9fe8ff;flex-basis:100%;margin:-1px 0 2px;}
+  .exBadge{font-size:7.5px;font-weight:900;color:#2a1a02;background:linear-gradient(180deg,#fff6cf,#ffd66a);
+    border-radius:99px;padding:1px 5px;letter-spacing:-.1px;}
+  @media (min-width:900px){
+    #hpStrip{left:16px;width:520px;height:30px;}
+    #statStrip{left:16px;width:520px;top:52px;}
+    #topLeft{left:16px;top:112px;}
+    #zoneName{font-size:13px;}
+    #guide{left:16px;transform:none;top:auto;bottom:24px;max-width:380px;width:auto;}
+    #guide.off{transform:translateY(6px);}
+    #warpBar{left:150px;bottom:24px;}
+    #banner .bt{font-size:30px;}
+    #banner .bs{font-size:11px;}
+    #cutscene .cSil{font-size:86px;}
+    #cutscene .cName{font-size:40px;}
+  }
+  @media (max-height:720px){
+    #warpBar{bottom:calc(env(safe-area-inset-bottom) + 120px);}
+    #guide{top:calc(env(safe-area-inset-top) + 122px);}
+  }
 </style>
 </head>
 <body>
@@ -870,21 +1123,23 @@
 <div id="hpStrip">
   <span class="hplb">🐉</span>
   <div id="hpOuter"><div id="hpFill"></div><span id="hpTxt">1000 / 1000</span></div>
-  <span id="waveTag">WAVE 1</span>
-  <span id="foeTag">☠ 0</span>
-  <button id="waveBtn">시작</button>
+  <span id="waveTag" class="hpill">WAVE 1</span>
+  <span id="foeTag" class="hpill foe">☠ 0</span>
+  <button id="waveBtn">▶</button>
 </div>
 
 <div id="statStrip">
   <div class="ssRow">
     <span id="rankChip">🪵 노비</span>
+    <span class="hsep"></span>
     <span id="moneyTxt">150냥</span>
     <span id="jadeTxt">💠 50</span>
     <span id="resTxt">🪵 0 · 🪨 0</span>
-    <button id="gearBtn" title="장비">⚔️ 장비</button>
-    <button id="rankBtn">승급</button>
+    <button id="gearBtn" title="장비">⚔</button>
+    <button id="rankBtn" title="승급">⬆</button>
   </div>
-  <div id="expOuter"><div id="expFill"></div><span id="expTxt">0 EXP</span></div>
+  <div id="expOuter"><div id="expFill"></div></div>
+  <span id="expTxt">0 EXP</span>
   <div id="synRow"></div>
 </div>
 
@@ -894,7 +1149,7 @@
     <div id="zoneName">정문 · 광화문</div>
     <div id="coord">X <b>0</b> · Z <b>1000</b> · 해발 <b>0m</b></div>
   </div>
-  <div id="lightBar">
+  <div id="lightBar" class="iconDock">
     <button class="lchip on" data-light="golden" title="황금빛 노을">🌅</button>
     <button class="lchip" data-light="day" title="맑은 낮">☀️</button>
     <button class="lchip" data-light="night" title="야간 초롱불">🌙</button>
@@ -917,7 +1172,24 @@
 
 <div id="hitFlash"></div>
 
-<div id="banner"><div class="bwrap"><div class="bline"></div><div class="bbolts"><i class="bbolt b1"></i><i class="bbolt b2"></i><i class="bspark s1"></i><i class="bspark s2"></i><i class="bspark s3"></i><i class="bspark s4"></i></div><div class="bt" id="bannerTitle"></div><div class="bs" id="bannerSub"></div></div></div>
+<div id="banner"><div class="bwrap">
+  <span class="bwing left"></span><span class="bwing right"></span>
+  <span class="bribbon"></span>
+  <span class="bcrest" id="bannerCrest">🏯</span>
+  <span class="bline"></span>
+  <span class="bbolts"><i class="bbolt b1"></i><i class="bbolt b2"></i><i class="bspark s1"></i><i class="bspark s2"></i><i class="bspark s3"></i><i class="bspark s4"></i></span>
+  <span class="btx"><span class="bk" id="bannerKick">WAVE</span><span class="bt" id="bannerTitle"></span><span class="bs" id="bannerSub"></span></span>
+</div></div>
+
+<div id="cutscene" class="off" data-a="cutskip">
+  <span class="cPillar"></span>
+  <span class="cRays"></span>
+  <span class="cSil" id="cutIcon">⚓</span>
+  <span class="cKicker" id="cutKicker">위인 강림</span>
+  <span class="cName" id="cutName"></span>
+  <span class="cQuote" id="cutQuote"></span>
+  <span class="cTap">TAP</span>
+</div>
 
 <div id="toastWrap"></div>
 
@@ -946,12 +1218,12 @@
   <button class="spchip" id="bAuto" title="Auto wave"><span>⏭</span><span class="v">자동</span></button>
 </div>
 
-<div id="warpBar">
-  <button class="tchip" data-tp="gate"><span class="e">🏯</span>정문</button>
-  <button class="tchip" data-tp="plaza"><span class="e">🪨</span>대광장</button>
-  <button class="tchip" data-tp="pond"><span class="e">🪷</span>연못 누각</button>
-  <button class="tchip" data-tp="throne"><span class="e">🐉</span>정전 어좌</button>
-  <button class="tchip" data-tp="ridge"><span class="e">⛰️</span>뒷산 성곽</button>
+<div id="warpBar" class="iconDock">
+  <button class="tchip" data-tp="gate" title="정문"><span class="e">🏯</span><span class="tlb">정문</span></button>
+  <button class="tchip" data-tp="plaza" title="대광장"><span class="e">🪨</span><span class="tlb">대광장</span></button>
+  <button class="tchip" data-tp="pond" title="연못 누각"><span class="e">🪷</span><span class="tlb">연못 누각</span></button>
+  <button class="tchip" data-tp="throne" title="정전 어좌"><span class="e">🐉</span><span class="tlb">정전 어좌</span></button>
+  <button class="tchip" data-tp="ridge" title="뒷산 성곽"><span class="e">⛰️</span><span class="tlb">뒷산 성곽</span></button>
 </div>
 
 <div id="hintBar">드래그 시점 · 조이스틱 이동 · 🏗️건설 🪵채집 💎상점</div>
@@ -965,7 +1237,7 @@
 <div id="intro" class="hide">
   <div id="introInner">
     <div class="seal">宮</div>
-    <div class="kicker">PALACE RANK DEFENSE · 3D v2</div>
+    <div class="kicker">PALACE RANK DEFENSE · V8</div>
     <h1>궁궐 신분상승 디펜스</h1>
     <p class="sub">노비로 시작해 <b>주점·대장간·병영</b>을 세우고,<br>밀려오는 좀비·요괴 웨이브를 막아 <b>정전 어좌</b>를 지키세요.</p>
     <div class="rankline">
@@ -976,7 +1248,7 @@
       <div class="feat"><b>건설 터 45곳</b> 개인 영지에 건물 6종</div>
       <div class="feat"><b>자급자족</b> 채집 → 건설 → 생산</div>
       <div class="feat"><b>4방위 방어</b> 정문·동문·서문·북문</div>
-      <div class="feat"><b>신분 스킬</b> 신분마다 전용 필살기</div>
+      <div class="feat"><b>위인 8인</b> 인연 시너지·전용 장비</div>
       <div class="feat"><b>모의 상점</b> 2배·즉시승급·천벌 부적</div>
     </div>
     <button id="startBtn">입궁하기 · 入宮</button>
@@ -1330,7 +1602,8 @@ var GACHA = {
     common: { ko: '일반', en: 'Common', col: '#b2aca0' },
     rare: { ko: '희귀', en: 'Rare', col: '#60aaf6' },
     epic: { ko: '영웅', en: 'Epic', col: '#ba80f6' },
-    legendary: { ko: '전설', en: 'Legendary', col: '#ffc44a' }
+    legendary: { ko: '전설', en: 'Legendary', col: '#ffc44a' },
+    mythic: { ko: '신화', en: 'Mythic', col: '#ff86d6' }
   },
   POOL: [
     { id: 'coin120', tier: 'common', ic: '💰', nm: { ko: '금전 +120냥', en: '+120 Gold' }, kind: 'money', amount: 120 },
@@ -1360,7 +1633,8 @@ var SHOP_PRODUCTS = [
 var SHOP_PASSES = [
   { id: 'speed', ic: '🏃', nm: { ko: '질주 옥새', en: 'Swift Seal' }, ds: { ko: '이동 속도 2배 (영구)', en: '2x walk speed (permanent)' } },
   { id: 'royal', ic: '👑', nm: { ko: '왕실 후원', en: 'Royal Patron' }, ds: { ko: '금전·경험치 획득 +25% (영구)', en: '+25% gold & EXP (permanent)' } },
-  { id: 'lucky', ic: '🍀', nm: { ko: '행운의 옥패', en: 'Lucky Jade' }, ds: { ko: '소환 천장 30회 · 전설 확률 1.5배', en: 'Pity at 30 · 1.5x legendary rate' } }
+  { id: 'lucky', ic: '🍀', nm: { ko: '행운의 옥패', en: 'Lucky Jade' }, ds: { ko: '소환 천장 30회 · 전설 확률 1.5배', en: 'Pity at 30 · 1.5x legendary rate' } },
+  { id: 'goldenslot', ic: '🌟', nm: { ko: '황금 패스', en: 'Golden Pass' }, ds: { ko: '덱 5번째 황금 칸 해금 (영구)', en: 'Unlocks the 5th golden deck slot (permanent)' } }
 ];
 
 function pityLimit() { return (G && G.passes && G.passes.lucky) ? GACHA.PITY_LUCKY : GACHA.PITY; }
@@ -1406,6 +1680,8 @@ function applyGachaReward(r, golden) {
    소환에서 나온 영웅 카드는 localStorage 에 영구 보관되고, 덱 4칸에 장착해 매 전투에 소환된다.
    로블록스판은 PalaceShared.HEROES / CODES / MISSIONS / STAGES 와 같은 표를 쓴다. */
 var DECK_SLOTS = 4;
+var DECK_SLOT_BASE = 4;      /* V8: 기본 4칸 + 해금되는 5번째 황금 칸 */
+var DECK_SLOT_MAX = 5;
 var HEROES = [
   { id: 'h_militia', tier: 'common', unit: 'uibyeong', ic: '🛡️', mul: 1.10, nm: { ko: '정문 의병장', en: 'Gate Militia Captain' } },
   { id: 'h_archer', tier: 'common', unit: 'gungsu', ic: '🏹', mul: 1.10, nm: { ko: '성곽 궁수', en: 'Rampart Archer' } },
@@ -1419,17 +1695,31 @@ var HEROES = [
   { id: 'h_dragon', tier: 'legendary', unit: 'geumwi', ic: '🐉', mul: 1.75, nm: { ko: '금룡 장군', en: 'Golden Dragon General' } },
   { id: 'h_thunder', tier: 'legendary', unit: 'bolt', ic: '🌩️', mul: 1.70, nm: { ko: '천벌 무당', en: "Heaven's Wrath Shaman" } },
   { id: 'h_goldhwacha', tier: 'legendary', unit: 'hwacha', ic: '👑', mul: 1.65, nm: { ko: '황금 화차', en: 'Golden Hwacha' } },
-  /* ---- V6 거상식 위인 소환: 조선 역사 위인 5인 (전용 액티브 스킬) ---- */
-  { id: 'h_yisunsin', tier: 'legendary', unit: 'geumwi', ic: '⚓', mul: 1.80, sk: 'crane',
-    nm: { ko: '이순신', en: 'Admiral Yi Sun-sin' } },
-  { id: 'h_gangamchan', tier: 'legendary', unit: 'bolt', ic: '🌩️', mul: 1.74, sk: 'gwijoo',
-    nm: { ko: '강감찬', en: 'Gen. Gang Gam-chan' } },
-  { id: 'h_eulji', tier: 'epic', unit: 'changbyeong', ic: '🌊', mul: 1.40, sk: 'salsu',
-    nm: { ko: '을지문덕', en: 'Gen. Eulji Mundeok' } },
-  { id: 'h_heojun', tier: 'epic', unit: 'uibyeong', ic: '🌿', mul: 1.34, sk: 'elixir',
-    nm: { ko: '허준', en: 'Royal Physician Heo Jun' } },
-  { id: 'h_gyebaek', tier: 'rare', unit: 'changbyeong', ic: '🩸', mul: 1.30, sk: 'hwangsan',
-    nm: { ko: '계백', en: 'Gen. Gyebaek' } }
+  /* ---- V6~V8 거상식 위인 소환: 조선 역사 위인 8인 (신화 2 · 전설 3 · 영웅 3) ---- */
+  { id: 'h_yisunsin', tier: 'mythic', unit: 'geumwi', ic: '⚓', mul: 2.05, sk: 'crane',
+    nm: { ko: '이순신', en: 'Admiral Yi Sun-sin' },
+    q: { ko: '필사즉생 필생즉사!', en: 'Fight to die, and you shall live.' } },
+  { id: 'h_sejong', tier: 'mythic', unit: 'hwacha', ic: '📜', mul: 1.98, sk: 'hunmin',
+    nm: { ko: '세종대왕', en: 'King Sejong the Great' },
+    q: { ko: '백성이 쉽게 읽고 쓰도록 하라.', en: 'Let my people read and write with ease.' } },
+  { id: 'h_eulji', tier: 'legendary', unit: 'changbyeong', ic: '🌊', mul: 1.62, sk: 'salsu',
+    nm: { ko: '을지문덕', en: 'Gen. Eulji Mundeok' },
+    q: { ko: '살수에서 강물이 적을 삼켰다.', en: 'The Salsu river swallowed the enemy.' } },
+  { id: 'h_gangamchan', tier: 'legendary', unit: 'bolt', ic: '🌩️', mul: 1.66, sk: 'gwijoo',
+    nm: { ko: '강감찬', en: 'Gen. Gang Gam-chan' },
+    q: { ko: '귀주에서 천둥이 내리친다.', en: 'Thunder falls at Gwijoo.' } },
+  { id: 'h_kimyusin', tier: 'legendary', unit: 'geumwi', ic: '🗡️', mul: 1.60, sk: 'hwarang',
+    nm: { ko: '김유신', en: 'Gen. Kim Yu-sin' },
+    q: { ko: '화랑의 검은 삼국을 하나로.', en: 'The Hwarang blade unites the three realms.' } },
+  { id: 'h_heojun', tier: 'epic', unit: 'uibyeong', ic: '🌿', mul: 1.40, sk: 'elixir',
+    nm: { ko: '허준', en: 'Royal Physician Heo Jun' },
+    q: { ko: '약 한 첩에 목숨을 살린다.', en: 'One dose revives a life.' } },
+  { id: 'h_gyebaek', tier: 'epic', unit: 'changbyeong', ic: '🩸', mul: 1.38, sk: 'hwangsan',
+    nm: { ko: '계백', en: 'Gen. Gyebaek' },
+    q: { ko: '한 사람이 천 명을 당해낼 수 있다.', en: 'One man can hold a thousand.' } },
+  { id: 'h_shinlip', tier: 'epic', unit: 'posu', ic: '🐎', mul: 1.36, sk: 'tangeum',
+    nm: { ko: '신립', en: 'Gen. Shin Rip' },
+    q: { ko: '탄금대에서 기병이 달린다.', en: 'The cavalry charges at Tangeum.' } }
 ];
 var HERO_BY_ID = {};
 for (var hz = 0; hz < HEROES.length; hz++) HERO_BY_ID[HEROES[hz].id] = HEROES[hz];
@@ -1451,7 +1741,17 @@ var HERO_SKILLS = {
     ds: { ko: '어좌 회복 + 아군 공속 증가', en: 'Heal throne + ally attack speed' } },
   hwangsan: { id: 'hwangsan', cd: 11, ic: '🩸', col: 0xff3d63,
     ko: '황산벌 결사', en: 'Final Charge',
-    ds: { ko: '단일 강타 치명타', en: 'Massive critical cleave' } }
+    ds: { ko: '단일 강타 치명타', en: 'Massive critical cleave' } },
+  /* ---- V8 위인 3인 ---- */
+  hunmin: { id: 'hunmin', cd: 16, ic: '📜', col: 0xffd66a,
+    ko: '훈민정음 어명', en: 'Hunminjeongeum Edict',
+    ds: { ko: '전장 2초 기절 + 아군 공속·경험치 +40%', en: 'Field-wide 2s stun + ally attack speed & EXP +40%' } },
+  hwarang: { id: 'hwarang', cd: 12, ic: '🗡️', col: 0x9fe8ff,
+    ko: '화랑 통일검', en: 'Hwarang Unification Blade',
+    ds: { ko: '난무 검격 5연타 + 아군 치명타 +20%', en: 'Five-hit sword storm + ally crit rate +20%' } },
+  tangeum: { id: 'tangeum', cd: 9, ic: '🐎', col: 0xffb86a,
+    ko: '탄금대 기병돌격', en: 'Tangeum Cavalry Charge',
+    ds: { ko: '직선 돌격 + 출혈 (쿨이 가장 짧다)', en: 'Line charge + bleed (shortest cooldown)' } }
 };
 function heroSkill(id) { var h = HERO_BY_ID[id]; return h && h.sk ? HERO_SKILLS[h.sk] : null; }
 function skillLabel(sk) { return sk ? S(sk.ko, sk.en) : ''; }
@@ -1462,7 +1762,9 @@ var CODES = {
   PALACE2026: { jade: 200, gold: 1000, nm: { ko: '궁궐 2026', en: 'Palace 2026' } },
   KING:       { jade: 300, gold: 2000, nm: { ko: '왕의 하사품', en: "King's Gift" } },
   GEAR2026:   { jade: 100, gold: 500, gear: ['jade_bow', 'crimson_cape', 'jade_charm'],
-                nm: { ko: '장비 하사품', en: 'Gear Grant' } }
+                nm: { ko: '장비 하사품', en: 'Gear Grant' } },
+  HERO5:      { jade: 150, gold: 800, slot5: true,
+                nm: { ko: '황금 다섯째 칸', en: 'Golden Fifth Slot' } }
 };
 
 var MISSION_DEFS = [
@@ -1485,7 +1787,7 @@ var STAGE_ORDER = ['normal', 'hard', 'nightmare', 'infinite'];
 
 var V5 = {
   speed: 1, autoSkip: false, stage: 'normal',
-  cards: {}, deck: [], best: { normal: 0, hard: 0, nightmare: 0, infinite: 0 },
+  cards: {}, deck: [], slot5: 0, best: { normal: 0, hard: 0, nightmare: 0, infinite: 0 },
   usedCodes: {}, missions: { date: '', prog: {}, claimed: {} },
   deckCd: 0, codeLog: []
 };
@@ -1495,7 +1797,7 @@ function v5today() {
   return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
 }
 function v5saveInv() {
-  try { localStorage.setItem(INV_KEY, JSON.stringify({ cards: V5.cards, deck: V5.deck })); } catch (e) {}
+  try { localStorage.setItem(INV_KEY, JSON.stringify({ cards: V5.cards, deck: V5.deck, slot5: V5.slot5 ? 1 : 0 })); } catch (e) {}
 }
 function v5saveRun() {
   try {
@@ -1509,7 +1811,8 @@ function v5load() {
   try {
     var a = JSON.parse(localStorage.getItem(INV_KEY) || '{}');
     if (a && a.cards) V5.cards = a.cards;
-    if (a && a.deck && a.deck.length) V5.deck = a.deck.slice(0, DECK_SLOTS);
+    if (a && a.slot5) V5.slot5 = 1;
+    if (a && a.deck && a.deck.length) V5.deck = a.deck.slice(0, a.slot5 ? DECK_SLOT_MAX : DECK_SLOT_BASE);
     var b = JSON.parse(localStorage.getItem(RUN_KEY) || '{}');
     if (b.best) for (var k in V5.best) if (b.best[k] !== undefined) V5.best[k] = b.best[k] | 0;
     if (b.codes) V5.usedCodes = b.codes;
@@ -1561,6 +1864,8 @@ var GEAR = [
     nm: { ko: '뇌전 창', en: 'Lightning Spear' } },
   { id: 'dragon_flame_sword', slot: 'weapon', rarity: 'mythic', ic: '🔥', model: 'blade', st: { atk: 85, crit: 10 },
     nm: { ko: '용염검', en: 'Dragon Flame Sword' } },
+  { id: 'joseon_blade', slot: 'weapon', rarity: 'legendary', ic: '🗡️', model: 'sword', st: { atk: 62, crit: 8 },
+    nm: { ko: '조선 명검', en: 'Joseon Master Blade' } },
   /* 모자 */
   { id: 'bamboo_hat', slot: 'hat', rarity: 'common', ic: '🎋', model: 'bamboo', st: { rng: 6 },
     nm: { ko: '죽립', en: 'Bamboo Hat' } },
@@ -1577,6 +1882,10 @@ var GEAR = [
     nm: { ko: '비단 도포', en: 'Silk Robe' } },
   { id: 'neon_dragon_cape', slot: 'cape', rarity: 'mythic', ic: '🐉', model: 'dragoncape', st: { rng: 25, atk: 20 },
     nm: { ko: '네온 용 망토', en: 'Neon Dragon Cape' } },
+  { id: 'turtle_flag', slot: 'cape', rarity: 'legendary', ic: '⚓', model: 'dragoncape', st: { atk: 28, rng: 12 },
+    nm: { ko: '거북선 깃발', en: 'Turtle Ship Flag' } },
+  { id: 'yongpo_robe', slot: 'cape', rarity: 'mythic', ic: '🟡', model: 'robe', st: { atk: 30, spd: 15, crit: 6 },
+    nm: { ko: '용포 도포', en: 'Dragon Robe' } },
   /* 오라 */
   { id: 'jade_charm', slot: 'aura', rarity: 'rare', ic: '🔮', model: 'charm', st: { crit: 8 },
     nm: { ko: '옥 부적', en: 'Jade Charm' } },
@@ -1824,7 +2133,7 @@ function arenaHeroGolden(entry, cards, id) {
 function arenaPower(deck, cards, gear, rank) {
   var power = ARENA_CFG.BASE_POWER;
   deck = deck || [];
-  for (var i = 0; i < Math.min(deck.length, DECK_SLOTS); i++) {
+  for (var i = 0; i < Math.min(deck.length, deckSlotCount()); i++) {
     var entry = deck[i], id = arenaHeroId(entry);
     if (!HERO_BY_ID[id]) continue;
     var h = HERO_BY_ID[id];
@@ -1847,7 +2156,8 @@ function myArenaPower() { return arenaPower(V5.deck, V5.cards, V6.eq, G.rank); }
 function arenaSide(deck, cards, gear, rank, tag) {
   var heroes = [], sumMul = 0;
   deck = deck || [];
-  for (var i = 0; i < Math.min(deck.length, DECK_SLOTS); i++) {
+  var syn = synBonus(deck), ex = exclusiveBonus(deck);
+  for (var i = 0; i < Math.min(deck.length, deckSlotCount()); i++) {
     var entry = deck[i], id = arenaHeroId(entry), h = HERO_BY_ID[id];
     if (!h) continue;
     var mul = h.mul * (arenaHeroGolden(entry, cards, id) ? 1.6 : 1);
@@ -1865,6 +2175,7 @@ function arenaSide(deck, cards, gear, rank, tag) {
   }
   var teamHp = ARENA_CFG.BASE_HP + power * ARENA_CFG.HP_PER_POWER;
   var teamAtk = ARENA_CFG.BASE_ATK + power * ARENA_CFG.ATK_PER_POWER;
+  teamAtk *= syn.atk;                       /* V8 구국의 명장: ATK +25% */
   var spd = 10 + (st.spd || 0) / 6;
   for (var j = 0; j < heroes.length; j++) {
     var share = heroes[j].mul / sumMul;
@@ -1873,9 +2184,13 @@ function arenaSide(deck, cards, gear, rank, tag) {
     heroes[j].atk = teamAtk * share;
     heroes[j].spd = spd;
     heroes[j].meter = spd * (0.5 + 0.5 * (((j + 1) * 0.21) % 1));
+    heroes[j].skillCd = 0;
   }
   return { tag: tag || 'a', power: power, heroes: heroes, maxHp: teamHp, hp: teamHp,
-    crit: ARENA_CFG.CRIT_BASE + (st.crit || 0) / 100, spd: spd };
+    crit: ARENA_CFG.CRIT_BASE + (st.crit || 0) / 100 + syn.crit + ex.crit,
+    critMult: ARENA_CFG.CRIT_MULT * syn.critDmg,
+    cdMul: syn.cd, buffAtk: 1, burst: 30 * (1 + syn.heal + ex.heal),
+    syn: syn, ex: ex, spd: spd };
 }
 
 /* 결정론적 대결 (Park–Miller LCG) — 같은 seed 면 같은 결과 */
@@ -1884,7 +2199,7 @@ function arenaRng(seed) {
   if (s <= 0) s += 2147483646;
   return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 }
-var ARENA_SKILL_TURNS = { crane: 3, gwijoo: 3, salsu: 3, elixir: 3, hwangsan: 2 };
+var ARENA_SKILL_TURNS = { crane: 3, gwijoo: 3, salsu: 3, elixir: 3, hwangsan: 2, hunmin: 3, hwarang: 2, tangeum: 2 };
 function arenaAlive(side) { var n = 0; for (var i = 0; i < side.heroes.length; i++) if (side.heroes[i].hp > 0) n++; return n; }
 function arenaTotal(side) { var t = 0; for (var i = 0; i < side.heroes.length; i++) if (side.heroes[i].hp > 0) t += side.heroes[i].hp; return t; }
 function arenaLowest(side) {
@@ -1904,9 +2219,11 @@ function arenaPickTarget(side, rnd) {
 }
 function arenaHit(side, hero, target, mult, kind, skill, rnd, events) {
   if (!target || target.hp <= 0) return;
-  var dmg = hero.atk * mult * (0.88 + 0.24 * rnd());
+  var dmg = hero.atk * mult * (side.buffAtk || 1) * (0.88 + 0.24 * rnd());
   var crit = false;
-  if (rnd() < (side.crit || 0)) { crit = true; dmg *= ARENA_CFG.CRIT_MULT; }
+  if (rnd() < (side.crit || 0)) { crit = true; dmg *= (side.critMult || ARENA_CFG.CRIT_MULT); }
+  /* V8 전용 장비: 김유신/계백 매칭 = 결정타 추가 피해 */
+  if (side.ex && side.ex.boss) dmg *= (1 + side.ex.boss * 0.5);
   var before = target.hp;
   target.hp = Math.max(0, target.hp - dmg);
   events.push({ kind: kind, side: side.tag, heroId: hero.id, skill: skill,
@@ -1940,25 +2257,54 @@ function arenaDuel(aSide, bSide, seed) {
       actor.skillCd = ARENA_SKILL_TURNS[actor.skill];
       var sk = actor.skill;
       if (sk === 'elixir') {
+        var healMul = 0.28 * (1 + (actorSide.ex ? actorSide.ex.heal : 0) + (actorSide.syn ? actorSide.syn.heal * 0.05 : 0));
         for (var e = 0; e < actorSide.heroes.length; e++) {
           var ally = actorSide.heroes[e];
           if (ally.hp <= 0) continue;
-          var heal = Math.min(ally.maxHp - ally.hp, ally.maxHp * 0.28);
+          var heal = Math.min(ally.maxHp - ally.hp, ally.maxHp * healMul);
           ally.hp += heal;
           if (heal > 0) events.push({ kind: 'heal', side: actorSide.tag, heroId: actor.id, skill: sk,
             targetId: ally.id, dmg: Math.floor(heal + 0.5), crit: false, hp: Math.floor(ally.hp), maxHp: Math.floor(ally.maxHp) });
         }
       } else if (sk === 'crane') {
-        for (var c = 0; c < foe.heroes.length; c++) arenaHit(actorSide, actor, foe.heroes[c], 0.78, 'skill', sk, rnd, events);
+        var craneMult = 0.78 * (actorSide.ex ? actorSide.ex.craneAoe : 1);
+        for (var c = 0; c < foe.heroes.length; c++) arenaHit(actorSide, actor, foe.heroes[c], craneMult, 'skill', sk, rnd, events);
       } else if (sk === 'salsu') {
         for (var w = 0; w < foe.heroes.length; w++) {
           arenaHit(actorSide, actor, foe.heroes[w], 0.62, 'skill', sk, rnd, events);
           foe.heroes[w].nextAt += 14;
         }
       } else if (sk === 'gwijoo') {
-        for (var g = 0; g < 2; g++) arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 1.05, 'skill', sk, rnd, events);
+        /* V8 전용 장비(뇌전창·청룡 오라): 연쇄 번개 +3기 */
+        var hits = 2 + (actorSide.ex ? actorSide.ex.chain : 0);
+        for (var g = 0; g < hits; g++) arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 1.05, 'skill', sk, rnd, events);
       } else if (sk === 'hwangsan') {
-        arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 2.3, 'skill', sk, rnd, events);
+        arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 2.3 * (1 + (actorSide.ex ? actorSide.ex.boss : 0)), 'skill', sk, rnd, events);
+      } else if (sk === 'hunmin') {
+        /* 훈민정음 어명: 전장 기절 2초 + 아군 공속·공격 버프 */
+        var stunT = 24 + (actorSide.ex ? actorSide.ex.stun * 8 : 0);
+        for (var hm = 0; hm < foe.heroes.length; hm++) {
+          if (foe.heroes[hm].hp <= 0) continue;
+          arenaHit(actorSide, actor, foe.heroes[hm], 0.7, 'skill', sk, rnd, events);
+          foe.heroes[hm].nextAt += stunT;
+        }
+        actorSide.buffAtk = 1 + 0.4 * (actorSide.ex ? actorSide.ex.buffDur : 1);
+        for (var ha = 0; ha < actorSide.heroes.length; ha++) if (actorSide.heroes[ha].hp > 0) actorSide.heroes[ha].nextAt = Math.max(0, actorSide.heroes[ha].nextAt - 10);
+      } else if (sk === 'hwarang') {
+        /* 화랑 통일검: 5연타 + 아군 치명타 +20% */
+        for (var hw = 0; hw < 5; hw++) arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 0.55, 'skill', sk, rnd, events);
+        actorSide.crit = Math.min(0.85, (actorSide.crit || 0) + 0.20);
+      } else if (sk === 'tangeum') {
+        /* 탄금대 기병돌격: 직선 돌격 + 출혈 */
+        var tb = arenaPickTarget(foe, rnd);
+        arenaHit(actorSide, actor, tb, 1.45, 'skill', sk, rnd, events);
+        if (tb && tb.hp > 0) {
+          var bleed = Math.floor(tb.maxHp * 0.06);
+          tb.hp = Math.max(0, tb.hp - bleed);
+          events.push({ kind: 'skill', side: actorSide.tag, heroId: actor.id, skill: sk, targetId: tb.id,
+            dmg: bleed, crit: false, hp: Math.floor(tb.hp), maxHp: Math.floor(tb.maxHp), killed: tb.hp <= 0 });
+        }
+        for (var tq = 0; tq < foe.heroes.length; tq++) if (foe.heroes[tq].hp > 0 && foe.heroes[tq] !== tb) foe.heroes[tq].nextAt += 6;
       }
     } else {
       arenaHit(actorSide, actor, arenaPickTarget(foe, rnd), 1.0, 'attack', null, rnd, events);
@@ -2028,6 +2374,259 @@ function arenaLoad() {
   } catch (e) {}
 }
 arenaLoad();
+
+/* =========================================================================
+   V8 · 위인 8인 · 인연 시너지 · 황금 5번째 칸 · 전용 장비 매칭 · 병사 각성
+   로블록스판은 PalaceShared 의 HERO_SYNERGIES / EXCLUSIVE_GEAR / AWAKEN 과 같은 표를 쓴다.
+   ========================================================================= */
+var V8_VERSION = '8.0';
+var HERO_TIER_META = {
+  epic: { ko: '영웅', en: 'Epic', col: '#ba80f6', p: 1 },
+  legendary: { ko: '전설', en: 'Legendary', col: '#ffc44a', p: 2 },
+  mythic: { ko: '신화', en: 'Mythic', col: '#ff86d6', p: 3 }
+};
+/* 소환 풀 — 전설 뽑기에서 신화 위인이 낮은 확률로 함께 나온다 */
+function heroSummonPool(tier) {
+  var out = heroPool(tier);
+  if (tier === 'legendary') {
+    var myth = heroPool('mythic');
+    for (var i = 0; i < myth.length; i++) if (Math.random() < 0.30) out.push(myth[i]);
+  }
+  return out;
+}
+
+/* ---- 황금 5번째 덱 칸 ---- */
+function deckSlotCount() { return V5.slot5 ? DECK_SLOT_MAX : DECK_SLOT_BASE; }
+function slot5Unlocked() { return !!V5.slot5; }
+function unlockSlot5(src) {
+  if (V5.slot5) return { ok: false, reason: 'owned', slots: DECK_SLOT_MAX };
+  V5.slot5 = 1;
+  v5saveInv();
+  try {
+    bigBanner(S('황금 칸 해금!', 'GOLDEN SLOT UNLOCKED!'),
+      S('덱 5번째 칸이 열렸습니다 · ' + (src || '영구'), 'Your 5th deck slot is open · ' + (src || 'permanent')), 'jackpot', 2.4);
+    SFX.fanfare();
+  } catch (e) {}
+  if (typeof hud === 'function' && G) hud();
+  return { ok: true, src: src || 'manual', slots: DECK_SLOT_MAX };
+}
+function checkSlot5Milestone() {
+  if (V5.slot5) return false;
+  var best = 0;
+  for (var k in V5.best) best = Math.max(best, V5.best[k] || 0);
+  if (best >= 50 || (G && G.rebirths > 0)) { unlockSlot5(S('50웨이브 달성', 'wave 50 reached')); return true; }
+  return false;
+}
+
+/* ---- 인연 시너지 4종 (거상식) — 덱에 두 위인이 모두 있으면 자동 발동 ---- */
+var HERO_SYNERGIES = [
+  { id: 'savior', ic: '🌊', ko: '구국의 명장', en: 'Saviors of the Nation',
+    pair: ['h_yisunsin', 'h_eulji'], eff: { atk: 1.25 },
+    ds: { ko: '모든 아군 공격력 +25%', en: 'All allies ATK +25%' } },
+  { id: 'genius', ic: '⚡', ko: '천재 병법가', en: 'Genius Strategists',
+    pair: ['h_gangamchan', 'h_kimyusin'], eff: { cd: 0.80, critDmg: 1.30 },
+    ds: { ko: '스킬 쿨다운 -20% · 치명타 피해 +30%', en: 'Skill cooldown -20% · Crit DMG +30%' } },
+  { id: 'peace', ic: '👑', ko: '태평성대', en: 'Golden Age',
+    pair: ['h_sejong', 'h_heojun'], eff: { gold: 1.20, jade: 1.20, heal: 6 },
+    ds: { ko: '웨이브 금전·옥패 +20% · 어좌 자동 회복', en: 'Wave gold & jade +20% · Throne auto-heal' } },
+  { id: 'laststand', ic: '🔥', ko: '결사 항전', en: 'Last Stand',
+    pair: ['h_gyebaek', 'h_shinlip'], eff: { boss: 1.35 },
+    ds: { ko: '보스 피해 +35%', en: 'Boss DMG +35%' } }
+];
+function activeSynergies(deck) {
+  deck = deck || V5.deck || [];
+  var ids = {}, out = [];
+  for (var i = 0; i < deck.length; i++) ids[arenaHeroId(deck[i])] = 1;
+  for (var s = 0; s < HERO_SYNERGIES.length; s++) {
+    var sy = HERO_SYNERGIES[s], on = true;
+    for (var p = 0; p < sy.pair.length; p++) if (!ids[sy.pair[p]]) { on = false; break; }
+    if (on) out.push(sy);
+  }
+  return out;
+}
+function synBonus(deck) {
+  var list = activeSynergies(deck);
+  var b = { atk: 1, cd: 1, crit: 0, critDmg: 1, gold: 1, jade: 1, boss: 1, heal: 0, list: list };
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i].eff;
+    if (e.atk) b.atk *= e.atk;
+    if (e.cd) b.cd *= e.cd;
+    if (e.crit) b.crit += e.crit;
+    if (e.critDmg) b.critDmg *= e.critDmg;
+    if (e.gold) b.gold *= e.gold;
+    if (e.jade) b.jade *= e.jade;
+    if (e.boss) b.boss *= e.boss;
+    if (e.heal) b.heal += e.heal;
+  }
+  return b;
+}
+function synActive(id, deck) {
+  var list = activeSynergies(deck);
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return true;
+  return false;
+}
+
+/* ---- 전용 장비 매칭 (위인별 유물) ---- */
+var EXCLUSIVE_GEAR = [
+  { id: 'yisunsin', heroes: ['h_yisunsin'], gear: ['dragon_flame_sword', 'turtle_flag'], ic: '⚓',
+    eff: { craneAoe: 1.40, burn: 2 },
+    ko: '학익진 포격 범위 +40% · 화상 2배', en: 'Crane blast AoE +40% · 2x burn' },
+  { id: 'sejong', heroes: ['h_sejong'], gear: ['gwangmu_crown', 'yongpo_robe'], ic: '📜',
+    eff: { stun: 1.5, buffDur: 1.5 },
+    ko: '기절 +1.5초 · 버프 지속 +50%', en: 'Stun +1.5s · buff duration +50%' },
+  { id: 'storm', heroes: ['h_eulji', 'h_gangamchan'], gear: ['lightning_spear', 'jade_dragon_aura'], ic: '🌩️',
+    eff: { chain: 3 },
+    ko: '연쇄 번개 +3기', en: 'Chain lightning +3 targets' },
+  { id: 'blade', heroes: ['h_kimyusin', 'h_gyebaek'], gear: ['joseon_blade', 'white_tiger_aura'], ic: '🗡️',
+    eff: { crit: 0.15, boss: 0.30 },
+    ko: '치명타 +15% · 보스·결정타 피해 +30%', en: 'Crit +15% · boss & decisive DMG +30%' },
+  { id: 'healer', heroes: ['h_heojun'], gear: ['jade_charm', 'silk_robe'], ic: '🌿',
+    eff: { heal: 0.50 },
+    ko: '회복량 +50%', en: 'Heal +50%' }
+];
+var EXCLUSIVE_BY_HERO = {};
+for (var exi = 0; exi < EXCLUSIVE_GEAR.length; exi++) {
+  var exg = EXCLUSIVE_GEAR[exi];
+  for (var exh = 0; exh < exg.heroes.length; exh++) {
+    (EXCLUSIVE_BY_HERO[exg.heroes[exh]] || (EXCLUSIVE_BY_HERO[exg.heroes[exh]] = [])).push(exg);
+  }
+}
+function heroInDeck(id) { return V5.deck.indexOf(id) >= 0; }
+function gearEquippedId(id) {
+  var it = gearById(id);
+  return !!(it && V6.eq[it.slot] === id);
+}
+/* 덱에 위인이 있고 그 위인의 전용 장비를 착용 중이면 매칭 성립 */
+function exclusiveMatches(deck) {
+  deck = deck || V5.deck || [];
+  var out = [];
+  for (var i = 0; i < EXCLUSIVE_GEAR.length; i++) {
+    var ex = EXCLUSIVE_GEAR[i], heroOk = false, gearOk = null;
+    for (var h = 0; h < ex.heroes.length; h++) if (deck.indexOf(ex.heroes[h]) >= 0) { heroOk = ex.heroes[h]; break; }
+    if (!heroOk) continue;
+    for (var g = 0; g < ex.gear.length; g++) if (gearEquippedId(ex.gear[g])) { gearOk = ex.gear[g]; break; }
+    if (!gearOk) continue;
+    out.push({ id: ex.id, heroId: heroOk, gearId: gearOk, ic: ex.ic, eff: ex.eff });
+  }
+  return out;
+}
+function exclusiveBonus(deck) {
+  var list = exclusiveMatches(deck);
+  var b = { craneAoe: 1, burn: 1, stun: 0, buffDur: 1, chain: 0, crit: 0, boss: 0, heal: 0, list: list };
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i].eff;
+    if (e.craneAoe) b.craneAoe = Math.max(b.craneAoe, e.craneAoe);
+    if (e.burn) b.burn = Math.max(b.burn, e.burn);
+    if (e.stun) b.stun += e.stun;
+    if (e.buffDur) b.buffDur = Math.max(b.buffDur, e.buffDur);
+    if (e.chain) b.chain += e.chain;
+    if (e.crit) b.crit += e.crit;
+    if (e.boss) b.boss += e.boss;
+    if (e.heal) b.heal += e.heal;
+  }
+  return b;
+}
+/* 프레임마다 쓰는 합산값 — 덱·장비가 바뀌면 키가 달라져 자동 재계산 */
+var __synKey = null, __synVal = null, __exKey = null, __exVal = null;
+function deckKey() {
+  var k = (V5.deck || []).join(',');
+  for (var i = 0; i < GEAR_SLOTS.length; i++) k += '|' + (V6.eq[GEAR_SLOTS[i]] || '');
+  return k;
+}
+function synNow() {
+  var k = deckKey();
+  if (k !== __synKey || !__synVal) { __synKey = k; __synVal = synBonus(V5.deck); }
+  return __synVal;
+}
+function exNow() {
+  var k = deckKey();
+  if (k !== __exKey || !__exVal) { __exKey = k; __exVal = exclusiveBonus(V5.deck); }
+  return __exVal;
+}
+function exclusiveBadgeFor(heroId) {
+  var ex = EXCLUSIVE_BY_HERO[heroId];
+  if (!ex) return null;
+  for (var i = 0; i < ex.length; i++) {
+    var e = ex[i];
+    for (var g = 0; g < e.gear.length; g++) if (gearEquippedId(e.gear[g])) return e;
+  }
+  return null;
+}
+function exclusiveGearBadge(id) {
+  for (var i = 0; i < EXCLUSIVE_GEAR.length; i++) {
+    var e = EXCLUSIVE_GEAR[i];
+    if (e.gear.indexOf(id) < 0) continue;
+    for (var h = 0; h < e.heroes.length; h++) if (heroInDeck(e.heroes[h])) return e;
+  }
+  return null;
+}
+
+/* ---- 병사 각성 (★3 병사 → 위인) ---- */
+var AWAKEN_CFG = { cost: 300, need: 3, jade: 300 };
+function awakenable() {
+  var out = [];
+  for (var i = 0; i < HEROES.length; i++) {
+    var h = HEROES[i];
+    if (h.sk) continue;                       /* 위인은 각성 대상이 아니다 */
+    var c = V5.cards[h.id];
+    if (!c) continue;
+    out.push({ id: h.id, ic: h.ic, nm: h.nm, n: c.n || 1, ok: (c.n || 0) >= AWAKEN_CFG.need });
+  }
+  return out;
+}
+function awakenHero(id) {
+  var h = HERO_BY_ID[id];
+  if (!h || h.sk) return { ok: false, reason: 'not-soldier' };
+  var c = V5.cards[id];
+  if (!c || (c.n || 0) < AWAKEN_CFG.need) return { ok: false, reason: 'cards' };
+  if (G.jade < AWAKEN_CFG.jade) return { ok: false, reason: 'jade' };
+  var pool = [];
+  for (var i = 0; i < HEROES.length; i++) if (HEROES[i].sk && HEROES[i].tier !== 'mythic') pool.push(HEROES[i]);
+  var hero = pool[Math.floor(Math.random() * pool.length)];
+  G.jade -= AWAKEN_CFG.jade;
+  c.n -= AWAKEN_CFG.need;
+  if (c.n <= 0) { delete V5.cards[id]; unequipCard(id); }
+  grantHero(hero.id, Math.random() < 0.12);
+  v5saveInv();
+  return { ok: true, from: id, hero: hero.id, cost: AWAKEN_CFG.jade, cards: AWAKEN_CFG.need };
+}
+
+/* ---- 위인 소환 컷신 (빛기둥 + 실루엣 + 명언) ---- */
+var cutsceneT = 0, cutsceneHero = null;
+function heroQuote(id) {
+  var h = HERO_BY_ID[id];
+  if (!h) return { ko: '', en: '' };
+  if (h.q) return h.q;
+  var sk = h.sk ? HERO_SKILLS[h.sk] : null;
+  return sk ? { ko: sk.ko + '!', en: sk.en + '!' } : { ko: '위인 강림!', en: 'A great figure arrives!' };
+}
+function showCutscene(id) {
+  var h = HERO_BY_ID[id];
+  var box = document.getElementById('cutscene');
+  if (!h || !box) return false;
+  cutsceneHero = id;
+  cutsceneT = 2.8;
+  var tier = HERO_TIER_META[h.tier] || HERO_TIER_META.epic;
+  box.style.display = 'flex';
+  box.className = 'on t-' + h.tier;
+  box.style.setProperty('--cut', tier.col);
+  var ic = document.getElementById('cutIcon');
+  var nm = document.getElementById('cutName');
+  var qt = document.getElementById('cutQuote');
+  var kb = document.getElementById('cutKicker');
+  if (ic) ic.textContent = h.ic;
+  if (nm) nm.textContent = pick(h.nm);
+  if (qt) qt.textContent = pick(heroQuote(id));
+  if (kb) kb.textContent = S('위인 강림', 'GREAT FIGURE') + ' · ' + pick(tier);
+  if (typeof SFX !== 'undefined' && SFX.fanfare) SFX.fanfare();
+  return true;
+}
+function hideCutscene() {
+  var box = document.getElementById('cutscene');
+  if (box) { box.className = 'off'; box.style.display = 'none'; }
+  cutsceneT = 0;
+  cutsceneHero = null;
+}
 
 function arenaRivalPower(r) { return arenaPower(r.deck, null, r.gear, r.rank); }
 function arenaRivalView(r) {
@@ -2100,14 +2699,14 @@ function grantHero(id, golden) {
   var c = V5.cards[id] || (V5.cards[id] = { n: 0, g: 0 });
   c.n = (c.n || 0) + 1;
   if (golden) c.g = 1;
-  if (V5.deck.length < DECK_SLOTS && V5.deck.indexOf(id) < 0) V5.deck.push(id);
+  if (V5.deck.length < deckSlotCount() && V5.deck.indexOf(id) < 0) V5.deck.push(id);
   v5saveInv();
   return c;
 }
 function equipCard(id) {
   if (!V5.cards[id]) return false;
   if (V5.deck.indexOf(id) >= 0) return false;
-  if (V5.deck.length >= DECK_SLOTS) V5.deck.shift();
+  if (V5.deck.length >= deckSlotCount()) V5.deck.shift();
   V5.deck.push(id);
   v5saveInv();
   return true;
@@ -2127,6 +2726,7 @@ function deckHeroes() {
 /* 덱 유닛을 전장에 소환한다 (이미 살아 있으면 건너뛴다) */
 function summonDeck(force) {
   var hs = deckHeroes(), spawned = [];
+  var syn = synBonus(V5.deck);
   for (var i = 0; i < hs.length; i++) {
     var h = hs[i], alive = false;
     for (var k = 0; k < UNITS.length; k++) if (!UNITS[k].dead && UNITS[k].cardId === h.id) { alive = true; break; }
@@ -2146,7 +2746,7 @@ function summonDeck(force) {
     if (h.sk && HERO_SKILLS[h.sk]) {
       u.heroId = h.id;
       u.skill = HERO_SKILLS[h.sk];
-      u.skillCd = 4 + Math.random() * 3;
+      u.skillCd = (4 + Math.random() * 3) * syn.cd;
     }
     burst(u.x, 1.6, u.z, g ? 0xffd24a : 0x9ad8ff, 14, 5);
     spawned.push(h.unit);
@@ -2164,6 +2764,8 @@ function redeemCode(raw) {
   V5.usedCodes[code] = 1;
   G.jade += c.jade;
   G.money += c.gold;
+  var slot5 = false;
+  if (c.slot5) slot5 = unlockSlot5('code ' + code).ok;
   var gearGot = [];
   if (c.gear) {
     for (var gi = 0; gi < c.gear.length; gi++) {
@@ -2173,7 +2775,7 @@ function redeemCode(raw) {
   V5.codeLog.unshift({ code: code, jade: c.jade, gold: c.gold });
   V5.codeLog = V5.codeLog.slice(0, 5);
   v5saveRun();
-  return { ok: true, code: code, jade: c.jade, gold: c.gold, gear: gearGot };
+  return { ok: true, code: code, jade: c.jade, gold: c.gold, gear: gearGot, slot5: slot5 };
 }
 
 /* ---- 일일 임무 ---- */
@@ -2230,9 +2832,9 @@ function setAutoSkip(b) {
 function doGacha(count) {
   count = count >= 5 ? 5 : 1;
   var cost = count >= 5 ? JADE_COST.five : JADE_COST.one;
-  if (G.jade < cost) { toast('옥패가 부족합니다', 'red'); return []; }
+  if (G.jade < cost) { toast(S('옥패가 부족합니다', 'Not enough jade'), 'red'); return []; }
   G.jade -= cost;
-  var results = [], bestRank = -1, best = null, goldenAny = false;
+  var results = [], bestRank = -1, best = null, goldenAny = false, cutHero = null;
   var order = { common: 0, rare: 1, epic: 2, legendary: 3 };
   for (var i = 0; i < count; i++) {
     var tier = gachaTier(Math.random(), G.pity || 0);
@@ -2241,9 +2843,12 @@ function doGacha(count) {
     var golden = tier !== 'common' && Math.random() < GACHA.GOLDEN;
     applyGachaReward(reward, golden);
     /* V5: 같은 등급의 영웅 카드를 영구 도감에 지급한다 (덱 4칸에 자동 장착) */
-    var hp = heroPool(tier);
+    var hp = heroSummonPool(tier);
     var hero = hp.length ? hp[Math.floor(Math.random() * hp.length)] : null;
-    if (hero) grantHero(hero.id, golden);
+    if (hero) {
+      grantHero(hero.id, golden);
+      if (hero.sk && (!cutHero || (HERO_TIER_META[hero.tier] || {}).p > (HERO_TIER_META[cutHero.tier] || {}).p)) cutHero = hero;
+    }
     /* V6: 옥패 소환에서 장비도 나온다 (55% · 등급에 맞는 장비) */
     var gearDrop = null;
     if (Math.random() < 0.55) {
@@ -2266,6 +2871,8 @@ function doGacha(count) {
   if (best && best.tier === 'legendary') bigBanner('전설 강림!', (goldenAny ? '황금 변이! · ' : '') + pick(b.nm) + cardTag + gearTag, 'jackpot', 2.2);
   else if (best && best.tier === 'epic') bigBanner('영웅 소환!', (goldenAny ? '황금 변이! · ' : '') + pick(b.nm) + cardTag + gearTag, 'rank', 1.8);
   else toast('옥패 소환 · ' + pick(b.nm) + cardTag + gearTag, bestRank >= 1 ? 'gold' : '', true);
+  /* V8 위인 컷신 (빛기둥 + 실루엣 + 명인) */
+  if (cutHero) showCutscene(cutHero.id);
   if (modalOpen) openModal(shopPanel('gacha'));
   return results;
 }function showFatalErr(msg){
@@ -4901,6 +5508,7 @@ var G = {
   skillCd: 0, gatherCd: 0,
   started: false, guideStep: 0, hudT: 0, flash: 0, firstWaveDone: false,
   soundOn: true, guideDismissed: false, kingCelebrated: false, victory10: false,
+  allySpd: 0, expBuff: 0, critBuff: 0, rebirths: 0,
   playerAtkCd: 0, augs: {}, meta: { bestWave: 0, totalKills: 0, kingCount: 0 },
   hookDone: false, haste: 0, hitstop: 0, edictAtk: 0, riftWave: 0, goblinWave: 0,
   waveTotal: 0, orbsTaken: 0, legends: 0, jackpots: 0
@@ -5125,7 +5733,7 @@ function addMoney(n, silent) {
   return v;
 }
 function addExp(n) {
-  G.exp += n * gainMul();
+  G.exp += n * gainMul() * ((G.expBuff || 0) > 0 ? 1.4 : 1);
 }
 function spend(cost) {
   var c = effCost(cost);
@@ -5380,7 +5988,7 @@ function atkBuffMul() {
   for (var i = 0; i < BLDS.length; i++) if (BLDS[i].type === 'smith') m += 0.25 * BLDS[i].lv;
   if (G.atkBuff > 0) m += 0.6;
   if (G.edictAtk > 0) m *= 1.5;
-  return m * gearAtkMul();   /* V6: 장착 장비의 공격력 % */
+  return m * gearAtkMul() * synNow().atk;   /* V6 장비 · V8 인연 시너지 */
 }
 function defBuffMul() {
   var bonus = 0;
@@ -5708,18 +6316,20 @@ function castHeroSkill(u) {
   var sk = u && u.skill;
   if (!sk) return false;
   var mul = atkBuffMul();
+  var ex = exNow(), syn = synNow();
   var tg = (u.target && !u.target.dead) ? u.target : unitNearestEnemy(u, 70);
   var label = skillLabel(sk);
   G.skillCasts = (G.skillCasts || 0) + 1;
   if (sk.id === 'crane') {
-    /* 학익진 포격: 넓은 범위 포격 + 화상 지대 */
+    /* 학익진 포격: 넓은 범위 포격 + 화상 지대 (전용 장비: 범위 +40% · 화상 2배) */
+    var aoeR = 26 * ex.craneAoe;
     var cx = tg ? tg.x : u.x + Math.sin(u.yaw) * 14;
     var cz = tg ? tg.z : u.z + Math.cos(u.yaw) * 14;
     for (var i = 0; i < ENEMIES.length; i++) {
       var e0 = ENEMIES[i];
-      if (!e0.dead && Math.hypot(e0.x - cx, e0.z - cz) <= 26) damageEnemy(e0, 110 * mul);
+      if (!e0.dead && Math.hypot(e0.x - cx, e0.z - cz) <= aoeR) damageEnemy(e0, 110 * mul * (1 + (ex.craneAoe - 1) * 0.5));
     }
-    addZone('fire', cx, cz, 18, 5, 22 * mul);
+    addZone('fire', cx, cz, 18 * (ex.craneAoe > 1 ? 1.15 : 1), 5 * ex.burn, 22 * mul * ex.burn);
     impactFx(cx, cz, 26, 0xff8a2b, 0.95);
     pulseFx(cx, 0.45, cz, 30, 0xffd66a, 0.06);
     burst(cx, 3.4, cz, 0xffb347, 36, 12);
@@ -5741,9 +6351,9 @@ function castHeroSkill(u) {
     burst(u.x, 1.4, u.z, 0x9fe8ff, 44, 13);
     combatText(u.x, 4.2, u.z, label, '#7fd8ff');
   } else if (sk.id === 'gwijoo') {
-    /* 귀주 천뢰: 다중 연쇄 번개 */
-    var hits = 0;
-    for (var k = 0; k < ENEMIES.length && hits < 5; k++) {
+    /* 귀주 천뢰: 다중 연쇄 번개 (전용 장비: +3기) */
+    var hits = 0, maxHits = 5 + ex.chain;
+    for (var k = 0; k < ENEMIES.length && hits < maxHits; k++) {
       var e2 = ENEMIES[k];
       if (e2.dead) continue;
       if (Math.hypot(e2.x - u.x, e2.z - u.z) > 46) continue;
@@ -5756,14 +6366,15 @@ function castHeroSkill(u) {
     burst(u.x, 3.0, u.z, 0xc4f6ff, 22, 9);
     combatText(u.x, 4.6, u.z, label, '#a8f0ff');
   } else if (sk.id === 'elixir') {
-    /* 동의보감 비술: 어좌 회복 + 아군 회복/공속 */
-    G.throneHp = Math.min(G.throneMax, G.throneHp + 60);
+    /* 동의보감 비술: 어좌 회복 + 아군 회복/공속 (전용 장비: 회복 +50%) */
+    var healMul = 1 + ex.heal + (syn.heal ? 0.2 : 0);
+    G.throneHp = Math.min(G.throneMax, G.throneHp + 60 * healMul);
     var healed = 0;
     for (var m = 0; m < UNITS.length; m++) {
       var u2 = UNITS[m];
       if (u2.dead || u2 === u) continue;
       if (Math.hypot(u2.x - u.x, u2.z - u.z) > 30) continue;
-      u2.hp = Math.min(u2.maxHp, u2.hp + u2.maxHp * 0.22);
+      u2.hp = Math.min(u2.maxHp, u2.hp + u2.maxHp * 0.22 * healMul);
       healed++;
     }
     G.haste = Math.max(G.haste, 6);
@@ -5776,11 +6387,67 @@ function castHeroSkill(u) {
     var tgt2 = tg;
     if (!tgt2) { combatText(u.x, 4.2, u.z, label, '#ff8fa4'); return false; }
     var yaw2 = Math.atan2(tgt2.x - u.x, tgt2.z - u.z);
-    damageEnemy(tgt2, 240 * mul, true);
+    damageEnemy(tgt2, 240 * mul * (1 + ex.boss), true);
     crescentFx(u.x, 1.6, u.z, yaw2, 18, 0xff3d63, 0);
     burst(tgt2.x, 2.2, tgt2.z, 0xff3d63, 26, 10);
     impactFx(tgt2.x, tgt2.z, 8, 0xff3d63, 0.7);
     combatText(u.x, 4.4, u.z, label, '#ff8fa4');
+  } else if (sk.id === 'hunmin') {
+    /* 훈민정음 어명: 전장 2초 기절 + 아군 공속·경험치 +40% (전용 장비: 기절 +1.5초 · 버프 +50%) */
+    var stunSec = 2 + ex.stun;
+    var fieldMul = atkBuffMul();
+    for (var hn = 0; hn < ENEMIES.length; hn++) {
+      var eh = ENEMIES[hn];
+      if (eh.dead) continue;
+      eh.stunT = Math.max(eh.stunT || 0, stunSec);
+      damageEnemy(eh, 40 * fieldMul);
+      boltFx(u.x, 3.6, u.z, eh.x, (eh.y || 0) + 1.6, eh.z, 0xffe6a8);
+    }
+    G.allySpd = Math.max(G.allySpd || 0, 8 * ex.buffDur);
+    G.expBuff = Math.max(G.expBuff || 0, 8 * ex.buffDur);
+    pulseFx(u.x, 0.4, u.z, 52, 0xffd66a, 0);
+    pulseFx(u.x, 0.4, u.z, 36, 0xfff6d8, 0.12);
+    burst(u.x, 3.2, u.z, 0xffe6a8, 40, 11);
+    combatText(u.x, 4.6, u.z, label, '#ffe6a8');
+  } else if (sk.id === 'hwarang') {
+    /* 화랑 통일검: 난무 5연타 + 아군 치명타 +20% */
+    var hTargets = tg ? [tg] : [];
+    if (!hTargets.length) { combatText(u.x, 4.2, u.z, label, '#9fe8ff'); return false; }
+    var hyaw = Math.atan2(hTargets[0].x - u.x, hTargets[0].z - u.z);
+    for (var hw = 0; hw < 5; hw++) {
+      var hh = hTargets[0];
+      if (hh && !hh.dead) {
+        damageEnemy(hh, 46 * mul, false);
+        crescentFx(u.x, 1.5 + hw * 0.18, u.z, hyaw + (hw - 2) * 0.32, 14, 0x9fe8ff, 0);
+      }
+      var others = unitNearestEnemy(u, 22);
+      if (others) damageEnemy(others, 30 * mul);
+    }
+    G.critBuff = Math.max(G.critBuff || 0, 10);
+    burst(u.x, 2.2, u.z, 0x9fe8ff, 26, 10);
+    combatText(u.x, 4.4, u.z, label, '#9fe8ff');
+  } else if (sk.id === 'tangeum') {
+    /* 탄금대 기병돌격: 직전 직선 돌격 + 출혈 */
+    var tyaw = tg ? Math.atan2(tg.x - u.x, tg.z - u.z) : u.yaw;
+    var sx = Math.sin(tyaw), sz = Math.cos(tyaw), hitAny = 0;
+    for (var tn = 0; tn < ENEMIES.length; tn++) {
+      var et = ENEMIES[tn];
+      if (et.dead) continue;
+      var vx = et.x - u.x, vz = et.z - u.z;
+      var along = vx * sx + vz * sz, side = Math.abs(vx * sz - vz * sx);
+      if (along < -3 || along > 42 || side > 7) continue;
+      damageEnemy(et, 120 * mul);
+      et.bleedT = Math.max(et.bleedT || 0, 4);
+      et.bleedDps = Math.max(et.bleedDps || 0, 14 * mul);
+      hitAny++;
+    }
+    for (var ti = 0; ti < 6; ti++) {
+      var tz2 = 4 + ti * 6;
+      pulseFx(u.x + sx * tz2, 0.25, u.z + sz * tz2, 9, 0xffb86a, 0.05 * ti);
+    }
+    crescentFx(u.x, 1.4, u.z, tyaw, 26, 0xffb86a, 0);
+    burst(u.x + sx * 16, 1.8, u.z + sz * 16, 0xffd0a0, 24, 9);
+    combatText(u.x, 4.4, u.z, label + (hitAny ? ' x' + hitAny : ''), '#ffb86a');
   }
   return true;
 }
@@ -5794,13 +6461,13 @@ function heroBurst(force) {
   for (var i = 0; i < UNITS.length; i++) {
     var u = UNITS[i];
     if (u.dead || !u.skill) continue;
-    if (castHeroSkill(u)) { n++; names.push(skillLabel(u.skill)); u.skillCd = u.skill.cd; }
+    if (castHeroSkill(u)) { n++; names.push(skillLabel(u.skill)); u.skillCd = u.skill.cd * synNow().cd; }
   }
   if (!n) {
     toast(S('위인 유닛이 없습니다 — 덱에 위인을 넣으세요', 'No great-figure unit deployed — add one to your deck'), 'red');
     return 0;
   }
-  G.heroBurstCd = 25;
+  G.heroBurstCd = 25 * synNow().cd;
   bigBanner(S('위인 스킬!', 'HERO SKILLS!'), names.slice(0, 3).join(' · '), 'wave', 1.7);
   SFX.rank();
   return n;
@@ -5823,13 +6490,14 @@ function updateUnits(dt) {
     var moved = false;
     var cdScale = syn.royal ? 0.85 : 1.0;
     var gearRng = gearRngMul(), gearSpd = gearSpdMul();
-    u.cd -= dt * (G.haste > 0 ? 1.7 : 1) / cdScale * gearSpd;
+    var hasteOrSpd = (G.haste > 0 ? 1.7 : 1) * ((G.allySpd || 0) > 0 ? 1.4 : 1);
+    u.cd -= dt * hasteOrSpd / cdScale * gearSpd;
     u.bob += dt * 6;
-    /* V6 위인 스킬: cd 마다 자동 발동 */
+    /* V6 위인 스킬: cd 마다 자동 발동 (V8 천재 병법가: 쿨 -20%) */
     if (u.skill) {
       u.skillCd = (u.skillCd || 0) - dt;
-      if (u.skillCd <= 0 && (u.skill.id === 'elixir' || ENEMIES.length > 0)) {
-        u.skillCd = u.skill.cd;
+      if (u.skillCd <= 0 && (u.skill.id === 'elixir' || u.skill.id === 'hunmin' || ENEMIES.length > 0)) {
+        u.skillCd = u.skill.cd * synNow().cd;
         castHeroSkill(u);
       }
     }
@@ -6097,6 +6765,11 @@ function enemyNearestUnit(e, range) {
 
 function damageEnemy(e, dmg, crit) {
   if (e.dead) return;
+  /* V8 결사 항전(+35%) · 전용 장비(+30%) — 보스에게만 적용 */
+  if (e.kind === 'boss') {
+    var bm = synNow().boss * (1 + exNow().boss);
+    if (bm !== 1) dmg *= bm;
+  }
   e.hp -= dmg;
   e.flash = 0.15;
   if (crit && typeof critText === 'function') critText(e.x, (e.y || 0) + 3.4 * e.scale, e.z, Math.round(dmg));
@@ -6194,13 +6867,21 @@ function updateEnemies(dt) {
   for (var i = ENEMIES.length - 1; i >= 0; i--) {
     var e = ENEMIES[i];
     if (e.dead) { ENEMIES.splice(i, 1); continue; }
+    /* V8 출혈(신립) · 기절(세종) */
+    if (e.bleedT > 0) {
+      e.bleedT -= dt;
+      damageEnemy(e, (e.bleedDps || 0) * dt);
+      if (e.dead) continue;
+    }
+    e.stunT = Math.max(0, (e.stunT || 0) - dt);
+    var stunned = e.stunT > 0;
     e.cd -= dt;
     e.bob += dt * 5.5;
     e.flash = Math.max(0, e.flash - dt);
     e.atkA = Math.max(0, (e.atkA || 0) - dt);
     var moved = false;
     e.slowT = Math.max(0, (e.slowT || 0) - dt);
-    var eSpd = e.t.spd * (e.slowT > 0 ? 0.58 : 1);
+    var eSpd = e.t.spd * (e.slowT > 0 ? 0.58 : 1) * (stunned ? 0 : 1);
     e.special -= dt;
     e.escort = Math.max(0, e.escort - dt);
     var reach = e.t.range || 3.4;
@@ -6216,7 +6897,7 @@ function updateEnemies(dt) {
       e.special = 9; e.cd = Math.max(e.cd, 0.7);
       bossRoar(e);
       if (e.dead) return; /* 포효 중 어좌 함락 */
-    } else if (tu || block) {
+    } else if (!stunned && (tu || block)) {
       var target = tu || b;
       var dx = target.x - e.x, dz = target.z - e.z, d = Math.hypot(dx, dz);
       if (d > 0.01) e.yaw = Math.atan2(dx, dz);
@@ -6243,6 +6924,8 @@ function updateEnemies(dt) {
         var rx = p[0] - e.x, rz = p[1] - e.z, dist = Math.hypot(rx, rz);
         if (dist < 5) {
           if (++e.rp >= e.route.length) e.atThrone = true;
+        } else if (stunned) {
+          /* 기절 중에는 이동하지 않는다 */
         } else {
           e.x += rx / dist * eSpd * dt;
           e.z += rz / dist * eSpd * dt;
@@ -6253,7 +6936,7 @@ function updateEnemies(dt) {
     } else if (e.cd <= 0) {
       e.cd = e.t.cd;
       e.atkA = 0.3;
-      damageThrone(e.atk);
+      if (!stunned) damageThrone(e.atk);
       if (e.dead) return;
       if (e.kind === 'bull') bullSlam(e);
       burst(0, 6.5, -150, 0xff5a3c, 6, 4);
@@ -6289,8 +6972,9 @@ function updateEnemies(dt) {
 /* 전투 치명타 · 번개 변종 연쇄 · 필드 구술 · 분열 귀신 · 황금 도깨비 · 전설 영웅 */
 var lastCrit = false;
 function rollCrit(base) {
-  lastCrit = Math.random() < (0.15 + gearCritAdd());   /* V6: 장비 치명타 확률 가산 */
-  return lastCrit ? base * 2.5 : base;
+  var syn = synNow(), ex = exNow();
+  lastCrit = Math.random() < (0.15 + gearCritAdd() + syn.crit + ex.crit + ((G.critBuff || 0) > 0 ? 0.20 : 0));   /* V6 장비 · V8 시너지/전용 장비 치명타 */
+  return lastCrit ? base * 2.5 * syn.critDmg : base;
 }
 function critText(x, y, z, value) {
   if (Math.hypot(player.x - x, player.z - z) > 165) return;
@@ -7258,16 +7942,27 @@ function toast(msg, cls) {
   while (w.children.length > 3) w.removeChild(w.firstChild);
 }
 
-/* 화면 중앙 대형 금빛 배너 (승급·잭팟·균열) */
+/* 화면 중앙 모던 크레스트 배너 (웨이브·보스·승급·잭팟·균열) */
 var bannerT = 0;
 function bigBanner(title, sub, cls, hold) {
   var b = document.getElementById('banner');
   if (!b) return;
   var t = document.getElementById('bannerTitle');
   var s = document.getElementById('bannerSub');
+  var k = document.getElementById('bannerKick');
+  var cr = document.getElementById('bannerCrest');
   if (t) t.textContent = title;
   if (s) s.textContent = sub || '';
-  b.className = 'on' + (cls ? ' ' + cls : '');
+  var c = cls || 'wave';
+  var kick = 'WAVE', crest = '🏯';
+  if (c.indexOf('jackpot') >= 0) { kick = 'JACKPOT'; crest = '🏆'; }
+  else if (c.indexOf('rift') >= 0) { kick = 'PLAGUE RIFT'; crest = '☠️'; }
+  else if (c.indexOf('rank') >= 0) { kick = 'RANK UP'; crest = '👑'; }
+  else if (c.indexOf('boss') >= 0 || (sub && sub.indexOf('보스') >= 0)) { kick = 'BOSS'; crest = '👹'; }
+  else if (c.indexOf('hook') >= 0) { kick = 'ALERT'; crest = '⚠️'; }
+  if (k) k.textContent = kick;
+  if (cr) cr.textContent = crest;
+  b.className = 'on ' + c;
   bannerT = hold || 2.0;
 }
 
@@ -7278,7 +7973,11 @@ function hud() {
   el('hpTxt').textContent = Math.max(0, Math.round(G.throneHp)) + ' / ' + G.throneMax;
   el('waveTag').textContent = 'WAVE ' + Math.max(1, G.wave);
   el('foeTag').textContent = '☠ ' + ENEMIES.length;
-  el('waveBtn').textContent = G.waveOn ? ('진행 ' + ENEMIES.length + '/' + (ENEMIES.length + G.spawnQ.length)) : (G.wave > 0 && G.cd > 0 ? ('▶ ' + Math.ceil(G.cd) + '초') : '▶ 시작');
+  var wbtn = el('waveBtn');
+  if (G.waveOn) wbtn.textContent = '⏵' + ENEMIES.length;
+  else if (G.wave > 0 && G.cd > 0) wbtn.textContent = '▶' + Math.ceil(G.cd);
+  else wbtn.textContent = '▶';
+  wbtn.title = G.waveOn ? S('웨이브 진행 중', 'Wave in progress') : (G.wave > 0 && G.cd > 0 ? S(G.cd > 0 ? '다음 웨이브 ' + Math.ceil(G.cd) + '초' : '다음 웨이브', 'next wave ' + Math.ceil(G.cd) + 's') : S('웨이브 시작', 'Start wave'));
   var hf = el('hitFlash'); if (hf) hf.style.opacity = G.flash > 0 ? Math.min(1, G.flash * 2.4).toFixed(2) : '0';
   var sr = el('synRow');
   if (sr) {
@@ -7287,14 +7986,18 @@ function hud() {
     if (syn.militia) chips.push('<span class="schip on" data-a="synergy">🛡️ 의병진</span>');
     if (syn.royal) chips.push('<span class="schip on" data-a="synergy">👑 왕실위엄</span>');
     var augCount = Object.keys(G.augs).length;
-    if (augCount > 0) chips.push('<span class="schip" data-a="synergy">📜 어명 ' + augCount + '종</span>');
-    if (G.haste > 0) chips.push('<span class="schip on" data-a="synergy">⚡ 신속 ' + Math.ceil(G.haste) + 's</span>');
-    if (G.edictAtk > 0) chips.push('<span class="schip on" data-a="synergy">🩸 공격 +50%</span>');
-    chips.push('<span class="schip" data-a="synergy">⚔️ 오라 +' + Math.round(auraAtkBonus() * 100) + '%</span>');
+    if (augCount > 0) chips.push('<span class="schip" data-a="synergy">📜 ' + augCount + S('종', '') + '</span>');
+    if (G.haste > 0) chips.push('<span class="schip on" data-a="synergy">⚡ ' + Math.ceil(G.haste) + 's</span>');
+    if ((G.allySpd || 0) > 0) chips.push('<span class="schip on" data-a="synergy">📜 ' + S('공속 +40%', 'SPD +40%') + '</span>');
+    if ((G.critBuff || 0) > 0) chips.push('<span class="schip on" data-a="synergy">🗡️ ' + S('치명 +20%', 'CRIT +20%') + '</span>');
+    var sAct = activeSynergies();
+    for (var si = 0; si < sAct.length; si++) chips.push('<span class="schip on" data-a="synergy">' + sAct[si].ic + ' ' + pick(sAct[si]) + '</span>');
+    if (G.edictAtk > 0) chips.push('<span class="schip on" data-a="synergy">🩸 +50%</span>');
+    chips.push('<span class="schip" data-a="synergy">⚔️ +' + Math.round(auraAtkBonus() * 100) + '%</span>');
     sr.innerHTML = chips.join('');
   }
   el('moneyTxt').textContent = loc(Math.round(G.money).toLocaleString() + '냥');
-  el('jadeTxt').textContent = (LANG === 'en' ? '💠 ' + Math.round(G.jade) : '💠 옥패 ' + Math.round(G.jade));
+  el('jadeTxt').textContent = (LANG === 'en' ? '💠 ' + Math.round(G.jade) : '💠 ' + Math.round(G.jade));
   el('resTxt').textContent = '🪵 ' + G.wood + ' · 🪨 ' + G.stone;
   var r = RANKS[G.rank];
   var next = RANKS[G.rank + 1];
@@ -7321,8 +8024,7 @@ function hud() {
     var hcdEl = el('heroCd');
     if (hcdEl) hcdEl.textContent = hcd > 0 ? Math.ceil(hcd) : heroesOnField;
     var hlb = el('heroLb');
-    if (hlb) hlb.textContent = hcd > 0 ? S('대기', 'CD') : S('위인', 'Hero');
-  }
+    if (hlb) hlb.textContent = hcd > 0 ? S('대기', 'CD') : S('위인', 'Hero');  }
   var nearNode = nearestNode(player.x, player.z, 11);
   el('bGather').classList.toggle('off', !nearNode);
   el('bGather').classList.toggle('ready', !!nearNode);
@@ -7577,8 +8279,10 @@ function lobbyPanel() {
       (on ? S('선택됨', 'On') : S('선택', 'Pick')) + '</button></div>';
   }
   var hs = deckHeroes();
-  html += '<p class="sub" style="margin-top:10px"><b>' + S('출전 덱', 'Battle deck') + ' (' + hs.length + '/' + DECK_SLOTS + ')</b></p>';
+  html += '<p class="sub" style="margin-top:10px"><b>' + S('출전 덱', 'Battle deck') + ' (' + hs.length + '/' + deckSlotCount() + ')</b></p>';
   html += deckSlotsHtml(hs);
+  html += synergyBadgesHtml(false);
+  if (!slot5Unlocked()) html += '<p class="note" style="margin-top:4px">' + S('5번째 황금 칸은 코드 HERO5 · VIP · 50웨이브 달성으로 열립니다', 'The 5th golden slot opens with code HERO5, VIP, or wave 50') + '</p>';
   html += '<div class="mrow"><button class="buy alt" data-a="shoptab" data-v="deck">' + S('덱 편성', 'Edit deck') + '</button>' +
     '<button class="buy alt" data-a="shoptab" data-v="missions">' + S('임무', 'Missions') + '</button>' +
     '<button class="buy alt" data-a="shoptab" data-v="codes">' + S('코드', 'Codes') + '</button></div>';
@@ -7589,27 +8293,72 @@ function lobbyPanel() {
 }
 
 function deckSlotsHtml(hs) {
-  var html = '<div class="deckRow">';
-  for (var d = 0; d < DECK_SLOTS; d++) {
-    var h = hs[d];
-    html += '<div class="slot' + (h ? '' : ' empty') + '"' + (h ? ' data-a="unequip" data-v="' + h.id + '"' : '') + '>' +
+  var html = '<div class="deckRow' + (slot5Unlocked() ? ' hasGolden' : '') + '">';
+  var usable = deckSlotCount();
+  for (var d = 0; d < DECK_SLOT_MAX; d++) {
+    var h = hs[d], golden = (d === DECK_SLOT_MAX - 1), open = d < usable;
+    html += '<div class="slot' + (h ? '' : ' empty') + (golden ? ' gold-slot' : '') + (golden && !open ? ' locked' : '') + '"' +
+      (h ? ' data-a="unequip" data-v="' + h.id + '"' : (golden && !open ? ' data-a="slot5"' : '')) + '>' +
       (h ? ('<span class="si">' + h.ic + '</span><span class="sn">' + pick(h.nm) + '</span>' +
         '<span class="sm">x' + Math.round(heroMul(h.id) * 100) + '%</span>' +
-        ((V5.cards[h.id] && V5.cards[h.id].g) ? '<span class="sg">★</span>' : '')) : '<span class="si dim">＋</span>') +
+        ((V5.cards[h.id] && V5.cards[h.id].g) ? '<span class="sg">★</span>' : '')) :
+        (golden && !open ? '<span class="si dim">🔒</span><span class="sn">' + S('황금 칸', 'Golden') + '</span>' : '<span class="si dim">＋</span>')) +
       '</div>';
   }
   return html + '</div>';
 }
 
-/* 영구 유닛 도감 · 덱 4칸 */
+/* V8 인연 시너지 배지 — 덱·로비·결투장에 같이 쓴다 */
+function synergyBadgesHtml(full) {
+  var html = '<div class="synBadges">';
+  for (var i = 0; i < HERO_SYNERGIES.length; i++) {
+    var sy = HERO_SYNERGIES[i], on = synActive(sy.id);
+    html += '<span class="synBadge' + (on ? ' on' : '') + '" title="' + pick(sy.ds) + '">' +
+      sy.ic + ' ' + pick(sy) + (on ? '<i>ON</i>' : '') + '</span>';
+    if (full && on) html += '<span class="synEff">' + pick(sy.ds) + '</span>';
+  }
+  return html + '</div>';
+}
+function exclusiveBadgesHtml() {
+  var list = exclusiveMatches();
+  if (!list.length) return '';
+  var html = '<div class="synBadges">';
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i];
+    html += '<span class="synBadge on exclusive">✨ ' + pick(HERO_BY_ID[it.heroId].nm) + ' × ' +
+      pick(gearById(it.gearId).nm) + '</span>';
+  }
+  return html + '</div>';
+}
+
+/* 영구 유닛 도감 · 덱 4칸(+1 황금칸) */
 function deckPanel() {
   var hs = deckHeroes();
-  var html = '<p class="sub">' + S('소환에서 나온 영웅 카드는 영구 보관됩니다. 4칸에 장착한 유닛이 모든 전투에 함께 소환됩니다.',
-    'Hero cards from summons are permanent. Up to 4 equipped units deploy in every battle.') + '</p>';
+  var html = '<p class="sub">' + S('소환에서 나온 영웅 카드는 영구 보관됩니다. 장착한 유닛이 모든 전투에 함께 소환됩니다.',
+    'Hero cards from summons are permanent. Equipped units deploy in every battle.') + '</p>';
   html += deckSlotsHtml(hs);
+  html += synergyBadgesHtml(true);
+  html += exclusiveBadgesHtml();
+  if (!slot5Unlocked()) {
+    html += '<div class="mrow"><button class="buy alt" data-a="slot5">🔒 ' + S('5번째 황금 칸 해금', 'Unlock 5th golden slot') + '</button></div>' +
+      '<p class="note">' + S('코드 HERO5 또는 50웨이브 달성으로 열립니다', 'Open it with code HERO5 or by reaching wave 50') + '</p>';
+  }
+  var due = awakenable(), dueOk = [];
+  for (var aw = 0; aw < due.length; aw++) if (due[aw].ok) dueOk.push(due[aw]);
+  if (due.length) {
+    html += '<p class="statHead" style="margin-top:10px">⭐ ' + S('병사 각성', 'AWAKENING') + '</p>';
+    for (var ai = 0; ai < due.length; ai++) {
+      var d0 = due[ai], hh = HERO_BY_ID[d0.id];
+      html += '<div class="card' + (d0.ok ? '' : ' locked') + '"><div class="ico">' + d0.ic + '</div><div class="tx">' +
+        '<div class="nm">' + pick(d0.nm) + ' <span style="color:#ffd660">' + d0.n + S('장', ' cards') + '</span></div>' +
+        '<div class="ds">' + S('병사 ' + AWAKEN_CFG.need + '장 + 옥패 ' + AWAKEN_CFG.jade + ' → 무작위 위인 각성',
+          AWAKEN_CFG.need + ' soldier cards + ' + AWAKEN_CFG.jade + ' jade → awaken into a random great figure') + '</div></div>' +
+        '<button class="buy' + (d0.ok ? '' : ' dim') + '" data-a="awaken" data-v="' + d0.id + '">' + S('각성', 'Awaken') + '</button></div>';
+    }
+  }
   if (hs.length) html += '<div class="mrow"><button class="buy" data-a="summonDeck">' + S('전장에 소환', 'Summon deck') + '</button></div>';
   html += '<p class="sub" style="margin-top:10px"><b>' + S('보유 카드', 'Collection') + ' · ' + Object.keys(V5.cards).length + '/' + HEROES.length + '</b></p>';
-  var any = false, order = ['legendary', 'epic', 'rare', 'common'];
+  var any = false, order = ['mythic', 'legendary', 'epic', 'rare', 'common'];
   for (var t = 0; t < order.length; t++) {
     var tier = order[t], list = heroPool(tier), owned = [];
     for (var q = 0; q < list.length; q++) if (V5.cards[list[q].id]) owned.push(list[q]);
@@ -7620,12 +8369,15 @@ function deckPanel() {
     for (var i = 0; i < owned.length; i++) {
       var h = owned[i], c = V5.cards[h.id], on = V5.deck.indexOf(h.id) >= 0;
       var sk = h.sk ? HERO_SKILLS[h.sk] : null;
+      var exb = exclusiveBadgeFor(h.id);
       html += '<div class="card" style="border-color:' + col + '55"><div class="ico">' + h.ic + '</div><div class="tx">' +
         '<div class="nm">' + pick(h.nm) + (c.g ? ' <span style="color:#ffd660">★</span>' : '') +
-        (sk ? ' <span style="color:#8df3ff;font-size:8.5px">' + sk.ic + ' ' + skillLabel(sk) + '</span>' : '') + '</div>' +
+        (sk ? ' <span style="color:#8df3ff;font-size:8.5px">' + sk.ic + ' ' + skillLabel(sk) + '</span>' : '') +
+        (exb ? ' <span class="exBadge">✨ ' + S('전용 매칭', 'EXCLUSIVE') + '</span>' : '') + '</div>' +
         '<div class="ds">' + S('공격·체력 x', 'ATK & HP x') + heroMul(h.id).toFixed(2) + ' · ' +
         S('보유 ', 'owned ') + c.n + S('장', '') +
-        (sk ? ' · ' + skillDesc(sk) + ' · ' + S('쿨 ', 'cd ') + sk.cd + S('초', 's') : '') + '</div></div>' +
+        (sk ? ' · ' + skillDesc(sk) + ' · ' + S('쿨 ', 'cd ') + sk.cd + S('초', 's') : '') +
+        (exb ? ' · ' + (LANG === 'en' ? exb.en : exb.ko) : '') + '</div></div>' +
         '<button class="buy' + (on ? ' dim' : '') + '" data-a="' + (on ? 'unequip' : 'equip') + '" data-v="' + h.id + '">' +
         (on ? S('해제', 'Unequip') : S('장착', 'Equip')) + '</button></div>';
     }
@@ -7683,10 +8435,12 @@ function gearRowsHtml() {
     for (var k = 0; k < owned.length; k++) {
       var it = owned[k], rar = GEAR_RARITY[it.rarity] || GEAR_RARITY.common;
       var on = V6.eq[slot] === it.id;
+      var exg2 = exclusiveGearBadge(it.id);
       any = true;
       html += '<div class="gearRow' + (on ? ' on' : '') + '"><span class="gi">' + it.ic + '</span><div class="gtx">' +
         '<div class="gnm">' + pick(it.nm) + ' <span class="gearRar c-' + it.rarity + '">' + pick(rar) + '</span>' +
-        (on ? ' <span style="color:#6ef2c8">' + S('장착 중', 'EQUIPPED') + '</span>' : '') + '</div>' +
+        (on ? ' <span style="color:#6ef2c8">' + S('장착 중', 'EQUIPPED') + '</span>' : '') +
+        (exg2 ? ' <span class="exBadge">✨ ' + S('전용 매칭', 'EXCLUSIVE') + '</span>' : '') + '</div>' +
         '<div class="gds">' + gearStatText(it) + '</div></div>' +
         '<button class="buy' + (on ? ' dim' : '') + '" data-a="' + (on ? 'gearunequip' : 'gearequip') + '" data-v="' + it.id + '">' +
         (on ? S('해제', 'Unequip') : S('장착', 'Equip')) + '</button></div>';
@@ -7703,9 +8457,9 @@ function gearPanel() {
     'Equip 4 slots — the gear really attaches to your character and raises ATK, RNG, SPD and CRIT. Drops from summons, shop, bosses and every 5th wave.') + '</p>';
   html += '<div class="gearGrid">' + gearSlotCardHtml('weapon') + gearSlotCardHtml('hat') +
     gearSlotCardHtml('cape') + gearSlotCardHtml('aura') + '</div>';
+  html += exclusiveBadgesHtml();
   html += '<div class="statHead">' + S('능력치 보너스', 'STAT BOOSTS') + ' · ' +
-    S('보유 ', 'collection ') + ownedCount + '/' + GEAR.length + '</div>';
-  html += '<div class="statGrid" id="gearStats">' + gearStatCellsHtml() + '</div>';
+    S('보유 ', 'collection ') + ownedCount + '/' + GEAR.length + '</div>';  html += '<div class="statGrid" id="gearStats">' + gearStatCellsHtml() + '</div>';
   html += '<div class="gearBtns"><button class="buy" id="equipBest" data-a="equipbest">⚔️ ' +
     S('최적 장착', 'EQUIP BEST') + '</button><button class="buy alt" data-a="gearunequipall">🗑 ' +
     S('전체 해제', 'UNEQUIP') + '</button></div>';
@@ -7746,8 +8500,10 @@ function arenaPanel() {
     V7.wins + S('승 ', 'W ') + V7.losses + S('패', 'L') + '</span><span>' +
     (next ? S('다음 ' + pick(next.tier) + '까지 ' + next.left + '점', next.left + ' pts to ' + pick(next.tier)) : S('최고 등급', 'Top tier')) +
     '</span></div></div>';
-  html += '<p class="sub">' + S('전투력은 장착 덱 4칸(황금 변이 포함) · 장비 4칸 · 신분으로 계산됩니다. 이기면 점수·옥패·금전을 받고, 지면 점수가 10 줄어듭니다(0 아래로는 없음).',
-    'Combat Power comes from your 4-slot deck (golden variants included), 4 gear slots and rank. Winning pays points, jade and gold; losing costs 10 points (never below 0).') + '</p>';
+  html += '<p class="sub">' + S('전투력은 장착 덱(황금 변이 포함) · 장비 4칸 · 신분으로 계산됩니다. 무기면 점수·옥패·금전을 받고, 지면 점수가 10 줄어듭니다(0 아래로는 없음).',
+    'Combat Power comes from your equipped deck (golden variants included), 4 gear slots and rank. Winning pays points, jade and gold; losing costs 10 points (never below 0).') + '</p>';
+  html += synergyBadgesHtml(false) + exclusiveBadgesHtml();
+  if (slot5Unlocked()) html += '<p class="note" style="margin:2px 0 6px;text-align:left;color:#ffd66a">🌟 ' + S('황금 5번째 칸 사용 중 — 덱 5명이 전투력·대결에 들어갑니다', 'Golden 5th slot active — five heroes count in power and duels') + '</p>';
   html += '<p class="statHead">' + S('도전 상대', 'CHALLENGERS') + ' · ' + S('내 전투력과 비슷한 순서', 'closest to your power') + '</p>';
   var ops = arenaOpponents(power);
   html += '<div class="arenaList">';
@@ -7951,7 +8707,7 @@ function codesPanel() {
   html += '<div class="codeRow"><input id="codeInput" class="codeIn" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="' +
     S('코드 입력', 'Enter code') + '"><button class="buy" data-a="redeem">' + S('사용', 'Redeem') + '</button></div>';
   html += '<div class="card"><div class="ico">🎟️</div><div class="tx"><div class="nm">' + S('사용 가능한 코드', 'Available codes') + '</div>' +
-    '<div class="ds">WELCOME · PALACE2026 · KING</div></div></div>';
+    '<div class="ds">WELCOME · PALACE2026 · KING · GEAR2026 · <b>HERO5</b> (' + S('황금 5번째 칸', 'golden 5th slot') + ')</div></div></div>';
   var keys = Object.keys(V5.usedCodes);
   if (keys.length) {
     html += '<p class="sub" style="margin-top:8px"><b>' + S('사용한 코드', 'Used codes') + '</b></p>';
@@ -8098,6 +8854,10 @@ function applyShop(id) {
     toast('어좌 복원! HP 50% 회복 · 최대 HP +150', 'gold');
   }
   else if (id === 'speed') { G.passes.speed = 1; toast('게임패스 해금: 질주 옥새 · 이동 속도 2배', 'gold'); }
+  else if (id === 'goldenslot') {
+    G.passes.goldenslot = 1;
+    unlockSlot5(S('황금 패스', 'Golden Pass'));
+  }
   else if (id === 'royal') { G.passes.royal = 1; toast('게임패스 해금: 왕실 후원 · 획득 +25%', 'gold'); }
   else if (id === 'lucky') { G.passes.lucky = 1; toast('게임패스 해금: 행운의 옥패 · 천장 30회', 'gold'); }
   /* V6: 장비 상자 — 영웅~전설 장비 1종 */
@@ -8307,6 +9067,23 @@ function handleAction(a, v) {
     return;
   }
   if (a === 'unequip') { unequipCard(v); openModal(shopPanel()); return; }
+  if (a === 'slot5') {
+    var s5 = unlockSlot5(S('단추 해금', 'manual'));
+    toast(s5.ok ? S('🌟 5번째 황금 칸 해금! 덱 5명 출전', 'Golden 5th slot unlocked! Five heroes deploy') : S('이미 해금했습니다', 'Already unlocked'), s5.ok ? 'gold' : '');
+    openModal(shopPanel(shopTab));
+    return;
+  }
+  if (a === 'awaken') {
+    var awr = awakenHero(v);
+    if (awr.ok) {
+      var awh = HERO_BY_ID[awr.hero];
+      showCutscene(awr.hero);
+      toast('⭐ ' + S('각성! ', 'Awakened! ') + pick(awh.nm), 'gold');
+    } else if (awr.reason === 'jade') toast(S('옥패가 부족합니다 (각성 300)', 'Not enough jade (300 needed)'), 'red');
+    else toast(S('병사 카드 3장이 필요합니다', 'Need 3 soldier cards'), 'red');
+    openModal(shopPanel('deck'));
+    return;
+  }
   if (a === 'summonDeck') {
     var got = summonDeck(true);
     toast(got.length ? (S('덱 소환! ', 'Deck summoned! ') + got.length + S('기', ' units')) : S('이미 전장에 있습니다', 'Already on the field'), got.length ? 'gold' : 'red');
@@ -8417,16 +9194,23 @@ function updateWave(dt) {
       var stg = stageCfg();
       if ((V5.best[V5.stage] || 0) < G.wave) { V5.best[V5.stage] = G.wave; v5saveRun(); }
       var rm = (70 + 28 * G.wave) * stg.gold, re = (90 + 50 * G.wave) * stg.gold;
+      /* V8 태평성대: 웨이브 금전·옥패 +20% */
+      var wsyn = synNow();
+      var wGoldMul = wsyn.gold, wJadeMul = wsyn.jade;
       var jumakLv = 0;
       for (var bi = 0; bi < BLDS.length; bi++) if (BLDS[bi].type === 'jumak') jumakLv += BLDS[bi].lv;
       var intRate = jumakLv > 0 ? Math.min(0.30, 0.05 * jumakLv + 0.05 * augLv('interest')) : 0;
       var intGold = Math.round(G.money * intRate);
-      addMoney(rm, true);
+      addMoney(rm * wGoldMul, true);
       G.money += intGold;
+      var wJade = Math.round((3 + Math.floor(G.wave / 3)) * stg.gold * wJadeMul);
+      G.jade += wJade;
       addExp(re);
       setLight('golden');
       saveMeta();
-      toast('웨이브 ' + G.wave + ' 클리어! +' + Math.round(rm * gainMul()) + '냥' + (intGold > 0 ? (' (이자 +' + intGold + '냥)') : ''), 'gold');
+      toast('웨이브 ' + G.wave + ' 클리어! +' + Math.round(rm * wGoldMul * gainMul()) + '냥 · 💠+' + wJade + (intGold > 0 ? (' (이자 +' + intGold + '냥)') : ''), 'gold');
+      /* V8: 50웨이브 달성 → 황금 5번째 덱 칸 해금 */
+      if (!V5.slot5 && G.wave >= 50) unlockSlot5(S('50웨이브 달성', 'wave 50 reached'));
       G.cd = 22;
       G.throneHp = Math.min(G.throneMax, G.throneHp + 60);
       if (!G.firstWaveDone) { G.firstWaveDone = true; }
@@ -8547,6 +9331,15 @@ function tick(dt) {
   if (G.gatherCd > 0) G.gatherCd -= dt;
   if (G.skillCd > 0) G.skillCd -= dt;
   if (G.heroBurstCd > 0) G.heroBurstCd -= dt;
+  if (G.allySpd > 0) G.allySpd -= dt;
+  if (G.expBuff > 0) G.expBuff -= dt;
+  if (G.critBuff > 0) G.critBuff -= dt;
+  /* V8 태평성대: 어좌 자동 회복 */
+  var synHeal = synNow().heal;
+  if (synHeal > 0 && G.throneHp > 0 && G.throneHp < G.throneMax) {
+    G.throneHp = Math.min(G.throneMax, G.throneHp + synHeal * dt);
+  }
+  if (cutsceneT > 0) { cutsceneT -= dt; if (cutsceneT <= 0) hideCutscene(); }
   if (G.vip > 0) G.vip -= dt;
   if (G.haste > 0) G.haste -= dt;
   if (G.gatherBuff > 0) G.gatherBuff -= dt;
@@ -8671,6 +9464,8 @@ function bindUI() {
     G.guideDismissed = true;
     el('guide').classList.add('off');
   });
+  var cut = el('cutscene');
+  if (cut) cut.addEventListener('click', function () { hideCutscene(); });
   el('guideBtn').addEventListener('click', function (ev) {
     var a = ev.currentTarget.getAttribute('data-act');
     if (a === 'padgo') gotoNearestPad();
@@ -8792,7 +9587,9 @@ window.GAME = {
       vip: Math.round(G.vip), guide: G.guideStep, started: G.started,
       hook: G.hookDone, haste: Math.round(G.haste * 10) / 10, orbs: ORBS.length,
       orbsTaken: G.orbsTaken, legends: G.legends, jackpots: G.jackpots,
-      rift: G.riftWave, edictAtk: G.edictAtk, enemiesAll: ENEMIES.length
+      rift: G.riftWave, edictAtk: G.edictAtk, enemiesAll: ENEMIES.length,
+      allySpd: Math.round((G.allySpd || 0) * 10) / 10, expBuff: Math.round((G.expBuff || 0) * 10) / 10,
+      critBuff: Math.round((G.critBuff || 0) * 10) / 10, slot5: slot5Unlocked()
     };
   },
   hook: function () { return startHook(); },
@@ -8808,7 +9605,41 @@ window.GAME = {
     }
     return false;
   },
+  hurtBoss: function (dmg) {
+    for (var i = 0; i < ENEMIES.length; i++) {
+      var e = ENEMIES[i];
+      if (e.dead || e.kind !== 'boss') continue;
+      var before = e.hp;
+      damageEnemy(e, dmg || 100);
+      return { before: Math.round(before), after: Math.round(e.hp), drop: Math.round(before - e.hp) };
+    }
+    return null;
+  },
+  cardUnits: function () {
+    var out = [];
+    for (var i = 0; i < UNITS.length; i++) {
+      var u = UNITS[i];
+      if (u.dead || !u.cardId) continue;
+      out.push({ id: u.cardId, atk: Math.round(u.t.atk), hp: Math.round(u.hp), maxHp: Math.round(u.maxHp), skill: u.skill ? u.skill.id : null });
+    }
+    return out;
+  },
+  stunCount: function () {
+    var n = 0, extra = 0;
+    for (var i = 0; i < ENEMIES.length; i++) if (!ENEMIES[i].dead && (ENEMIES[i].stunT || 0) > 0) { n++; extra = Math.max(extra, ENEMIES[i].stunT); }
+    return { n: n, max: Math.round(extra * 10) / 10 };
+  },
+  bleedCount: function () {
+    var n = 0;
+    for (var i = 0; i < ENEMIES.length; i++) if (!ENEMIES[i].dead && (ENEMIES[i].bleedT || 0) > 0) n++;
+    return n;
+  },
   crit: function () { var d = rollCrit(100); return { lastCrit: lastCrit, dmg: d }; },
+  buffs: function () {
+    var s = synNow(), e = exNow();
+    return { atkMul: atkBuffMul(), syn: { atk: s.atk, cd: s.cd, crit: s.crit, critDmg: s.critDmg, gold: s.gold, jade: s.jade, boss: s.boss, heal: s.heal },
+      ex: { craneAoe: e.craneAoe, burn: e.burn, stun: e.stun, buffDur: e.buffDur, chain: e.chain, crit: e.crit, boss: e.boss, heal: e.heal } };
+  },
   edict: function (id) { G.augs[id] = (G.augs[id] || 0) + 1; handleAction('augpick', id); },
   pads: function () { return PADS.map(function (p) { return { id: p.id, x: p.x, z: p.z, y: p.y, zone: p.zone, built: p.bld ? p.bld.type : null }; }); },
   build: function (type, padId) {
@@ -8848,9 +9679,9 @@ window.GAME = {
   setStage: function (id) { return setStage(id) ? V5.stage : null; },
   stageTable: function () { return STAGES; },
   launchStage: launchStage,
-  heroes: function () { return HEROES.map(function (h) { return { id: h.id, tier: h.tier, unit: h.unit, mul: h.mul }; }); },
+  heroes: function () { return HEROES.map(function (h) { return { id: h.id, tier: h.tier, unit: h.unit, mul: h.mul, sk: h.sk || null }; }); },
   cards: function () { return V5.cards; },
-  deck: function () { return { slots: DECK_SLOTS, deck: V5.deck.slice(), heroes: deckHeroes().map(function (h) { return h.id; }), stat: deckHeroes().map(function (h) { return heroMul(h.id); }) }; },
+  deck: function () { return { slots: deckSlotCount(), base: DECK_SLOT_BASE, max: DECK_SLOT_MAX, slot5: slot5Unlocked(), deck: V5.deck.slice(), heroes: deckHeroes().map(function (h) { return h.id; }), stat: deckHeroes().map(function (h) { return heroMul(h.id); }) }; },
   equip: equipCard,
   unequip: unequipCard,
   summonDeck: function (force) { return summonDeck(force !== false); },
@@ -8893,6 +9724,45 @@ window.GAME = {
   light: function (name) { setLight(name || 'golden'); return current.name; },
   banner: function (title, sub, cls) { bigBanner(title, sub, cls || 'wave', 4.0); return true; },
   heroGive: function (id) { return grantHero(id, false) ? id : null; },
+  /* ---- V8 위인·인연·전용 장비 · 황금 칸 · 각성 · 컷신 ---- */
+  version: function () { return V8_VERSION; },
+  slot5: function () {
+    return { unlocked: slot5Unlocked(), slots: deckSlotCount(), base: DECK_SLOT_BASE, max: DECK_SLOT_MAX,
+      code: 'HERO5', milestone: 50 };
+  },
+  unlockSlot5: function (src) { return unlockSlot5(src || 'api'); },
+  synergies: function () {
+    var act = activeSynergies(), out = [];
+    for (var i = 0; i < HERO_SYNERGIES.length; i++) {
+      var s = HERO_SYNERGIES[i], on = false;
+      for (var a = 0; a < act.length; a++) if (act[a].id === s.id) on = true;
+      out.push({ id: s.id, ic: s.ic, ko: s.ko, en: s.en, pair: s.pair.slice(), on: on,
+        dsKo: s.ds.ko, dsEn: s.ds.en, eff: s.eff });
+    }
+    var b = synNow();
+    return { list: out, active: act.map(function (s) { return s.id; }),
+      bonus: { atk: b.atk, cd: b.cd, crit: b.crit, critDmg: b.critDmg, gold: b.gold, jade: b.jade, boss: b.boss, heal: b.heal } };
+  },
+  exclusive: function () {
+    var m = exclusiveMatches(), out = [];
+    for (var i = 0; i < m.length; i++) out.push({ id: m[i].id, heroId: m[i].heroId, gearId: m[i].gearId, eff: m[i].eff });
+    var b = exNow();
+    return { matches: out, bonus: { craneAoe: b.craneAoe, burn: b.burn, stun: b.stun, buffDur: b.buffDur, chain: b.chain, crit: b.crit, boss: b.boss, heal: b.heal },
+      table: EXCLUSIVE_GEAR.map(function (e) { return { id: e.id, heroes: e.heroes.slice(), gear: e.gear.slice(), ko: e.ko, en: e.en }; }) };
+  },
+  awaken: function (id) { var r = awakenHero(id); if (r.ok) showCutscene(r.hero); return r; },
+  awakenable: function () { return awakenable(); },
+  cutscene: function () { return { on: cutsceneT > 0, hero: cutsceneHero, t: Math.round(cutsceneT * 10) / 10 }; },
+  heroCutscene: function (id) { return showCutscene(id); },
+  cutsceneOff: function () { hideCutscene(); return true; },
+  heroQuotes: function () {
+    var out = [];
+    for (var i = 0; i < HEROES.length; i++) if (HEROES[i].sk) {
+      var q = heroQuote(HEROES[i].id);
+      out.push({ id: HEROES[i].id, ko: q.ko, en: q.en });
+    }
+    return out;
+  },
   /* ---- V7 결투장 ---- */
   arena: function () {
     var next = arenaNextTier(V7.points);
@@ -8960,6 +9830,8 @@ window.GAME = {
   progress: function (id, n) { missionAdd(id, n); return V5.missions.prog[id]; },
   reach: function (id, v) { missionReach(id, v); return V5.missions.prog[id]; },
   best: function () { return V5.best; },
+  setBest: function (stage, n) { if (V5.best[stage] === undefined) return null; V5.best[stage] = Math.max(0, n | 0); v5saveRun(); return V5.best[stage]; },
+  slotMilestone: function () { return checkSlot5Milestone(); },
   openLobby: function (tab) { openModal(shopPanel(tab || 'lobby')); },
   openCodes: function () { openModal(shopPanel('codes')); },
   openDeck: function () { openModal(shopPanel('deck')); },

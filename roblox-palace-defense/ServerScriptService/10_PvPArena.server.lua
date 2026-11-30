@@ -3,7 +3,7 @@
   붙여넣는 곳 : ServerScriptService → Script, 이름 "10_PvPArena"  (09 뒤)
 
   V7 — 1대1 PvP 결투장
-    · 전투력 = 장착 덱 4칸(황금 변이 포함) + 장비 4칸 능력치 + 신분 (PalaceShared.arenaPower)
+    · 전투력 = 장착 덱 4~5칸(황금 변이 포함) + 장비 4칸 + 신분 (PalaceShared.arenaPower)
     · 점수 · 승/패 · 등급(훈련병 → 수문장 → 금위군 → 대장군 → 어사대장)은 pd.arena 에 남고
       05_Persistence 가 DataStore 에 저장한다
     · 상대 3명: 같은 서버 접속자 → 저장된 다른 플레이어 스냅샷(OrderedDataStore 순위표)
@@ -52,7 +52,7 @@ end
 
 local function deckIcons(deck, cards)
 	local out = {}
-	for i = 1, math.min(#(deck or {}), Shared.DECK_SLOTS or 4) do
+	for i = 1, math.min(#(deck or {}), Shared.DECK_SLOT_MAX or 5) do
 		local entry = deck[i]
 		local id = type(entry) == "table" and entry.id or entry
 		local hero = Shared.HERO_BY_ID[id]
@@ -179,7 +179,7 @@ local function publish(player, pd)
 	local rec = recordOf(pd)
 	local gear = Core.gearOf(pd)
 	local deckOut = {}
-	for i = 1, math.min(#(pd.deck or {}), Shared.DECK_SLOTS or 4) do
+	for i = 1, math.min(#(pd.deck or {}), Shared.deckSlotCount(pd)) do
 		local id = pd.deck[i]
 		deckOut[i] = { id = id, g = (pd.cards and pd.cards[id] and pd.cards[id].g) or false }
 	end

@@ -76,9 +76,9 @@ local function equip(pd, id)
 	if type(pd.cards) ~= "table" or not pd.cards[id] then return false, "locked" end
 	pd.deck = pd.deck or {}
 	for _, v in ipairs(pd.deck) do
-		if v == id then return false, "already" end
+		if Shared.heroIdOf(v) == id then return false, "already" end
 	end
-	if #pd.deck >= (Shared.DECK_SLOTS or 4) then table.remove(pd.deck, 1) end
+	if #pd.deck >= Shared.deckSlotCount(pd) then table.remove(pd.deck, 1) end
 	pd.deck[#pd.deck + 1] = id
 	return true
 end
@@ -86,7 +86,7 @@ end
 local function unequip(pd, id)
 	pd.deck = pd.deck or {}
 	for i, v in ipairs(pd.deck) do
-		if v == id then
+		if Shared.heroIdOf(v) == id then
 			table.remove(pd.deck, i)
 			return true
 		end
@@ -106,7 +106,9 @@ local function spawnDeck(player)
 	if post then px, pz = post.x, post.z end
 	local n = #pd.deck
 	local spawned = 0
-	for i, id in ipairs(pd.deck) do
+	local syn = Shared.synBonus(pd.deck)
+	for i, entry in ipairs(pd.deck) do
+		local id = Shared.heroIdOf(entry)
 		local hero = Shared.HERO_BY_ID[id]
 		if hero then
 			local owned = pd.cards and pd.cards[id]
@@ -127,7 +129,7 @@ local function spawnDeck(player)
 				if sk then
 					u.skill = sk
 					u.heroId = id
-					u.skillCd = 4 + math.random() * 3
+					u.skillCd = (4 + math.random() * 3) * (syn.cd or 1)
 				end
 				spawned = spawned + 1
 				if Core.hooks.burst then Core.hooks.burst(u.x, 3, u.z, Color3.fromRGB(154, 216, 255), 10, 4) end
@@ -152,6 +154,10 @@ local function redeem(pd, raw)
 			for _, gid in ipairs(entry.gear) do
 				if Core.grantGear(pd, gid, true) then r.gear[#r.gear + 1] = gid end
 			end
+		end
+		-- V8: HERO5 코드는 황금 5번째 칸을 열어 준다
+		if entry and entry.slot5 then
+			r.slot5 = Shared.unlockSlot5(pd, "code " .. tostring(r.code))
 		end
 	end
 	return r
@@ -189,6 +195,7 @@ local function gearPayload(pd)
 				ko = item.ko, en = item.en,
 				atk = item.atk or 0, rng = item.rng or 0, spd = item.spd or 0, crit = item.crit or 0,
 				score = Shared.gearScore(item),
+				exclusive = Shared.exclusiveBadge(id, pd.deck or {}, g.equipped) ~= nil,
 			}
 		end
 	end
@@ -200,6 +207,31 @@ local function gearPayload(pd)
 		count = #owned, total = #Shared.GEAR,
 		slots = Shared.GEAR_SLOTS,
 	}
+end
+
+-- V8 병사 각성: 병사 카드 3장 + 옥패 300 → 무작위 위인
+local function awaken(pd, id)
+	local hero = Shared.HERO_BY_ID[id]
+	if not hero or hero.skill then return { ok = false, reason = "not-soldier" } end
+	local c = pd.cards and pd.cards[id]
+	if not c or (c.n or 0) < Shared.AWAKEN.cards then return { ok = false, reason = "cards" } end
+	if (pd.jade or 0) < Shared.AWAKEN.jade then return { ok = false, reason = "jade" } end
+	local pool = Shared.awakenPool()
+	if #pool == 0 then return { ok = false, reason = "pool" } end
+	local pick = pool[math.random(1, #pool)]
+	pd.jade = math.floor((pd.jade or 0) - Shared.AWAKEN.jade)
+	c.n = (c.n or 0) - Shared.AWAKEN.cards
+	if c.n <= 0 then
+		pd.cards[id] = nil
+		unequip(pd, id)
+	end
+	pd.cards[pick.id] = pd.cards[pick.id] or { n = 0, g = false }
+	pd.cards[pick.id].n = (pd.cards[pick.id].n or 0) + 1
+	if #(pd.deck or {}) < Shared.deckSlotCount(pd) then
+		pd.deck = pd.deck or {}
+		pd.deck[#pd.deck + 1] = pick.id
+	end
+	return { ok = true, from = id, hero = pick.id, cost = Shared.AWAKEN.jade, cards = Shared.AWAKEN.cards }
 end
 
 -- ---------------------------------------------------------------- 클라이언트 payload
@@ -238,6 +270,19 @@ local function payload(pd)
 		-- V6 4칸 장비
 		gear = gearPayload(pd),
 		heroBurstCd = math.max(0, math.ceil((Core.world.heroBurstCd or 0) - os.clock())),
+		-- V8 황금 5번째 칸 · 인연 시너지 · 전용 장비 매칭 · 각성
+		slot5 = pd.slot5 and true or false,
+		slots = Shared.deckSlotCount(pd),
+		slotMax = Shared.DECK_SLOT_MAX,
+		slot5Code = Shared.SLOT5.code,
+		synergies = Shared.synergyList(pd.deck or {}, "ko"),
+		synergyListEn = Shared.synergyList(pd.deck or {}, "en"),
+		synBonus = Shared.synBonus(pd.deck or {}),
+		exclusive = Shared.exclusiveList(pd.deck or {}, Core.gearOf(pd).equipped, "ko"),
+		exclusiveEn = Shared.exclusiveList(pd.deck or {}, Core.gearOf(pd).equipped, "en"),
+		awakenable = Shared.awakenable(pd.cards),
+		awaken = { cards = Shared.AWAKEN.cards, jade = Shared.AWAKEN.jade },
+		heroes = Shared.HEROES,
 	}
 end
 
@@ -278,8 +323,7 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 		local n = Core.unequipAllGear(pd)
 		Core.notify(player, n > 0 and "장비를 모두 해제했습니다" or "장착한 장비가 없습니다", "info")
 		push(player)
-	elseif action == "HeroBurst" then
-		local n, cd = Core.heroBurst(player)
+	elseif action == "HeroBurst" then		local n, cd = Core.heroBurst(player)
 		if n > 0 then
 			Core.hooks.banner("위인 스킬!", ("%d명 위인 발동"):format(n), "wave")
 			Core.notify(player, ("위인 스킬! %d명 발동"):format(n), "gold")
@@ -287,6 +331,28 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 			Core.notify(player, ("위인 스킬 대기 %d초"):format(cd), "warn")
 		else
 			Core.notify(player, "위인 유닛이 없습니다 — 덱에 위인을 넣으세요", "warn")
+		end
+		push(player)
+	elseif action == "UnlockSlot" then
+		if Shared.unlockSlot5(pd, "manual") then
+			Core.notify(player, "황금 5번째 칸 해금! 덱 5명 출전", "gold")
+			Core.hooks.banner("황금 칸 해금!", "덱 5번째 칸이 열렸습니다", "jackpot")
+		else
+			Core.notify(player, "이미 해금했습니다", "warn")
+		end
+		push(player)
+	elseif action == "Awaken" then
+		local ar = awaken(pd, tostring(arg or ""))
+		if ar.ok then
+			local h = Shared.HERO_BY_ID[ar.hero]
+			Core.notify(player, ("각성! %s"):format(h and h.ko or ar.hero), "gold")
+			Core.hooks.banner("위인 각성!", h and h.ko or ar.hero, "jackpot")
+		elseif ar.reason == "jade" then
+			Core.notify(player, "옥패가 부족합니다 (각성 300)", "warn")
+		elseif ar.reason == "cards" then
+			Core.notify(player, "병사 카드가 부족합니다", "warn")
+		else
+			Core.notify(player, "각성할 수 없습니다", "warn")
 		end
 		push(player)
 	elseif action == "SummonDeck" then
@@ -298,6 +364,10 @@ PROG.OnServerEvent:Connect(function(player, action, arg)
 		if r.ok then
 			Core.notify(player, ("코드 사용! 옥패 +%d · 금전 +%d"):format(r.jade, r.gold), "gold")
 			Core.hooks.banner("코드 사용!", tostring(r.code) .. " · 옥패 +" .. r.jade, "jackpot")
+			if r.slot5 then
+				Core.notify(player, "황금 5번째 칸 해금! 덱 5명 출전", "gold")
+				Core.hooks.banner("황금 칸 해금!", "덱 5번째 칸이 열렸습니다", "jackpot")
+			end
 		elseif r.reason == "used" then
 			Core.notify(player, "이미 사용한 코드입니다", "warn")
 		elseif r.reason == "empty" then
@@ -365,6 +435,7 @@ Core.progression = {
 	bump = bump,
 	reach = reach,
 	todayProg = todayProg,
+	awaken = awaken,
 }
 
 print("[PalaceDefense] 09_Progression 시작 — 도감·덱·코드·임무·스테이지 (Studio: " .. tostring(IS_STUDIO) .. ")")

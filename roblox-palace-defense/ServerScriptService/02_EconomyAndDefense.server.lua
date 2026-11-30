@@ -1198,6 +1198,8 @@ end
 
 local function damageEnemy(e, dmg, owner, crit)
 	if e.dead then return end
+	-- V8 결사 항전(+35%) · 전용 장비(+30%) — 보스에게만 적용
+	if e.kind == "boss" then dmg = dmg * Core.bossDmgMul(owner) end
 	e.hp = e.hp - dmg
 	e.flash = 0.13
 	e.highlight.Enabled = true
@@ -1354,10 +1356,11 @@ function Core.castHeroSkill(u)
 	Core.world.skillCasts = (Core.world.skillCasts or 0) + 1
 
 	if sk.id == "crane" then
+		local ex = Core.exOf(owner)
 		local cx = tg and tg.x or (u.x + math.sin(u.yaw or 0) * 14)
 		local cz = tg and tg.z or (u.z + math.cos(u.yaw or 0) * 14)
-		damageEnemiesInRadius(cx, cz, 26, 110 * mul, owner)
-		addZone("fire", Vector3.new(cx, 0.3, cz), 18, 5, 22 * mul, owner)
+		damageEnemiesInRadius(cx, cz, 26 * (ex.craneAoe or 1), 110 * mul, owner)
+		addZone("fire", Vector3.new(cx, 0.3, cz), 18, 5 * (ex.burn or 1), 22 * mul * (ex.burn or 1), owner)
 		pulse(Vector3.new(cx, 0.6, cz), 26, Color3.fromRGB(255, 138, 43), 0.6, 0.5)
 		burst(cx, 3, cz, Color3.fromRGB(255, 179, 71), 34, 14)
 	elseif sk.id == "salsu" then
@@ -1377,8 +1380,9 @@ function Core.castHeroSkill(u)
 		burst(u.x, 1.6, u.z, Color3.fromRGB(159, 232, 255), 36, 14)
 	elseif sk.id == "gwijoo" then
 		local hits = 0
+		local maxHits = 5 + (Core.exOf(owner).chain or 0)
 		for _, e in ipairs(Core.enemies) do
-			if not e.dead and hits < 5 then
+			if not e.dead and hits < maxHits then
 				local dx, dz = e.x - u.x, e.z - u.z
 				if dx * dx + dz * dz <= 46 * 46 then
 					beam("BoltArc", Vector3.new(u.x, 4.6, u.z), Vector3.new(e.x, (e.y or 0) + 4.6, e.z),
@@ -1392,8 +1396,9 @@ function Core.castHeroSkill(u)
 		pulse(Vector3.new(u.x, 3.2, u.z), 12, Color3.fromRGB(168, 240, 255), 0.55, 0.35)
 	elseif sk.id == "elixir" then
 		local w = Core.world
-		w.throneHp = math.min(w.throneMax, w.throneHp + 60)
-		healAllies(u.x, u.z, 30, math.max(20, (u.maxHp or 100) * 0.22))
+		local healMul = 1 + (Core.exOf(owner).heal or 0)
+		w.throneHp = math.min(w.throneMax, w.throneHp + 60 * healMul)
+		healAllies(u.x, u.z, 30, math.max(20, (u.maxHp or 100) * 0.22 * healMul))
 		local pd = owner and Core.playerData[owner]
 		if pd then pd.haste = math.max(pd.haste or 0, 6) end
 		pulse(Vector3.new(u.x, 0.5, u.z), 30, Color3.fromRGB(123, 255, 176), 0.9, 0.35)
@@ -1401,9 +1406,55 @@ function Core.castHeroSkill(u)
 	elseif sk.id == "hwangsan" then
 		if not tg then return false end
 		local yaw = math.atan2(tg.x - u.x, tg.z - u.z)
-		damageEnemy(tg, 240 * mul, owner, true)
+		damageEnemy(tg, 240 * mul * (1 + (Core.exOf(owner).boss or 0)), owner, true)
 		crescent(Vector3.new(u.x, 3, u.z), yaw, 14, Color3.fromRGB(255, 61, 99), 0, "황산벌 결사")
 		burst(tg.x, 3, tg.z, Color3.fromRGB(255, 61, 99), 26, 11)
+	elseif sk.id == "hunmin" then
+		-- 훈민정음 어명: 전장 2초 기절 + 아군 공속·경험치 +40%
+		local ex = Core.exOf(owner)
+		local stunSec = 2 + (ex.stun or 0)
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead then
+				e.stunT = math.max(e.stunT or 0, stunSec)
+				damageEnemy(e, 40 * mul, owner)
+			end
+		end
+		local pd = owner and Core.playerData[owner]
+		if pd then
+			pd.allySpd = math.max(pd.allySpd or 0, 8 * (ex.buffDur or 1))
+			pd.expBuff = math.max(pd.expBuff or 0, 8 * (ex.buffDur or 1))
+		end
+		pulse(Vector3.new(u.x, 1, u.z), 54, Color3.fromRGB(255, 214, 106), 1.2, 0.5)
+		burst(u.x, 4, u.z, Color3.fromRGB(255, 230, 168), 40, 14)
+	elseif sk.id == "hwarang" then
+		if not tg then return false end
+		local yaw = math.atan2(tg.x - u.x, tg.z - u.z)
+		for i = 1, 5 do
+			if not tg.dead then damageEnemy(tg, 46 * mul, owner) end
+			crescent(Vector3.new(u.x, 3 + i * 0.3, u.z), yaw + (i - 3) * 0.3, 12, Color3.fromRGB(159, 232, 255), 0, nil)
+		end
+		local pd = owner and Core.playerData[owner]
+		if pd then pd.critBuff = math.max(pd.critBuff or 0, 10) end
+		burst(u.x, 3, u.z, Color3.fromRGB(159, 232, 255), 26, 10)
+	elseif sk.id == "tangeum" then
+		local yaw = tg and math.atan2(tg.x - u.x, tg.z - u.z) or (u.yaw or 0)
+		local sx, sz = math.sin(yaw), math.cos(yaw)
+		for _, e in ipairs(Core.enemies) do
+			if not e.dead then
+				local vx, vz = e.x - u.x, e.z - u.z
+				local along = vx * sx + vz * sz
+				local side = math.abs(vx * sz - vz * sx)
+				if along >= -3 and along <= 42 and side <= 7 then
+					damageEnemy(e, 120 * mul, owner)
+					e.bleedT = math.max(e.bleedT or 0, 4)
+					e.bleedDps = math.max(e.bleedDps or 0, 14 * mul)
+				end
+			end
+		end
+		for i = 0, 5 do
+			pulse(Vector3.new(u.x + sx * (4 + i * 6), 0.6, u.z + sz * (4 + i * 6)), 9, Color3.fromRGB(255, 184, 106), 0.4, 0.12 * i)
+		end
+		burst(u.x + sx * 16, 2, u.z + sz * 16, Color3.fromRGB(255, 208, 160), 24, 9)
 	end
 	return true
 end
@@ -1418,7 +1469,7 @@ function Core.heroBurst(player)
 		if not u.dead and u.skill and (not player or u.owner == player) then
 			if Core.castHeroSkill(u) then
 				n = n + 1
-				u.skillCd = u.skill.cd
+				u.skillCd = u.skill.cd * (Core.synOf(u.owner).cd or 1)
 			end
 		end
 	end
@@ -1781,15 +1832,25 @@ local function updateWave(dt)
 				-- V5: 스테이지 보상 배수 · 스테이지별 최고 웨이브 기록
 				local goldMul = Shared.stageMul(Core.world.stage or "normal", "gold")
 				rm, re = math.floor(rm * goldMul), math.floor(re * goldMul)
+				-- V8 태평성대: 웨이브 금전·옥패 +20%
+				local synGold = Core.worldSyn("gold")
+				local synJade = Core.worldSyn("jade")
 				for _, player in ipairs(Players:GetPlayers()) do
 					local pd = Core.getData(player)
 					if pd then
 						pd.bestStage = pd.bestStage or {}
 						local sid = pd.stage or "normal"
 						if (pd.bestStage[sid] or 0) < w.wave then pd.bestStage[sid] = w.wave end
-						Core.addMoney(pd, rm)
+						local jadeGain = math.floor((3 + math.floor(w.wave / 3)) * goldMul * synJade + 0.5)
+						Core.addMoney(pd, math.floor(rm * synGold + 0.5))
 						Core.addExp(pd, re)
-						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. rm .. "냥 · +" .. re .. "EXP", "gold")
+						pd.jade = math.floor((pd.jade or 0) + jadeGain)
+						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. math.floor(rm * synGold + 0.5) .. "냥 · 옥패 +" .. jadeGain .. " · +" .. re .. "EXP", "gold")
+						-- V8: 50웨이브 달성 시 황금 5번째 칸 자동 해금
+						if Shared.checkSlot5Milestone(pd, w.wave) then
+							Core.notify(player, "황금 5번째 칸 해금! 덱 5명 출전", "gold")
+							Core.hooks.banner("황금 칸 해금!", "덱 5번째 칸이 열렸습니다", "jackpot")
+						end
 					end
 				end
 				-- V6: 5웨이브마다 장비 드롭 (웨이브가 높을수록 높은 등급)
@@ -1956,11 +2017,13 @@ local function updateUnits(dt)
 			local gearRng = Core.gearMul(u.owner, "rng")
 			u.cd = u.cd - dt * haste * gearSpd
 			u.bob = u.bob + dt * 6
+			-- V8 훈민정음: 아군 공속 +40% (유지 시간 동안)
+			if hpd and (hpd.allySpd or 0) > 0 then u.cd = u.cd - dt * 0.4 * gearSpd end
 			-- V6 위인 스킬: cd 마다 자동 발동
 			if u.skill then
 				u.skillCd = (u.skillCd or 0) - dt
-				if u.skillCd <= 0 and (u.skill.id == "elixir" or #Core.enemies > 0) then
-					u.skillCd = u.skill.cd
+				if u.skillCd <= 0 and (u.skill.id == "elixir" or u.skill.id == "hunmin" or #Core.enemies > 0) then
+					u.skillCd = u.skill.cd * (Core.synOf(u.owner).cd or 1)
 					if Core.castHeroSkill then Core.castHeroSkill(u) end
 				end
 			end
@@ -1990,8 +2053,11 @@ local function updateUnits(dt)
 					u.cd = t.cd / gearSpd
 					u.swing = 0.3
 					local mul = Core.atkBuffMul(u.owner)
-					local crit = math.random() < (CFG.CRIT_CHANCE + Core.gearCrit(u.owner))
-					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
+					local synU = Core.synOf(u.owner)
+					local exU = Core.exOf(u.owner)
+					local critBuff = (hpd and (hpd.critBuff or 0) > 0) and 0.20 or 0
+					local crit = math.random() < (CFG.CRIT_CHANCE + Core.gearCrit(u.owner) + (synU.crit or 0) + (exU.crit or 0) + critBuff)
+					local dmg = t.atk * mul * (crit and (CFG.CRIT_MULT * (synU.critDmg or 1)) or 1)
 					if t.bolt and math.random() < CFG.BOLT_CHANCE then
 						-- 번개 변종: 연쇄 감전
 						chainBolt(u, tg, t.atk * mul, u.owner)
@@ -2086,6 +2152,18 @@ local function updateEnemies(dt)
 			e.cd -= dt
 			e.bob += dt * 5.5
 			if e.slowT and e.slowT > 0 then e.slowT = math.max(0, e.slowT - dt) end
+			-- V8 출혈(신립) · 기절(세종)
+			if e.bleedT and e.bleedT > 0 then
+				e.bleedT = math.max(0, e.bleedT - dt)
+				damageEnemy(e, (e.bleedDps or 0) * dt, nil)
+				if e.dead then
+					if e.model then e.model:Destroy(); e.model = nil end
+					table.remove(Core.enemies, i)
+					break
+				end
+			end
+			if e.stunT and e.stunT > 0 then e.stunT = math.max(0, e.stunT - dt) end
+			local stunned = (e.stunT or 0) > 0
 			if e.flash > 0 then
 				e.flash -= dt
 				if e.flash <= 0 then e.highlight.Enabled = false end
@@ -2115,7 +2193,9 @@ local function updateEnemies(dt)
 				local d = math.sqrt(dx * dx + dz * dz)
 				local range = t.range or (e.kind == "bull" and 10.5 or e.kind == "boss" and 9 or 6.2)
 				if d > 0.01 then e.yaw = math.atan2(dx, dz) end
-				if d > range then
+				if stunned then
+					-- 기절 중에는 움직이지도 공격하지도 않는다
+				elseif d > range then
 					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
 					local step = math.min(t.spd * slowMul * dt, d - range + 0.1)
 					e.x += dx / d * step
@@ -2305,6 +2385,14 @@ RunService.Heartbeat:Connect(function(dt)
 		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - gdt) end
 		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - gdt) end
 		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - gdt) end
+		if (pd.allySpd or 0) > 0 then pd.allySpd = math.max(0, pd.allySpd - gdt) end
+		if (pd.expBuff or 0) > 0 then pd.expBuff = math.max(0, pd.expBuff - gdt) end
+		if (pd.critBuff or 0) > 0 then pd.critBuff = math.max(0, pd.critBuff - gdt) end
+	end
+	-- V8 태평성대: 어좌 자동 회복
+	local healRate = Core.worldSynHeal()
+	if healRate > 0 and Core.world.throneHp > 0 and Core.world.throneHp < Core.world.throneMax then
+		Core.world.throneHp = math.min(Core.world.throneMax, Core.world.throneHp + healRate * gdt)
 	end
 
 	updateRigs(gdt)

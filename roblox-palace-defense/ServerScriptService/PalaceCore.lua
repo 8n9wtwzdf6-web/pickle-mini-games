@@ -154,6 +154,9 @@ function Core.newData()
 		gear = { owned = {}, equipped = {} },   -- owned[id]=true · equipped[slot]=id
 		-- V7 1v1 결투장 (10_PvPArena 가 갱신 · 05_Persistence 가 저장)
 		arena = { points = 0, wins = 0, losses = 0 },
+		-- V8 황금 5번째 칸 · 각성
+		slot5 = false,
+		slot5Source = nil,
 	}
 end
 
@@ -174,7 +177,6 @@ function Core.gainMul(pd)
 	if (pd.royalBonus or 0) > 0 then m = m * (1 + pd.royalBonus) end
 	return m
 end
-
 function Core.addMoney(pd, amount)
 	if not pd or not amount then return 0 end
 	local v = amount * Core.gainMul(pd)
@@ -245,7 +247,7 @@ function Core.atkBuffMul(owner)
 	if owner and Core.playerData[owner] and Core.playerData[owner].atkBuff > 0 then
 		m = m + 0.6
 	end
-	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk")
+	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1)
 end
 
 -- ---------------------------------------------------------------- V6 장비
@@ -275,6 +277,50 @@ function Core.gearCrit(owner)
 	local pd = owner and Core.playerData[owner]
 	if not pd then return 0 end
 	return (Shared.gearStatTotals(Core.gearOf(pd).equipped).crit or 0) / 100
+end
+
+-- V8 인연 시너지 · 전용 장비 매칭 — 덱과 장비에서 매번 계산한다 (순수 함수 위임)
+function Core.synOf(owner)
+	local pd = owner and Core.playerData[owner]
+	return Shared.synBonus(pd and pd.deck or {})
+end
+
+function Core.exOf(owner)
+	local pd = owner and Core.playerData[owner]
+	return Shared.exclusiveBonus(pd and pd.deck or {}, Core.gearOf(pd).equipped)
+end
+
+-- 보스 피해 배수 (결사 항전 +35% · 전용 장비 +30%)
+function Core.bossDmgMul(owner)
+	local syn = Core.synOf(owner)
+	local ex = Core.exOf(owner)
+	return (syn.boss or 1) * (1 + (ex.boss or 0))
+end
+
+-- 상시 적용 시너지: 접속자 중 태평성대(구국) 등을 가진 사람의 값
+function Core.worldSyn(key)
+	local best = 1
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		local pd = Core.playerData[player]
+		if pd then
+			local b = Shared.synBonus(pd.deck or {})
+			local v = b[key] or 1
+			if v > best then best = v end
+		end
+	end
+	return best
+end
+
+function Core.worldSynHeal()
+	local best = 0
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		local pd = Core.playerData[player]
+		if pd then
+			local b = Shared.synBonus(pd.deck or {})
+			if (b.heal or 0) > best then best = b.heal end
+		end
+	end
+	return best
 end
 
 -- 장비 지급 — 중복은 영웅~신화 등급만 옥패로 환급한다
@@ -474,6 +520,10 @@ function Core.buildSave(pd, data)
 		gearOwned = Core.gearOf(pd).owned,
 		gearEquipped = Core.gearOf(pd).equipped,
 		gearVersion = 6,
+		-- V8 황금 5번째 칸
+		slot5 = pd.slot5 and true or false,
+		slot5Source = pd.slot5Source,
+		saveVersion = 8,
 		-- V7 1v1 결투장 (점수 · 승 · 패)
 		arena = pd.arena or { points = 0, wins = 0, losses = 0 },
 		arenaVersion = 7,
@@ -516,6 +566,11 @@ function Core.applySave(pd, data)
 			local id = data.gearEquipped[slot]
 			if id and Shared.GEAR_BY_ID[id] and g.owned[id] then g.equipped[slot] = id end
 		end
+	end
+	-- V8 황금 5번째 칸 복원
+	if data.slot5 then
+		pd.slot5 = true
+		pd.slot5Source = data.slot5Source
 	end
 	-- V7 결투장 전적 복원 (없던 저장본은 0점 훈련병)
 	if type(data.arena) == "table" then

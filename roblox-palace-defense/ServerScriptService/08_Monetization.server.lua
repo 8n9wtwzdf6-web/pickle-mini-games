@@ -258,9 +258,27 @@ local function rollSummons(player, pd, count)
 		local pool = Shared.gachaPoolOf(tier)
 		local reward = pool[math.random(1, math.max(1, #pool))]
 		local golden = (tier ~= "common") and (math.random() < GACHA.GOLDEN_CHANCE)
+		local card = nil
 		if reward then
 			applyReward(player, pd, reward, golden)
-			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false }
+			-- V5: 같은 등급의 영웅 카드를 영구 도감에 지급하고 빈 덱 칸에 자동 장착한다
+			local heroPool = Shared.heroPoolOf(tier)
+			local hero = (#heroPool > 0) and heroPool[math.random(1, #heroPool)] or nil
+			if hero then
+				card = hero.id
+				pd.cards = pd.cards or {}
+				local owned = pd.cards[hero.id] or { n = 0, g = false }
+				owned.n = (owned.n or 0) + 1
+				if golden then owned.g = true end
+				pd.cards[hero.id] = owned
+				pd.deck = pd.deck or {}
+				if #pd.deck < (Shared.DECK_SLOTS or 4) then
+					local inDeck = false
+					for _, id in ipairs(pd.deck) do if id == hero.id then inDeck = true end end
+					if not inDeck then pd.deck[#pd.deck + 1] = hero.id end
+				end
+			end
+			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false, card = card }
 		end
 		if tier == "legendary" then
 			pd.gachaPity = 0

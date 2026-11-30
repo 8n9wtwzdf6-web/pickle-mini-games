@@ -28,6 +28,8 @@ SCRIPTS = [
      "RBX00000000000000000000000000000031"),
     ("08_Monetization", "Script", "ServerScriptService", "ServerScriptService/08_Monetization.server.lua",
      "RBX00000000000000000000000000000032"),
+    ("09_Progression", "Script", "ServerScriptService", "ServerScriptService/09_Progression.server.lua",
+     "RBX00000000000000000000000000000033"),
     ("04_PalaceClientHUD", "LocalScript", "StarterPlayerScripts",
      "StarterPlayerScripts/04_PalaceClientHUD.client.lua", None),
 ]

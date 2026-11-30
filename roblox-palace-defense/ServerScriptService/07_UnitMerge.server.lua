@@ -72,6 +72,8 @@ local function merge(a, b, c)
 	a.hp = a.maxHp
 	scaleOnGround(a.model, SIZE[star] / SIZE[star - 1])
 	pcall(setStarMarks, a, star)
+	-- V5 일일 임무: 합성 1회
+	if Core.progress and Core.progress.bump then Core.progress.bump("merge1", 1) end
 	-- V3 잭팟: 15% 확률로 1+1 대성공 (같은 병종 1기 추가 소환)
 	if math.random() < ((Shared.CFG and Shared.CFG.MERGE_JACKPOT) or 0.15) and a.owner and Core.hooks.spawnUnit then
 		local bonus = Core.hooks.spawnUnit(a.kind, a.x + 7, a.z + 7, { x = a.x + 7, z = a.z + 7 }, a.owner)

@@ -43,6 +43,10 @@ Core.world = {
 	edictRound = 0,       -- 지금까지 내린 어명 수
 	hookDone = false,     -- 15초 훅 발동 여부
 	hookT = 0,
+	-- V5
+	speed = 1,            -- 전투 배속 (1 | 2)
+	autoSkip = false,     -- 웨이브 자동 시작
+	stage = "normal",     -- 선택된 스테이지/난이도
 }
 
 -- 등록부
@@ -54,6 +58,7 @@ Core.enemies = {}       -- array of enemy records
 Core.projectiles = {}   -- array of projectile records
 Core.effects = {}       -- array of effect particles
 Core.hooks = {}         -- 02 / 03이 서로의 함수를 꽂는 자리
+Core.progress = { bump = function() end, reach = function() end }   -- 09_Progression 이 채운다
 Core.remotes = {}
 
 Core.rng = Random.new((os.time() % 100000) + 7)
@@ -138,6 +143,13 @@ function Core.newData()
 		passes = {},        -- 보유 게임패스 (08_Monetization 이 채운다)
 		royalBonus = 0,     -- 게임패스 VIPRoyal : 획득 +25%
 		purchases = 0,      -- 이번 판 처리한 결제 수
+		-- V5 영구 도감 · 덱 · 코드 · 일일 임무 · 스테이지
+		cards = {},         -- [heroId] = { n = 장수, g = 황금 변이(true) }
+		deck = {},          -- 장착한 heroId (최대 Shared.DECK_SLOTS)
+		usedCodes = {},     -- 사용한 프로모션 코드
+		missions = { date = nil, prog = {}, claimed = {} },
+		stage = "normal",
+		bestStage = {},     -- [stageId] = 최고 웨이브
 	}
 end
 

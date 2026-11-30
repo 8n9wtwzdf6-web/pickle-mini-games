@@ -936,6 +936,154 @@ function Shared.tr(lang, text)
 	return s
 end
 
+-- ================================================================ V5 : 영구 유닛 도감 · 덱 4칸 · 코드 · 일일 임무 · 스테이지
+-- 사파리판(palace-world/index.html)의 HEROES / CODES / MISSIONS / STAGES 와 같은 표를 쓴다.
+Shared.VERSION = "5.0"
+Shared.DECK_SLOTS = 4
+Shared.REMOTES.PROGRESS = "PalaceProgress"   -- 클라이언트 ↔ 09_Progression (덱 · 코드 · 임무 · 스테이지 · 2배속)
+
+-- 전투 2배속 게임패스 (id = 0 → Studio 테스트 모드에서 무료)
+Shared.GAMEPASSES.GameSpeed2x = {
+	id = 0, icon = "⏩", name = "전투 2배속", nameEn = "Battle 2x Speed",
+	desc = "전투 속도 2배 (영구)", descEn = "2x battle speed (permanent)",
+}
+Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon", "GameSpeed2x" }
+
+-- ---------------------------------------------------------------- 영웅 카드 (영구 수집)
+Shared.HEROES = {
+	{ id = "h_militia", tier = "common", unitKind = "uibyeong", icon = "🛡️", mul = 1.10, ko = "정문 의병장", en = "Gate Militia Captain" },
+	{ id = "h_archer", tier = "common", unitKind = "gungsu", icon = "🏹", mul = 1.10, ko = "성곽 궁수", en = "Rampart Archer" },
+	{ id = "h_drummer", tier = "common", unitKind = "uibyeong", icon = "🥁", mul = 1.18, ko = "북문 북수", en = "North Gate Drummer" },
+	{ id = "h_spear", tier = "rare", unitKind = "changbyeong", icon = "⚔️", mul = 1.22, ko = "금군 창병", en = "Guard Spearman" },
+	{ id = "h_shaman", tier = "rare", unitKind = "bolt", icon = "⚡", mul = 1.20, ko = "번개 무당", en = "Storm Shaman" },
+	{ id = "h_ranger", tier = "rare", unitKind = "gungsu", icon = "🎯", mul = 1.30, ko = "백발 신궁", en = "Deadeye Ranger" },
+	{ id = "h_gunner", tier = "epic", unitKind = "posu", icon = "💥", mul = 1.35, ko = "화포 포수", en = "Cannon Gunner" },
+	{ id = "h_hwacha", tier = "epic", unitKind = "hwacha", icon = "🔥", mul = 1.30, ko = "화차 장인", en = "Hwacha Master" },
+	{ id = "h_guard", tier = "epic", unitKind = "geumwi", icon = "🛡️", mul = 1.35, ko = "금위군 대장", en = "Royal Guard Captain" },
+	{ id = "h_dragon", tier = "legendary", unitKind = "geumwi", icon = "🐉", mul = 1.75, ko = "금룡 장군", en = "Golden Dragon General" },
+	{ id = "h_thunder", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.70, ko = "천벌 무당", en = "Heaven's Wrath Shaman" },
+	{ id = "h_goldhwacha", tier = "legendary", unitKind = "hwacha", icon = "👑", mul = 1.65, ko = "황금 화차", en = "Golden Hwacha" },
+}
+Shared.HERO_BY_ID = {}
+for _, h in ipairs(Shared.HEROES) do Shared.HERO_BY_ID[h.id] = h end
+
+function Shared.heroPoolOf(tier)
+	local out = {}
+	for _, h in ipairs(Shared.HEROES) do
+		if h.tier == tier then out[#out + 1] = h end
+	end
+	return out
+end
+
+function Shared.heroName(id, lang)
+	local h = Shared.HERO_BY_ID[id]
+	if not h then return tostring(id) end
+	return (lang == "en" and h.en) or h.ko
+end
+
+-- 황금 변이는 능력치 1.6배
+function Shared.heroMul(id, golden)
+	local h = Shared.HERO_BY_ID[id]
+	if not h then return 1 end
+	return h.mul * (golden and 1.6 or 1)
+end
+
+-- ---------------------------------------------------------------- 프로모션 코드
+Shared.CODES = {
+	WELCOME = { jade = 100, gold = 500, ko = "환영의 옥패", en = "Welcome Jade" },
+	PALACE2026 = { jade = 200, gold = 1000, ko = "궁궐 2026", en = "Palace 2026" },
+	KING = { jade = 300, gold = 2000, ko = "왕의 하사품", en = "King's Gift" },
+}
+Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING" }
+
+-- 사용 이력을 받아 코드를 판정한다 (저장은 호출한 쪽이 한다) — 순수 함수라 테스트하기 쉽다
+function Shared.redeemCode(usedCodes, raw)
+	local code = tostring(raw or ""):gsub("%s+", ""):upper()
+	if code == "" then return { ok = false, reason = "empty" } end
+	local entry = Shared.CODES[code]
+	if not entry then return { ok = false, reason = "invalid" } end
+	usedCodes = usedCodes or {}
+	if usedCodes[code] then return { ok = false, reason = "used", code = code } end
+	usedCodes[code] = true
+	return { ok = true, code = code, jade = entry.jade, gold = entry.gold }
+end
+
+-- ---------------------------------------------------------------- 일일 임무
+Shared.MISSIONS = {
+	{ id = "kill20", goal = 20, jade = 60, icon = "☠️", ko = "좀비 20기 처치", en = "Slay 20 foes" },
+	{ id = "wave3", goal = 3, jade = 80, icon = "🌊", ko = "웨이브 3 도달", en = "Reach wave 3" },
+	{ id = "merge1", goal = 1, jade = 50, icon = "✨", ko = "유닛 합성 1회", en = "Merge 1 unit" },
+}
+Shared.MISSION_BY_ID = {}
+for _, m in ipairs(Shared.MISSIONS) do Shared.MISSION_BY_ID[m.id] = m end
+
+-- ---------------------------------------------------------------- 스테이지 · 난이도
+Shared.STAGES = {
+	normal = { icon = "⚔️", hp = 1.0, atk = 1.0, gold = 1.0, ko = "보통", en = "Normal",
+		descKo = "표준 난이도 · 보상 x1.0", descEn = "Standard · rewards x1.0" },
+	hard = { icon = "🔥", hp = 1.6, atk = 1.35, gold = 1.6, ko = "어려움", en = "Hard",
+		descKo = "적 체력 x1.6 · 보상 x1.6", descEn = "Foe HP x1.6 · rewards x1.6" },
+	nightmare = { icon = "💀", hp = 2.4, atk = 1.8, gold = 2.4, ko = "악몽", en = "Nightmare",
+		descKo = "적 체력 x2.4 · 보상 x2.4", descEn = "Foe HP x2.4 · rewards x2.4" },
+	infinite = { icon = "♾️", hp = 3.2, atk = 2.3, gold = 3.2, ko = "무한", en = "Infinite",
+		descKo = "무한 웨이브 · 보상 x3.2", descEn = "Endless waves · rewards x3.2" },
+}
+Shared.STAGE_ORDER = { "normal", "hard", "nightmare", "infinite" }
+
+function Shared.stageMul(id, field)
+	local st = Shared.STAGES[id] or Shared.STAGES.normal
+	return st[field] or 1
+end
+
+-- 전투 2배속: 게임패스 보유 또는 Studio 테스트 패스가 켜져 있으면 2
+function Shared.speedMul(passes)
+	if passes and (passes.GameSpeed2x or passes.Speed2x) then return 2 end
+	return 1
+end
+
+function Shared.todayKey(now)
+	local t = os.date("*t", now or os.time())
+	return string.format("%04d-%02d-%02d", t.year, t.month, t.day)
+end
+
+-- ---------------------------------------------------------------- V5 HUD 문구
+kv("hud.speed", "2배속", "2x")
+kv("hud.auto", "자동", "Auto")
+kv("lobby.title", "궁궐 로비", "Palace Lobby")
+kv("lobby.tabStage", "스테이지", "Stage")
+kv("lobby.tabDeck", "덱", "Deck")
+kv("lobby.tabMission", "임무", "Missions")
+kv("lobby.tabCode", "코드", "Codes")
+kv("lobby.sub", "난이도를 고르고 덱을 정비한 뒤 웨이브를 시작하세요", "Pick a stage, tune your deck, then start the wave")
+kv("lobby.best", "최고 웨이브 %d", "best wave %d")
+kv("lobby.pick", "선택", "Pick")
+kv("lobby.selected", "선택됨", "Selected")
+kv("lobby.deckSlots", "출전 덱 %d/%d", "Battle deck %d/%d")
+kv("lobby.summonDeck", "덱 소환", "Summon deck")
+kv("deck.empty", "카드가 없습니다 — 옥패 소환에서 영웅 카드를 뽑으세요", "No cards yet — pull hero cards in Jade Summon")
+kv("deck.equip", "장착", "Equip")
+kv("deck.unequip", "해제", "Unequip")
+kv("deck.owned", "보유 %d장", "owned %d")
+kv("deck.stat", "공격·체력 x%.2f", "ATK & HP x%.2f")
+kv("deck.full", "덱이 가득 찼습니다 (4칸)", "Deck is full (4 slots)")
+kv("mission.claim", "받기", "Claim")
+kv("mission.claimed", "완료", "Claimed")
+kv("mission.unmet", "미달성", "Not yet")
+kv("mission.progress", "%d / %d · 옥패 %d", "%d / %d · %d jade")
+kv("mission.reset", "%s 초기화", "resets %s")
+kv("code.placeholder", "코드를 입력하세요", "Enter a code")
+kv("code.redeem", "사용", "Redeem")
+kv("code.ok", "코드 사용! 옥패 +%d · 금전 +%d", "Code redeemed! Jade +%d · Gold +%d")
+kv("code.used", "이미 사용한 코드입니다", "Code already used")
+kv("code.invalid", "알 수 없는 코드입니다", "Unknown code")
+kv("code.empty", "코드를 입력하세요", "Enter a code")
+kv("code.list", "사용 가능한 코드: WELCOME · PALACE2026 · KING", "Available codes: WELCOME · PALACE2026 · KING")
+kv("code.gain", "옥패 %d · 금전 %d", "Jade %d · Gold %d")
+kv("speed.on", "전투 2배속 켜짐", "Battle 2x speed ON")
+kv("speed.off", "보통 속도", "Normal speed")
+kv("auto.on", "웨이브 자동 시작", "Auto wave ON")
+kv("auto.off", "웨이브 수동", "Auto wave OFF")
+
 return Shared
 ]]></ProtectedString>
 			</Properties>
@@ -994,6 +1142,10 @@ Core.world = {
 	edictRound = 0,       -- 지금까지 내린 어명 수
 	hookDone = false,     -- 15초 훅 발동 여부
 	hookT = 0,
+	-- V5
+	speed = 1,            -- 전투 배속 (1 | 2)
+	autoSkip = false,     -- 웨이브 자동 시작
+	stage = "normal",     -- 선택된 스테이지/난이도
 }
 
 -- 등록부
@@ -1005,6 +1157,7 @@ Core.enemies = {}       -- array of enemy records
 Core.projectiles = {}   -- array of projectile records
 Core.effects = {}       -- array of effect particles
 Core.hooks = {}         -- 02 / 03이 서로의 함수를 꽂는 자리
+Core.progress = { bump = function() end, reach = function() end }   -- 09_Progression 이 채운다
 Core.remotes = {}
 
 Core.rng = Random.new((os.time() % 100000) + 7)
@@ -1089,6 +1242,13 @@ function Core.newData()
 		passes = {},        -- 보유 게임패스 (08_Monetization 이 채운다)
 		royalBonus = 0,     -- 게임패스 VIPRoyal : 획득 +25%
 		purchases = 0,      -- 이번 판 처리한 결제 수
+		-- V5 영구 도감 · 덱 · 코드 · 일일 임무 · 스테이지
+		cards = {},         -- [heroId] = { n = 장수, g = 황금 변이(true) }
+		deck = {},          -- 장착한 heroId (최대 Shared.DECK_SLOTS)
+		usedCodes = {},     -- 사용한 프로모션 코드
+		missions = { date = nil, prog = {}, claimed = {} },
+		stage = "normal",
+		bestStage = {},     -- [stageId] = 최고 웨이브
 	}
 end
 
@@ -2079,6 +2239,66 @@ local function newModel(name, parent)
 	return m
 end
 
+-- ---------------------------------------------------------------- V5 절차적 리그 (걷기 · 공격 스윙)
+-- 모델을 만들 때 다리·팔의 기준 CFrame 을 적어 두고, 갱신 루프에서 관절을 돌린다.
+-- 모델은 PivotTo 로 이동하므로 "모델 피벗 × 기준 CFrame × 관절 회전" 으로 계산한다.
+local rigs = setmetatable({}, { __mode = "k" })
+
+local function registerRig(model)
+	local set = { rest = {} }
+	for _, name in ipairs({ "LegL", "LegR", "ArmL", "ArmR" }) do
+		local part = model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			set.rest[part] = part.CFrame
+			set[name:lower()] = part
+		end
+	end
+	rigs[model] = set
+end
+
+local function poseRig(model, phase, moving, swing)
+	local set = rigs[model]
+	if not set then return end
+	local pivot = model:GetPivot()
+	local amp = moving and 0.55 or 0.06
+	local s = math.sin(phase)
+	local function joint(part, ang)
+		local rest = part and set.rest[part]
+		if not rest then return end
+		local h = part.Size.Y * 0.5
+		part.CFrame = pivot * rest * CFrame.new(0, h, 0) * CFrame.Angles(ang, 0, 0) * CFrame.new(0, -h, 0)
+	end
+	joint(set.legl, s * amp)
+	joint(set.legr, -s * amp)
+	joint(set.arml, -s * amp * 0.7)
+	local armAng = s * amp * 0.7
+	if swing and swing > 0 then
+		armAng = -1.45 * math.sin(math.pi * math.clamp(1 - swing / 0.3, 0, 1))
+	end
+	joint(set.armr, armAng)
+end
+
+local rigAcc, rigPhase = 0, 0
+local function updateRigs(dt)
+	rigAcc = rigAcc + dt
+	if rigAcc < 0.1 then return end
+	local step = rigAcc
+	rigAcc = 0
+	rigPhase = rigPhase + step * 9
+	for _, u in ipairs(Core.units) do
+		if not u.dead and u.model then
+			if u.swing and u.swing > 0 then u.swing = math.max(0, u.swing - step) end
+			poseRig(u.model, rigPhase + (u.bob or 0) * 0.5, u.moving == true, u.swing or 0)
+		end
+	end
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead and e.model then
+			if e.swing and e.swing > 0 then e.swing = math.max(0, e.swing - step) end
+			poseRig(e.model, rigPhase + (e.bob or 0) * 0.5, e.moving == true, e.swing or 0)
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- 건물 모델
 local function buildStructure(btype, lv)
 	local b = Shared.BUILDINGS[btype]
@@ -2210,6 +2430,14 @@ local function buildUnitModel(kind)
 	P(model, "Body", 2.9, 3.0, 1.7, 0, 3.6, 0, robe, {})
 	P(model, "Belt", 3.0, 0.5, 1.8, 0, 2.2, 0, trim, {})
 	P(model, "Collar", 2.4, 0.4, 1.4, 0, 5.2, 0, trim, {})
+	-- V5: 견갑 · 흉갑 · 등깃발로 실루엣 강화
+	P(model, "PauldronL", 1.3, 0.5, 1.6, -2.0, 4.9, 0, trim, {})
+	P(model, "PauldronR", 1.3, 0.5, 1.6, 2.0, 4.9, 0, trim, {})
+	P(model, "ChestPlate", 2.5, 0.7, 0.3, 0, 4.4, 0.85, trim, { mat = Enum.Material.Metal })
+	if kind == "geumwi" or kind == "changbyeong" then
+		P(model, "BannerPole", 0.16, 8.4, 0.16, -0.9, 4.6, -1.4, COL.woodDark, {})
+		P(model, "Banner", 0.08, 2.2, 1.8, -0.9, 8.0, -2.3, trim, {})
+	end
 	-- 팔
 	P(model, "ArmL", 0.9, 2.2, 1.0, -1.9, 3.7, 0, dark, {})
 	P(model, "ArmR", 0.9, 2.2, 1.0, 1.9, 3.7, 0, dark, {})
@@ -2243,6 +2471,7 @@ local function buildUnitModel(kind)
 		P(model, "Gun", 0.5, 0.6, 3.6, 2.1, 3.9, 1.4, COL.woodDark, { mat = Enum.Material.Metal })
 		P(model, "GunBarrel", 0.3, 0.3, 2.6, 2.1, 4.1, 3.2, COL.stoneDark, { mat = Enum.Material.Metal })
 	end
+	registerRig(model)
 	return model
 end
 
@@ -2352,6 +2581,7 @@ local function buildEnemyModel(kind, s)
 			mist(head, glow, 13, 3.5)
 		end
 	end
+	registerRig(model)
 	return model
 end
 
@@ -3130,6 +3360,7 @@ local function damageEnemy(e, dmg, owner, crit)
 			pd.kills = pd.kills + 1
 		end
 		Core.world.kills = Core.world.kills + 1
+		Core.progress.bump("kill20", 1)
 		burst(e.x, 2.4 * (e.scale or 1), e.z, COL.gold, e.kind == "boss" and 26 or 10, e.kind == "boss" and 10 or 5)
 		-- 분열 귀신: 소형 2기로 갈라진다
 		if e.t.splits and spawnEnemy then
@@ -3232,8 +3463,10 @@ function spawnEnemy(kind, routeIdx, summoner, offset)
 	local t = Shared.ENEMIES[kind]
 	local route = Shared.ROUTES[routeIdx] or Shared.ROUTES[1]
 	local spawnPt = Shared.SPAWNS[routeIdx] or Shared.SPAWNS[1]
-	local waveFactor = 1 + math.max(0, Core.world.wave - 1) * 0.16
-	local atkFactor = 1 + math.max(0, Core.world.wave - 1) * 0.10
+	-- V5: 스테이지/난이도 배수를 적 체력·공격력에 곱한다
+	local stageId = Core.world.stage or "normal"
+	local waveFactor = (1 + math.max(0, Core.world.wave - 1) * 0.16) * Shared.stageMul(stageId, "hp")
+	local atkFactor = (1 + math.max(0, Core.world.wave - 1) * 0.10) * Shared.stageMul(stageId, "atk")
 	local scale = t.scale or 1
 	local model = buildEnemyModel(kind, scale)
 	local e = {
@@ -3463,6 +3696,15 @@ local function startWave(player)
 	Core.world.spawnT = 0.5
 	Core.world.countdown = 0
 	local wave = Core.world.wave
+	-- V5: 임무 진행 · 장착 덱 소환
+	Core.progress.reach("wave3", wave)
+	if Core.hooks.spawnDeck then
+		local sp = player
+		if not sp then
+			for _, p in ipairs(Players:GetPlayers()) do sp = p; break end
+		end
+		Core.hooks.spawnDeck(sp)
+	end
 	resetBarricades(wave >= 4)
 	local warning = wave <= CFG.FRONT_WAVES and "정문 한 곳에 역병 좀비 집중"
 		or (wave < 5 and "동문 · 서문 · 북문까지 4방위 동시 습격!")
@@ -3568,9 +3810,15 @@ local function updateWave(dt)
 				w.waveOn = false
 				w.cleared = w.cleared + 1
 				local rm, re = Shared.waveReward(w.wave)
+				-- V5: 스테이지 보상 배수 · 스테이지별 최고 웨이브 기록
+				local goldMul = Shared.stageMul(Core.world.stage or "normal", "gold")
+				rm, re = math.floor(rm * goldMul), math.floor(re * goldMul)
 				for _, player in ipairs(Players:GetPlayers()) do
 					local pd = Core.getData(player)
 					if pd then
+						pd.bestStage = pd.bestStage or {}
+						local sid = pd.stage or "normal"
+						if (pd.bestStage[sid] or 0) < w.wave then pd.bestStage[sid] = w.wave end
 						Core.addMoney(pd, rm)
 						Core.addExp(pd, re)
 						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. rm .. "냥 · +" .. re .. "EXP", "gold")
@@ -3585,6 +3833,8 @@ local function updateWave(dt)
 		end
 	else
 		if w.wave > 0 or w.retry then
+			-- V5: 자동 웨이브 — 클리어 후 22초 대기를 0.4초로 줄인다
+			if w.autoSkip and w.countdown > 0.4 then w.countdown = 0.4 end
 			w.countdown = w.countdown - dt
 			if w.countdown <= 0 then
 				w.countdown = 0
@@ -3712,6 +3962,7 @@ local function updateUnits(dt)
 			table.remove(Core.units, i)
 		else
 			local t = u.t
+			local ox, oz = u.x, u.z
 			local hpd = u.owner and Core.playerData[u.owner]
 			local haste = (hpd and (hpd.haste or 0) > 0) and 1.7 or 1
 			u.cd = u.cd - dt * haste
@@ -3740,6 +3991,7 @@ local function updateUnits(dt)
 					yaw = math.atan2(dx, dz)
 				elseif u.cd <= 0 then
 					u.cd = t.cd
+					u.swing = 0.3
 					local mul = Core.atkBuffMul(u.owner)
 					local crit = math.random() < CFG.CRIT_CHANCE
 					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
@@ -3769,6 +4021,7 @@ local function updateUnits(dt)
 			u.yaw = yaw
 			local airborne = u.pushT and math.sin(math.pi * u.pushT / 0.42) * 2.4 or 0
 			local bob = math.abs(math.sin(u.bob)) * 0.12 + airborne
+			u.moving = (math.abs(u.x - ox) + math.abs(u.z - oz)) > 0.02
 			u.model:PivotTo(CFrame.new(u.x, bob, u.z) * CFrame.Angles(0, yaw, 0))
 			if u.model then
 				local bar = u.model:FindFirstChild("HealthBar")
@@ -3857,6 +4110,7 @@ local function updateEnemies(dt)
 				if e.cd <= 0 then
 					shoveBarricade(e, b)
 					e.cd = t.cd
+					e.swing = 0.3
 				end
 			elseif tu then
 				local dx, dz = tu.x - e.x, tu.z - e.z
@@ -3869,6 +4123,7 @@ local function updateEnemies(dt)
 					e.z += dz / d * step
 				elseif e.cd <= 0 then
 					e.cd = t.cd
+					e.swing = 0.3
 					if t.range then
 						fireProjectile(e.x, e.y + 6, e.z, tu, e.atk, 0, t.glow, nil, "poison")
 					elseif e.kind == "bull" then
@@ -3901,12 +4156,14 @@ local function updateEnemies(dt)
 				e.rp = #e.route
 			elseif e.cd <= 0 then
 				e.cd = t.cd
+				e.swing = 0.3
 				damageThrone(e.atk)
 				burst(Shared.THRONE.x, Shared.THRONE.y + 4, Shared.THRONE.z, Color3.fromRGB(255, 90, 60), 6, 4)
 				if not w.waveOn then return end -- Failure removed the enemies and their models.
 			end
 
 			e.y += (targetY - e.y) * math.min(1, dt * 6)
+			e.moving = (math.abs(e.x - ox) + math.abs(e.z - oz)) > 0.02
 			local bob = t.hover and 0 or math.abs(math.sin(e.bob)) * 0.13
 			if e.model and not e.dead and (e.x ~= ox or e.z ~= oz or e.visualY ~= e.y + bob or e.visualYaw ~= e.yaw) then
 				e.visualY, e.visualYaw = e.y + bob, e.yaw
@@ -4038,26 +4295,29 @@ RunService.Heartbeat:Connect(function(dt)
 	if not dt or dt <= 0 then return end
 	if dt > 0.35 then dt = 0.35 end
 	Core.world.elapsed = Core.world.elapsed + dt
+	-- V5: 전투 2배속 — 게임 진행에 쓰는 시간만 배속한다 (동기화·경과 시간은 실제 시간)
+	local gdt = dt * (Core.world.speed or 1)
 
 	for _, pd in pairs(Core.playerData) do
-		if pd.skillCd > 0 then pd.skillCd = math.max(0, pd.skillCd - dt) end
-		if pd.gatherCd > 0 then pd.gatherCd = math.max(0, pd.gatherCd - dt) end
-		if pd.gatherBuff > 0 then pd.gatherBuff = math.max(0, pd.gatherBuff - dt) end
-		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - dt) end
-		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - dt) end
-		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - dt) end
+		if pd.skillCd > 0 then pd.skillCd = math.max(0, pd.skillCd - gdt) end
+		if pd.gatherCd > 0 then pd.gatherCd = math.max(0, pd.gatherCd - gdt) end
+		if pd.gatherBuff > 0 then pd.gatherBuff = math.max(0, pd.gatherBuff - gdt) end
+		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - gdt) end
+		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - gdt) end
+		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - gdt) end
 	end
 
-	updateBuildings(dt)
-	updateWave(dt)
-	updateUnits(dt)
-	updateEnemies(dt)
-	updateProjectiles(dt)
-	updateZones(dt)
-	updateBarricades(dt)
-	updateEffects(dt)
-	updateOrbs(dt)
-	reviveNodes(dt)
+	updateRigs(gdt)
+	updateBuildings(gdt)
+	updateWave(gdt)
+	updateUnits(gdt)
+	updateEnemies(gdt)
+	updateProjectiles(gdt)
+	updateZones(gdt)
+	updateBarricades(gdt)
+	updateEffects(gdt)
+	updateOrbs(gdt)
+	reviveNodes(gdt)
 
 	syncAcc = syncAcc + dt
 	if syncAcc >= CFG.SYNC_INTERVAL then
@@ -4430,6 +4690,13 @@ local function snapshot(player, pd, data)
 		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
 		lastDay = data.lastDay,
 		streak = data.streak or 0,
+		-- V5 영구 도감 · 덱 · 코드 · 일일 임무 · 스테이지
+		cards = pd.cards or {},
+		deck = pd.deck or {},
+		usedCodes = pd.usedCodes or {},
+		missions = pd.missions or nil,
+		stage = pd.stage or "normal",
+		bestStage = pd.bestStage or {},
 	}
 end
 
@@ -4537,6 +4804,23 @@ local function onPlayerAdded(player)
 		pd.gachaPower = data.power or 0
 		pd.kills = data.kills or 0
 		pd.bestWave = data.bestWave or 0
+		-- V5: 도감 · 덱 · 코드 · 임무 · 스테이지 복원
+		if type(data.cards) == "table" then pd.cards = data.cards end
+		if type(data.deck) == "table" then
+			pd.deck = {}
+			for i = 1, math.min(#data.deck, Shared.DECK_SLOTS or 4) do
+				if Shared.HERO_BY_ID[data.deck[i]] then pd.deck[#pd.deck + 1] = data.deck[i] end
+			end
+		end
+		if type(data.usedCodes) == "table" then pd.usedCodes = data.usedCodes end
+		if type(data.missions) == "table" then pd.missions = data.missions end
+		if type(data.bestStage) == "table" then pd.bestStage = data.bestStage end
+		if type(data.stage) == "string" and Shared.STAGES[data.stage] then pd.stage = data.stage end
+	end
+	-- 새 계정에는 첫 영웅 카드 1장 (덱 1/4 자동 장착)
+	if isNew then
+		pd.cards = { h_militia = { n = 1, g = false } }
+		pd.deck = { "h_militia" }
 	end
 	if not ok then
 		Core.notify(player, "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "warn")
@@ -4679,6 +4963,8 @@ local function merge(a, b, c)
 	a.hp = a.maxHp
 	scaleOnGround(a.model, SIZE[star] / SIZE[star - 1])
 	pcall(setStarMarks, a, star)
+	-- V5 일일 임무: 합성 1회
+	if Core.progress and Core.progress.bump then Core.progress.bump("merge1", 1) end
 	-- V3 잭팟: 15% 확률로 1+1 대성공 (같은 병종 1기 추가 소환)
 	if math.random() < ((Shared.CFG and Shared.CFG.MERGE_JACKPOT) or 0.15) and a.owner and Core.hooks.spawnUnit then
 		local bonus = Core.hooks.spawnUnit(a.kind, a.x + 7, a.z + 7, { x = a.x + 7, z = a.z + 7 }, a.owner)
@@ -4995,9 +5281,27 @@ local function rollSummons(player, pd, count)
 		local pool = Shared.gachaPoolOf(tier)
 		local reward = pool[math.random(1, math.max(1, #pool))]
 		local golden = (tier ~= "common") and (math.random() < GACHA.GOLDEN_CHANCE)
+		local card = nil
 		if reward then
 			applyReward(player, pd, reward, golden)
-			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false }
+			-- V5: 같은 등급의 영웅 카드를 영구 도감에 지급하고 빈 덱 칸에 자동 장착한다
+			local heroPool = Shared.heroPoolOf(tier)
+			local hero = (#heroPool > 0) and heroPool[math.random(1, #heroPool)] or nil
+			if hero then
+				card = hero.id
+				pd.cards = pd.cards or {}
+				local owned = pd.cards[hero.id] or { n = 0, g = false }
+				owned.n = (owned.n or 0) + 1
+				if golden then owned.g = true end
+				pd.cards[hero.id] = owned
+				pd.deck = pd.deck or {}
+				if #pd.deck < (Shared.DECK_SLOTS or 4) then
+					local inDeck = false
+					for _, id in ipairs(pd.deck) do if id == hero.id then inDeck = true end end
+					if not inDeck then pd.deck[#pd.deck + 1] = hero.id end
+				end
+			end
+			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false, card = card }
 		end
 		if tier == "legendary" then
 			pd.gachaPity = 0
@@ -5178,6 +5482,304 @@ print("[PalaceDefense] 08_Monetization 시작 — 옥패 · 상점 · 소환 (St
 ]]></ProtectedString>
 			</Properties>
 		</Item>
+		<Item class="Script" referent="RBX00000000000000000000000000000033">
+			<Properties>
+				<string name="Name">09_Progression</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  09_Progression  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "09_Progression"  (08 뒤)
+
+  V5 보완 — 영구 유닛 도감 · 덱 4칸 · 프로모션 코드 · 일일 임무 · 스테이지/난이도 · 전투 2배속
+    · 소환으로 얻은 영웅 카드는 pd.cards 에 영구 보관되고 덱 4칸(pd.deck)에 장착된다
+    · 웨이브가 시작될 때마다 Core.hooks.spawnDeck 이 장착 카드를 실제 유닛으로 소환한다
+    · 코드(WELCOME · PALACE2026 · KING)는 pd.usedCodes 로 중복 수령을 막는다
+    · 일일 임무 3종은 날짜가 바뀌면 초기화되고, 달성 후 1회만 수령된다
+    · 스테이지는 적 체력·공격·보상 배수를 바꾼다 (PalaceShared.STAGES)
+    · 전투 2배속은 GameSpeed2x 게임패스(id=0 → Studio 테스트 모드 무료)로 켠다
+  저장은 05_Persistence 가 snapshot 에 담아 DataStore 에 쓴다.
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local IS_STUDIO = RunService:IsStudio()
+local PROG = Core.getRemote(Shared.REMOTES.PROGRESS)
+
+-- ---------------------------------------------------------------- 일일 임무
+local function todayProg(pd)
+	local t = Shared.todayKey()
+	pd.missions = pd.missions or { date = t, prog = {}, claimed = {} }
+	if pd.missions.date ~= t or type(pd.missions.prog) ~= "table" then
+		pd.missions = { date = t, prog = {}, claimed = {} }
+	end
+	return pd.missions
+end
+
+-- 서버 전체 진행도 (코옵이므로 같은 서버 접속자 모두에게 적립)
+local function bump(id, n)
+	if not Shared.MISSION_BY_ID[id] then return end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local pd = Core.getData(player)
+		if pd then
+			local m = todayProg(pd)
+			m.prog[id] = (m.prog[id] or 0) + (n or 1)
+		end
+	end
+end
+
+local function reach(id, v)
+	if not Shared.MISSION_BY_ID[id] then return end
+	for _, player in ipairs(Players:GetPlayers()) do
+		local pd = Core.getData(player)
+		if pd then
+			local m = todayProg(pd)
+			if (m.prog[id] or 0) < v then m.prog[id] = v end
+		end
+	end
+end
+
+Core.progress.bump = bump
+Core.progress.reach = reach
+
+local function claimMission(pd, id)
+	local def = Shared.MISSION_BY_ID[id]
+	if not def then return { ok = false, reason = "unknown" } end
+	local m = todayProg(pd)
+	if m.claimed[id] then return { ok = false, reason = "claimed" } end
+	if (m.prog[id] or 0) < def.goal then return { ok = false, reason = "unmet" } end
+	m.claimed[id] = true
+	pd.jade = math.floor((pd.jade or 0) + def.jade)
+	return { ok = true, id = id, jade = def.jade }
+end
+
+-- ---------------------------------------------------------------- 덱
+local function equip(pd, id)
+	if not Shared.HERO_BY_ID[id] then return false, "unknown" end
+	-- 보유하지 않은 카드는 장착할 수 없다 (테스트용으로는 보유 카드가 없으면 막는다)
+	if type(pd.cards) ~= "table" or not pd.cards[id] then return false, "locked" end
+	pd.deck = pd.deck or {}
+	for _, v in ipairs(pd.deck) do
+		if v == id then return false, "already" end
+	end
+	if #pd.deck >= (Shared.DECK_SLOTS or 4) then table.remove(pd.deck, 1) end
+	pd.deck[#pd.deck + 1] = id
+	return true
+end
+
+local function unequip(pd, id)
+	pd.deck = pd.deck or {}
+	for i, v in ipairs(pd.deck) do
+		if v == id then
+			table.remove(pd.deck, i)
+			return true
+		end
+	end
+	return false
+end
+
+-- 장착 카드를 전장에 소환한다 (02 의 웨이브 시작에서 호출)
+local function spawnDeck(player)
+	local pd = player and Core.getData(player)
+	if not pd or type(pd.deck) ~= "table" or #pd.deck == 0 then return 0 end
+	if not Core.hooks.spawnUnit then return 0 end
+	local px, pz = 0, 440
+	local pos = Core.charPosition(player)
+	if pos then px, pz = pos.X, pos.Z end
+	local post = Core.postFor and Core.postFor(player)
+	if post then px, pz = post.x, post.z end
+	local n = #pd.deck
+	local spawned = 0
+	for i, id in ipairs(pd.deck) do
+		local hero = Shared.HERO_BY_ID[id]
+		if hero then
+			local owned = pd.cards and pd.cards[id]
+			local ox = (i - (n + 1) / 2) * 9
+			local u = Core.hooks.spawnUnit(hero.unitKind, px + ox, pz + 9, { x = px + ox, z = pz + 9 }, player)
+			if u then
+				local mul = Shared.heroMul(id, owned and owned.g)
+				local t2 = {}
+				for k, v in pairs(u.t) do t2[k] = v end
+				t2.atk = (t2.atk or 10) * mul
+				u.t = t2
+				u.maxHp = math.floor((u.maxHp or 100) * mul)
+				u.hp = u.maxHp
+				u.elite = true
+				u.card = id
+				spawned = spawned + 1
+				if Core.hooks.burst then Core.hooks.burst(u.x, 3, u.z, Color3.fromRGB(154, 216, 255), 10, 4) end
+			end
+		end
+	end
+	return spawned
+end
+Core.hooks.spawnDeck = spawnDeck
+
+-- ---------------------------------------------------------------- 코드 · 스테이지 · 배속
+local function redeem(pd, raw)
+	pd.usedCodes = pd.usedCodes or {}
+	local r = Shared.redeemCode(pd.usedCodes, raw)
+	if r.ok then
+		pd.jade = math.floor((pd.jade or 0) + r.jade)
+		pd.money = (pd.money or 0) + r.gold
+	end
+	return r
+end
+
+local function setStage(pd, id)
+	if not Shared.STAGES[id] then return false end
+	pd.stage = id
+	Core.world.stage = id
+	return true
+end
+
+local function canUseSpeed(pd)
+	if IS_STUDIO then return true end
+	local pass = Shared.GAMEPASSES.GameSpeed2x
+	if (tonumber(pass.id) or 0) <= 0 then return true end   -- 아직 미발행이면 테스트 모드
+	return pd and pd.passes and pd.passes.GameSpeed2x == true
+end
+
+local function setSpeed(pd, on)
+	if on and not canUseSpeed(pd) then return false, "pass" end
+	Core.world.speed = on and 2 or 1
+	return true
+end
+
+-- ---------------------------------------------------------------- 클라이언트 payload
+local function payload(pd)
+	local m = todayProg(pd)
+	local cards = {}
+	for id, c in pairs(pd.cards or {}) do
+		local hero = Shared.HERO_BY_ID[id]
+		if hero then
+			cards[#cards + 1] = {
+				id = id, tier = hero.tier, icon = hero.icon, unitKind = hero.unitKind,
+				ko = hero.ko, en = hero.en, n = c.n or 1, g = c.g and true or false,
+				mul = Shared.heroMul(id, c.g),
+			}
+		end
+	end
+	table.sort(cards, function(a, b) return a.id < b.id end)
+	return {
+		kind = "progress",
+		gold = math.floor(pd.money or 0),
+		jade = math.floor(pd.jade or 0),
+		cards = cards,
+		deck = pd.deck or {},
+		usedCodes = pd.usedCodes or {},
+		missions = { date = m.date, prog = m.prog, claimed = m.claimed },
+		stage = pd.stage or "normal",
+		bestStage = pd.bestStage or {},
+		speed = Core.world.speed or 1,
+		autoSkip = Core.world.autoSkip and true or false,
+		wave = Core.world.wave,
+	}
+end
+
+local function push(player)
+	local pd = Core.getData(player)
+	if pd then PROG:FireClient(player, payload(pd)) end
+end
+
+-- ---------------------------------------------------------------- 원격 액션
+PROG.OnServerEvent:Connect(function(player, action, arg)
+	if type(action) ~= "string" then return end
+	local pd = Core.getData(player)
+	if not pd then return end
+
+	if action == "Info" then
+		push(player)
+	elseif action == "Equip" then
+		equip(pd, tostring(arg or ""))
+		push(player)
+	elseif action == "Unequip" then
+		unequip(pd, tostring(arg or ""))
+		push(player)
+	elseif action == "SummonDeck" then
+		local n = spawnDeck(player)
+		Core.notify(player, n > 0 and ("덱 소환! " .. n .. "기 출전") or "이미 전장에 있습니다", n > 0 and "gold" or "warn")
+		push(player)
+	elseif action == "Redeem" then
+		local r = redeem(pd, tostring(arg or ""))
+		if r.ok then
+			Core.notify(player, ("코드 사용! 옥패 +%d · 금전 +%d"):format(r.jade, r.gold), "gold")
+			Core.hooks.banner("코드 사용!", tostring(r.code) .. " · 옥패 +" .. r.jade, "jackpot")
+		elseif r.reason == "used" then
+			Core.notify(player, "이미 사용한 코드입니다", "warn")
+		elseif r.reason == "empty" then
+			Core.notify(player, "코드를 입력하세요", "warn")
+		else
+			Core.notify(player, "알 수 없는 코드입니다", "warn")
+		end
+		push(player)
+	elseif action == "Claim" then
+		local r = claimMission(pd, tostring(arg or ""))
+		if r.ok then
+			Core.notify(player, ("임무 달성! 옥패 +%d"):format(r.jade), "gold")
+		elseif r.reason == "claimed" then
+			Core.notify(player, "이미 받은 보상입니다", "warn")
+		else
+			Core.notify(player, "아직 달성하지 못했습니다", "warn")
+		end
+		push(player)
+	elseif action == "Stage" then
+		if setStage(pd, tostring(arg or "")) then
+			local st = Shared.STAGES[pd.stage]
+			Core.notify(player, ("스테이지 선택 · %s (보상 x%.1f)"):format(st.ko, st.gold), "gold")
+		end
+		push(player)
+	elseif action == "Speed" then
+		local ok = setSpeed(pd, arg == true or arg == "on")
+		if not ok then Core.notify(player, "전투 2배속 게임패스가 필요합니다", "warn") end
+		push(player)
+	elseif action == "Auto" then
+		Core.world.autoSkip = (arg == true or arg == "on")
+		push(player)
+	end
+end)
+
+-- ---------------------------------------------------------------- 접속
+local function onPlayerAdded(player)
+	task.spawn(function()
+		for _ = 1, 80 do
+			if Core.playerData[player] then break end
+			task.wait(0.1)
+		end
+		if not player.Parent then return end
+		local pd = Core.getData(player)
+		if not pd then return end
+		todayProg(pd)
+		if pd.stage and Shared.STAGES[pd.stage] then Core.world.stage = pd.stage end
+		push(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do onPlayerAdded(player) end
+
+-- 테스트용 노출
+Core.progression = {
+	equip = equip,
+	unequip = unequip,
+	redeem = redeem,
+	claimMission = claimMission,
+	spawnDeck = spawnDeck,
+	setStage = setStage,
+	setSpeed = setSpeed,
+	payload = payload,
+	bump = bump,
+	reach = reach,
+	todayProg = todayProg,
+}
+
+print("[PalaceDefense] 09_Progression 시작 — 도감·덱·코드·임무·스테이지 (Studio: " .. tostring(IS_STUDIO) .. ")")
+]]></ProtectedString>
+			</Properties>
+		</Item>
 	</Item>
 	<Item class="StarterGui" referent="RBX0000000000000000000000000000000D">
 		<Properties>
@@ -5240,6 +5842,7 @@ local NOTICE = ReplicatedStorage:WaitForChild(Shared.REMOTES.NOTICE)
 local IMPACT = ReplicatedStorage:WaitForChild(Shared.REMOTES.IMPACT)
 local BANNER = ReplicatedStorage:WaitForChild(Shared.REMOTES.BANNER)
 local MON = ReplicatedStorage:WaitForChild(Shared.REMOTES.MONETIZE)
+local PROG = ReplicatedStorage:WaitForChild(Shared.REMOTES.PROGRESS)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -5248,6 +5851,13 @@ local playerGui = player:WaitForChild("PlayerGui")
 local lang = Shared.langFromLocale(LocalizationService.RobloxLocaleId)
 local function T(key, ...) return Shared.T(lang, key, ...) end
 local function tr(text) return Shared.tr(lang, text) end
+
+-- V5 진행도 (09_Progression 이 보낸다): 도감 · 덱 · 코드 · 임무 · 스테이지 · 배속
+local prog = {
+	loaded = false, cards = {}, deck = {}, usedCodes = {},
+	missions = { date = "", prog = {}, claimed = {} },
+	stage = "normal", bestStage = {}, speed = 1, autoSkip = false,
+}
 
 -- Restore our last additive offset before the Roblox camera takes its next step.
 local shakeEnergy, shakeClock = 0, 0
@@ -5483,7 +6093,7 @@ end
 local langBtn = addLeftButton(T("hud.langTo"), Color3.fromRGB(44, 62, 58), function() setLang(lang == "en" and "ko" or "en") end)
 
 -- ---------------------------------------------------------------- 우측: 채집 · 건설 · 스킬 · 상점
-local right = frame(root, "RightBar", UDim2.new(1, -96, 0.30, 0), UDim2.new(0, 86, 0, 300), UI.bg, 1)
+local right = frame(root, "RightBar", UDim2.new(1, -96, 0.24, 0), UDim2.new(0, 86, 0, 420), UI.bg, 1)
 local rightLayout = Instance.new("UIListLayout")
 rightLayout.Padding = UDim.new(0, 6)
 rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -5509,6 +6119,29 @@ end, 64)
 local shopBtn = addRightButton(T("hud.shop"), Color3.fromRGB(84, 56, 46), function()
 	openShopModal("shop")
 end)
+-- V5: 로비(스테이지·덱·임무·코드) · 전투 2배속 · 자동 웨이브
+local lobbyBtn = addRightButton(T("lobby.title"), Color3.fromRGB(74, 62, 96), function()
+	openLobbyModal("stage")
+end, 46)
+local speedBtn = addRightButton(T("hud.speed"), Color3.fromRGB(70, 58, 44), function()
+	PROG:FireServer("Speed", ((prog.speed or 1) < 2))
+end, 42)
+local autoBtn = addRightButton(T("hud.auto"), Color3.fromRGB(58, 64, 60), function()
+	PROG:FireServer("Auto", (not prog.autoSkip))
+end, 42)
+
+local function updateSpeedButtons()
+	local on = (prog.speed or 1) > 1
+	if speedBtn then
+		speedBtn.Text = T("hud.speed") .. (on and " ON" or " OFF")
+		speedBtn.BackgroundColor3 = on and Color3.fromRGB(150, 104, 36) or Color3.fromRGB(70, 58, 44)
+	end
+	if autoBtn then
+		autoBtn.Text = T("hud.auto") .. (prog.autoSkip and " ON" or " OFF")
+		autoBtn.BackgroundColor3 = prog.autoSkip and Color3.fromRGB(60, 96, 84) or Color3.fromRGB(58, 64, 60)
+	end
+end
+updateSpeedButtons()
 
 -- ---------------------------------------------------------------- 토스트
 local toast = frame(root, "Toast", UDim2.new(0.5, -180, 0.80, 0), UDim2.new(0, 360, 0, 44), UI.bg, 0.1)
@@ -5876,6 +6509,10 @@ function openModal(mode)
 		openShopModal("shop")
 		return
 	end
+	if mode == "lobby" then
+		openLobbyModal("stage")
+		return
+	end
 	modalTitle.Text = T("build.title")
 	ACTION:FireServer("Menu")
 	openBuildRows()
@@ -5898,6 +6535,224 @@ function openPadModal(info)
 		openPadRows()
 	end
 end
+
+-- ---------------------------------------------------------------- V5 로비 (스테이지 · 덱 · 임무 · 코드)
+local lobbyTab = "stage"
+
+local function cardById(id)
+	for _, c in ipairs(prog.cards or {}) do
+		if c.id == id then return c end
+	end
+	return nil
+end
+
+local function deckHas(id)
+	for _, v in ipairs(prog.deck or {}) do
+		if v == id then return true end
+	end
+	return false
+end
+
+local function cardName(c)
+	return (lang == "en" and c.en) or c.ko
+end
+
+local function tabRow(index, items)
+	local row = buildRow(index, 34)
+	row.BackgroundTransparency = 1
+	local lay = Instance.new("UIListLayout")
+	lay.FillDirection = Enum.FillDirection.Horizontal
+	lay.Padding = UDim.new(0, 6)
+	lay.SortOrder = Enum.SortOrder.LayoutOrder
+	lay.Parent = row
+	for i, it in ipairs(items) do
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.Size = UDim2.new(1 / #items, -5, 1, 0)
+		cell.LayoutOrder = i
+		cell.Parent = row
+		local active = (lobbyTab == it.id)
+		local b = button(cell, "Tab", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), it.text,
+			active and UI.goldDark or UI.bg2, function()
+				lobbyTab = it.id
+				renderLobbyModal()
+			end)
+		b.TextSize = 15
+		b.TextColor3 = active and Color3.fromRGB(255, 240, 210) or UI.dim
+	end
+	return row
+end
+
+local function renderStageTab(index)
+	for _, id in ipairs(Shared.STAGE_ORDER) do
+		index = index + 1
+		local st = Shared.STAGES[id]
+		local row = buildRow(index, 72)
+		label(row, "Icon", UDim2.new(0, 8, 0, 18), UDim2.new(0, 40, 0, 34), st.icon, UI.text, 24)
+		label(row, "Name", UDim2.new(0, 52, 0, 6), UDim2.new(1, -190, 0, 24), (lang == "en" and st.en) or st.ko, UI.gold, 19)
+		label(row, "Desc", UDim2.new(0, 52, 0, 30), UDim2.new(1, -190, 0, 18), (lang == "en" and st.descEn) or st.descKo, UI.dim, 13)
+		label(row, "Best", UDim2.new(0, 52, 0, 50), UDim2.new(1, -190, 0, 18),
+			T("lobby.best", (prog.bestStage and prog.bestStage[id]) or 0), UI.dim, 12)
+		local active = (prog.stage == id)
+		button(row, "Pick", UDim2.new(1, -118, 0, 19), UDim2.new(0, 108, 0, 32),
+			active and T("lobby.selected") or T("lobby.pick"), active and UI.bg2 or UI.goldDark, function()
+				if not active then PROG:FireServer("Stage", id) end
+			end)
+	end
+	index = index + 1
+	local row = buildRow(index, 46)
+	label(row, "AutoLbl", UDim2.new(0, 12, 0, 12), UDim2.new(0.5, 0, 0, 24), T("hud.auto"), UI.text, 16)
+	button(row, "AutoBtn", UDim2.new(0.52, 0, 0, 7), UDim2.new(0.46, -12, 0, 32),
+		prog.autoSkip and T("auto.on") or T("auto.off"), prog.autoSkip and UI.goldDark or UI.bg2, function()
+			PROG:FireServer("Auto", (not prog.autoSkip))
+		end)
+	return index
+end
+
+local function renderDeckTab(index)
+	index = index + 1
+	local head = buildRow(index, 26)
+	head.BackgroundTransparency = 1
+	label(head, "DeckHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
+		T("lobby.deckSlots", #(prog.deck or {}), Shared.DECK_SLOTS), UI.gold, 16)
+	for slot = 1, Shared.DECK_SLOTS do
+		index = index + 1
+		local id = (prog.deck or {})[slot]
+		local c = id and cardById(id) or nil
+		local row = buildRow(index, 54)
+		label(row, "Icon", UDim2.new(0, 8, 0, 9), UDim2.new(0, 38, 0, 34), c and c.icon or "＋", c and UI.text or UI.dim, 22)
+		label(row, "Name", UDim2.new(0, 50, 0, 7), UDim2.new(1, -160, 0, 22), c and cardName(c) or "-", c and UI.text or UI.dim, 16)
+		if c then
+			label(row, "Mul", UDim2.new(0, 50, 0, 29), UDim2.new(1, -160, 0, 18), T("deck.stat", c.mul), UI.jade, 12)
+			button(row, "Off", UDim2.new(1, -110, 0, 11), UDim2.new(0, 100, 0, 30), T("deck.unequip"), UI.bg2, function()
+				PROG:FireServer("Unequip", c.id)
+			end)
+		end
+	end
+	index = index + 1
+	local srow = buildRow(index, 42)
+	button(srow, "Summon", UDim2.new(0, 8, 0, 5), UDim2.new(1, -16, 0, 32), T("lobby.summonDeck"), Color3.fromRGB(56, 92, 80), function()
+		PROG:FireServer("SummonDeck")
+	end)
+	if #(prog.cards or {}) == 0 then
+		index = index + 1
+		local row = buildRow(index, 50)
+		label(row, "Empty", UDim2.new(0, 12, 0, 6), UDim2.new(1, -24, 0, 38), T("deck.empty"), UI.dim, 14)
+	else
+		for _, c in ipairs(prog.cards) do
+			index = index + 1
+			local row = buildRow(index, 60)
+			local on = deckHas(c.id)
+			label(row, "Icon", UDim2.new(0, 8, 0, 12), UDim2.new(0, 38, 0, 34), c.icon, UI.text, 22)
+			label(row, "Name", UDim2.new(0, 50, 0, 6), UDim2.new(1, -160, 0, 22), cardName(c) .. (c.g and " ★" or ""), UI.text, 16)
+			label(row, "Info", UDim2.new(0, 50, 0, 28), UDim2.new(1, -160, 0, 20),
+				T("deck.stat", c.mul) .. " · " .. T("deck.owned", c.n), UI.dim, 12)
+			button(row, "Eq", UDim2.new(1, -110, 0, 14), UDim2.new(0, 100, 0, 30),
+				on and T("deck.unequip") or T("deck.equip"), on and UI.bg2 or UI.goldDark, function()
+					PROG:FireServer(on and "Unequip" or "Equip", c.id)
+				end)
+		end
+	end
+	return index
+end
+
+local function renderMissionTab(index)
+	for _, m in ipairs(Shared.MISSIONS) do
+		index = index + 1
+		local p = math.min(((prog.missions.prog or {})[m.id]) or 0, m.goal)
+		local claimed = (prog.missions.claimed or {})[m.id]
+		local row = buildRow(index, 66)
+		label(row, "Icon", UDim2.new(0, 8, 0, 14), UDim2.new(0, 38, 0, 34), m.icon or "✨", UI.text, 22)
+		label(row, "Name", UDim2.new(0, 50, 0, 6), UDim2.new(1, -150, 0, 22), (lang == "en" and m.en) or m.ko, UI.gold, 16)
+		label(row, "Prog", UDim2.new(0, 50, 0, 30), UDim2.new(1, -150, 0, 18), T("mission.progress", p, m.goal, m.jade), UI.dim, 13)
+		if claimed then
+			button(row, "Done", UDim2.new(1, -106, 0, 17), UDim2.new(0, 96, 0, 30), T("mission.claimed"), UI.bg2, function() end)
+		else
+			button(row, "Claim", UDim2.new(1, -106, 0, 17), UDim2.new(0, 96, 0, 30),
+				(p >= m.goal) and T("mission.claim") or T("mission.unmet"),
+				(p >= m.goal) and UI.goldDark or UI.bg2, function()
+					if p >= m.goal then PROG:FireServer("Claim", m.id) end
+				end)
+		end
+	end
+	return index
+end
+
+local function renderCodeTab(index)
+	index = index + 1
+	local row = buildRow(index, 46)
+	local box = Instance.new("TextBox")
+	box.Name = "CodeInput"
+	box.PlaceholderText = T("code.placeholder")
+	box.Text = ""
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 16
+	box.TextColor3 = UI.text
+	box.BackgroundColor3 = Color3.fromRGB(24, 20, 16)
+	box.BorderSizePixel = 0
+	box.Position = UDim2.new(0, 8, 0, 7)
+	box.Size = UDim2.new(1, -132, 0, 32)
+	box.ClearTextOnFocus = false
+	box.Parent = row
+	corner(box, 8)
+	button(row, "Redeem", UDim2.new(1, -118, 0, 7), UDim2.new(0, 108, 0, 32), T("code.redeem"), UI.goldDark, function()
+		PROG:FireServer("Redeem", box.Text)
+		box.Text = ""
+	end)
+	index = index + 1
+	local list = buildRow(index, 26)
+	list.BackgroundTransparency = 1
+	label(list, "List", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0), T("code.list"), UI.dim, 13)
+	for _, code in ipairs(Shared.CODE_ORDER) do
+		index = index + 1
+		local entry = Shared.CODES[code]
+		local used = prog.usedCodes and prog.usedCodes[code]
+		local row2 = buildRow(index, 44)
+		label(row2, "Code", UDim2.new(0, 10, 0, 5), UDim2.new(0.42, 0, 0, 32), code, used and UI.dim or UI.gold, 16)
+		label(row2, "Gain", UDim2.new(0.44, 0, 0, 5), UDim2.new(0.56, -12, 0, 32),
+			T("code.gain", entry.jade, entry.gold), UI.dim, 13)
+	end
+	return index
+end
+
+function renderLobbyModal()
+	clearRows()
+	modalTitle.Text = T("lobby.title")
+	modalSub.Text = T("lobby.sub")
+	local index = tabRow(1, {
+		{ id = "stage", text = T("lobby.tabStage") },
+		{ id = "deck", text = T("lobby.tabDeck") },
+		{ id = "mission", text = T("lobby.tabMission") },
+		{ id = "code", text = T("lobby.tabCode") },
+	})
+	if lobbyTab == "deck" then
+		renderDeckTab(index)
+	elseif lobbyTab == "mission" then
+		renderMissionTab(index)
+	elseif lobbyTab == "code" then
+		renderCodeTab(index)
+	else
+		renderStageTab(index)
+	end
+	finishRows()
+end
+
+function openLobbyModal(tab)
+	modalMode = "lobby"
+	padInfo = nil
+	lobbyTab = tab or "stage"
+	modal.Visible = true
+	renderLobbyModal()
+	PROG:FireServer("Info")
+end
+
+PROG.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" or payload.kind ~= "progress" then return end
+	prog = payload
+	prog.loaded = true
+	updateSpeedButtons()
+	if modal.Visible and modalMode == "lobby" then renderLobbyModal() end
+end)
 
 -- ---------------------------------------------------------------- HUD 갱신
 local state = {}
@@ -5986,6 +6841,8 @@ function setLang(nextLang)
 	gatherBtn.Text = T("hud.gather")
 	buildBtn.Text = T("hud.build")
 	shopBtn.Text = T("hud.shop")
+	if lobbyBtn then lobbyBtn.Text = T("lobby.title") end
+	updateSpeedButtons()
 	for _, zone in ipairs(Shared.ZONES) do
 		local b = zoneButtons[zone.id]
 		if b then b.Text = Shared.zoneName(zone.id, lang) end

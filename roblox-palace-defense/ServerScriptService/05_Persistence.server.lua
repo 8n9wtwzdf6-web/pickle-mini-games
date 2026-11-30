@@ -52,6 +52,13 @@ local function snapshot(player, pd, data)
 		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
 		lastDay = data.lastDay,
 		streak = data.streak or 0,
+		-- V5 영구 도감 · 덱 · 코드 · 일일 임무 · 스테이지
+		cards = pd.cards or {},
+		deck = pd.deck or {},
+		usedCodes = pd.usedCodes or {},
+		missions = pd.missions or nil,
+		stage = pd.stage or "normal",
+		bestStage = pd.bestStage or {},
 	}
 end
 
@@ -159,6 +166,23 @@ local function onPlayerAdded(player)
 		pd.gachaPower = data.power or 0
 		pd.kills = data.kills or 0
 		pd.bestWave = data.bestWave or 0
+		-- V5: 도감 · 덱 · 코드 · 임무 · 스테이지 복원
+		if type(data.cards) == "table" then pd.cards = data.cards end
+		if type(data.deck) == "table" then
+			pd.deck = {}
+			for i = 1, math.min(#data.deck, Shared.DECK_SLOTS or 4) do
+				if Shared.HERO_BY_ID[data.deck[i]] then pd.deck[#pd.deck + 1] = data.deck[i] end
+			end
+		end
+		if type(data.usedCodes) == "table" then pd.usedCodes = data.usedCodes end
+		if type(data.missions) == "table" then pd.missions = data.missions end
+		if type(data.bestStage) == "table" then pd.bestStage = data.bestStage end
+		if type(data.stage) == "string" and Shared.STAGES[data.stage] then pd.stage = data.stage end
+	end
+	-- 새 계정에는 첫 영웅 카드 1장 (덱 1/4 자동 장착)
+	if isNew then
+		pd.cards = { h_militia = { n = 1, g = false } }
+		pd.deck = { "h_militia" }
 	end
 	if not ok then
 		Core.notify(player, "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "warn")

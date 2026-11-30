@@ -28,6 +28,7 @@ local NOTICE = ReplicatedStorage:WaitForChild(Shared.REMOTES.NOTICE)
 local IMPACT = ReplicatedStorage:WaitForChild(Shared.REMOTES.IMPACT)
 local BANNER = ReplicatedStorage:WaitForChild(Shared.REMOTES.BANNER)
 local MON = ReplicatedStorage:WaitForChild(Shared.REMOTES.MONETIZE)
+local PROG = ReplicatedStorage:WaitForChild(Shared.REMOTES.PROGRESS)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -36,6 +37,13 @@ local playerGui = player:WaitForChild("PlayerGui")
 local lang = Shared.langFromLocale(LocalizationService.RobloxLocaleId)
 local function T(key, ...) return Shared.T(lang, key, ...) end
 local function tr(text) return Shared.tr(lang, text) end
+
+-- V5 진행도 (09_Progression 이 보낸다): 도감 · 덱 · 코드 · 임무 · 스테이지 · 배속
+local prog = {
+	loaded = false, cards = {}, deck = {}, usedCodes = {},
+	missions = { date = "", prog = {}, claimed = {} },
+	stage = "normal", bestStage = {}, speed = 1, autoSkip = false,
+}
 
 -- Restore our last additive offset before the Roblox camera takes its next step.
 local shakeEnergy, shakeClock = 0, 0
@@ -271,7 +279,7 @@ end
 local langBtn = addLeftButton(T("hud.langTo"), Color3.fromRGB(44, 62, 58), function() setLang(lang == "en" and "ko" or "en") end)
 
 -- ---------------------------------------------------------------- 우측: 채집 · 건설 · 스킬 · 상점
-local right = frame(root, "RightBar", UDim2.new(1, -96, 0.30, 0), UDim2.new(0, 86, 0, 300), UI.bg, 1)
+local right = frame(root, "RightBar", UDim2.new(1, -96, 0.24, 0), UDim2.new(0, 86, 0, 420), UI.bg, 1)
 local rightLayout = Instance.new("UIListLayout")
 rightLayout.Padding = UDim.new(0, 6)
 rightLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -297,6 +305,29 @@ end, 64)
 local shopBtn = addRightButton(T("hud.shop"), Color3.fromRGB(84, 56, 46), function()
 	openShopModal("shop")
 end)
+-- V5: 로비(스테이지·덱·임무·코드) · 전투 2배속 · 자동 웨이브
+local lobbyBtn = addRightButton(T("lobby.title"), Color3.fromRGB(74, 62, 96), function()
+	openLobbyModal("stage")
+end, 46)
+local speedBtn = addRightButton(T("hud.speed"), Color3.fromRGB(70, 58, 44), function()
+	PROG:FireServer("Speed", ((prog.speed or 1) < 2))
+end, 42)
+local autoBtn = addRightButton(T("hud.auto"), Color3.fromRGB(58, 64, 60), function()
+	PROG:FireServer("Auto", (not prog.autoSkip))
+end, 42)
+
+local function updateSpeedButtons()
+	local on = (prog.speed or 1) > 1
+	if speedBtn then
+		speedBtn.Text = T("hud.speed") .. (on and " ON" or " OFF")
+		speedBtn.BackgroundColor3 = on and Color3.fromRGB(150, 104, 36) or Color3.fromRGB(70, 58, 44)
+	end
+	if autoBtn then
+		autoBtn.Text = T("hud.auto") .. (prog.autoSkip and " ON" or " OFF")
+		autoBtn.BackgroundColor3 = prog.autoSkip and Color3.fromRGB(60, 96, 84) or Color3.fromRGB(58, 64, 60)
+	end
+end
+updateSpeedButtons()
 
 -- ---------------------------------------------------------------- 토스트
 local toast = frame(root, "Toast", UDim2.new(0.5, -180, 0.80, 0), UDim2.new(0, 360, 0, 44), UI.bg, 0.1)
@@ -664,6 +695,10 @@ function openModal(mode)
 		openShopModal("shop")
 		return
 	end
+	if mode == "lobby" then
+		openLobbyModal("stage")
+		return
+	end
 	modalTitle.Text = T("build.title")
 	ACTION:FireServer("Menu")
 	openBuildRows()
@@ -686,6 +721,224 @@ function openPadModal(info)
 		openPadRows()
 	end
 end
+
+-- ---------------------------------------------------------------- V5 로비 (스테이지 · 덱 · 임무 · 코드)
+local lobbyTab = "stage"
+
+local function cardById(id)
+	for _, c in ipairs(prog.cards or {}) do
+		if c.id == id then return c end
+	end
+	return nil
+end
+
+local function deckHas(id)
+	for _, v in ipairs(prog.deck or {}) do
+		if v == id then return true end
+	end
+	return false
+end
+
+local function cardName(c)
+	return (lang == "en" and c.en) or c.ko
+end
+
+local function tabRow(index, items)
+	local row = buildRow(index, 34)
+	row.BackgroundTransparency = 1
+	local lay = Instance.new("UIListLayout")
+	lay.FillDirection = Enum.FillDirection.Horizontal
+	lay.Padding = UDim.new(0, 6)
+	lay.SortOrder = Enum.SortOrder.LayoutOrder
+	lay.Parent = row
+	for i, it in ipairs(items) do
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.Size = UDim2.new(1 / #items, -5, 1, 0)
+		cell.LayoutOrder = i
+		cell.Parent = row
+		local active = (lobbyTab == it.id)
+		local b = button(cell, "Tab", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), it.text,
+			active and UI.goldDark or UI.bg2, function()
+				lobbyTab = it.id
+				renderLobbyModal()
+			end)
+		b.TextSize = 15
+		b.TextColor3 = active and Color3.fromRGB(255, 240, 210) or UI.dim
+	end
+	return row
+end
+
+local function renderStageTab(index)
+	for _, id in ipairs(Shared.STAGE_ORDER) do
+		index = index + 1
+		local st = Shared.STAGES[id]
+		local row = buildRow(index, 72)
+		label(row, "Icon", UDim2.new(0, 8, 0, 18), UDim2.new(0, 40, 0, 34), st.icon, UI.text, 24)
+		label(row, "Name", UDim2.new(0, 52, 0, 6), UDim2.new(1, -190, 0, 24), (lang == "en" and st.en) or st.ko, UI.gold, 19)
+		label(row, "Desc", UDim2.new(0, 52, 0, 30), UDim2.new(1, -190, 0, 18), (lang == "en" and st.descEn) or st.descKo, UI.dim, 13)
+		label(row, "Best", UDim2.new(0, 52, 0, 50), UDim2.new(1, -190, 0, 18),
+			T("lobby.best", (prog.bestStage and prog.bestStage[id]) or 0), UI.dim, 12)
+		local active = (prog.stage == id)
+		button(row, "Pick", UDim2.new(1, -118, 0, 19), UDim2.new(0, 108, 0, 32),
+			active and T("lobby.selected") or T("lobby.pick"), active and UI.bg2 or UI.goldDark, function()
+				if not active then PROG:FireServer("Stage", id) end
+			end)
+	end
+	index = index + 1
+	local row = buildRow(index, 46)
+	label(row, "AutoLbl", UDim2.new(0, 12, 0, 12), UDim2.new(0.5, 0, 0, 24), T("hud.auto"), UI.text, 16)
+	button(row, "AutoBtn", UDim2.new(0.52, 0, 0, 7), UDim2.new(0.46, -12, 0, 32),
+		prog.autoSkip and T("auto.on") or T("auto.off"), prog.autoSkip and UI.goldDark or UI.bg2, function()
+			PROG:FireServer("Auto", (not prog.autoSkip))
+		end)
+	return index
+end
+
+local function renderDeckTab(index)
+	index = index + 1
+	local head = buildRow(index, 26)
+	head.BackgroundTransparency = 1
+	label(head, "DeckHead", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0),
+		T("lobby.deckSlots", #(prog.deck or {}), Shared.DECK_SLOTS), UI.gold, 16)
+	for slot = 1, Shared.DECK_SLOTS do
+		index = index + 1
+		local id = (prog.deck or {})[slot]
+		local c = id and cardById(id) or nil
+		local row = buildRow(index, 54)
+		label(row, "Icon", UDim2.new(0, 8, 0, 9), UDim2.new(0, 38, 0, 34), c and c.icon or "＋", c and UI.text or UI.dim, 22)
+		label(row, "Name", UDim2.new(0, 50, 0, 7), UDim2.new(1, -160, 0, 22), c and cardName(c) or "-", c and UI.text or UI.dim, 16)
+		if c then
+			label(row, "Mul", UDim2.new(0, 50, 0, 29), UDim2.new(1, -160, 0, 18), T("deck.stat", c.mul), UI.jade, 12)
+			button(row, "Off", UDim2.new(1, -110, 0, 11), UDim2.new(0, 100, 0, 30), T("deck.unequip"), UI.bg2, function()
+				PROG:FireServer("Unequip", c.id)
+			end)
+		end
+	end
+	index = index + 1
+	local srow = buildRow(index, 42)
+	button(srow, "Summon", UDim2.new(0, 8, 0, 5), UDim2.new(1, -16, 0, 32), T("lobby.summonDeck"), Color3.fromRGB(56, 92, 80), function()
+		PROG:FireServer("SummonDeck")
+	end)
+	if #(prog.cards or {}) == 0 then
+		index = index + 1
+		local row = buildRow(index, 50)
+		label(row, "Empty", UDim2.new(0, 12, 0, 6), UDim2.new(1, -24, 0, 38), T("deck.empty"), UI.dim, 14)
+	else
+		for _, c in ipairs(prog.cards) do
+			index = index + 1
+			local row = buildRow(index, 60)
+			local on = deckHas(c.id)
+			label(row, "Icon", UDim2.new(0, 8, 0, 12), UDim2.new(0, 38, 0, 34), c.icon, UI.text, 22)
+			label(row, "Name", UDim2.new(0, 50, 0, 6), UDim2.new(1, -160, 0, 22), cardName(c) .. (c.g and " ★" or ""), UI.text, 16)
+			label(row, "Info", UDim2.new(0, 50, 0, 28), UDim2.new(1, -160, 0, 20),
+				T("deck.stat", c.mul) .. " · " .. T("deck.owned", c.n), UI.dim, 12)
+			button(row, "Eq", UDim2.new(1, -110, 0, 14), UDim2.new(0, 100, 0, 30),
+				on and T("deck.unequip") or T("deck.equip"), on and UI.bg2 or UI.goldDark, function()
+					PROG:FireServer(on and "Unequip" or "Equip", c.id)
+				end)
+		end
+	end
+	return index
+end
+
+local function renderMissionTab(index)
+	for _, m in ipairs(Shared.MISSIONS) do
+		index = index + 1
+		local p = math.min(((prog.missions.prog or {})[m.id]) or 0, m.goal)
+		local claimed = (prog.missions.claimed or {})[m.id]
+		local row = buildRow(index, 66)
+		label(row, "Icon", UDim2.new(0, 8, 0, 14), UDim2.new(0, 38, 0, 34), m.icon or "✨", UI.text, 22)
+		label(row, "Name", UDim2.new(0, 50, 0, 6), UDim2.new(1, -150, 0, 22), (lang == "en" and m.en) or m.ko, UI.gold, 16)
+		label(row, "Prog", UDim2.new(0, 50, 0, 30), UDim2.new(1, -150, 0, 18), T("mission.progress", p, m.goal, m.jade), UI.dim, 13)
+		if claimed then
+			button(row, "Done", UDim2.new(1, -106, 0, 17), UDim2.new(0, 96, 0, 30), T("mission.claimed"), UI.bg2, function() end)
+		else
+			button(row, "Claim", UDim2.new(1, -106, 0, 17), UDim2.new(0, 96, 0, 30),
+				(p >= m.goal) and T("mission.claim") or T("mission.unmet"),
+				(p >= m.goal) and UI.goldDark or UI.bg2, function()
+					if p >= m.goal then PROG:FireServer("Claim", m.id) end
+				end)
+		end
+	end
+	return index
+end
+
+local function renderCodeTab(index)
+	index = index + 1
+	local row = buildRow(index, 46)
+	local box = Instance.new("TextBox")
+	box.Name = "CodeInput"
+	box.PlaceholderText = T("code.placeholder")
+	box.Text = ""
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 16
+	box.TextColor3 = UI.text
+	box.BackgroundColor3 = Color3.fromRGB(24, 20, 16)
+	box.BorderSizePixel = 0
+	box.Position = UDim2.new(0, 8, 0, 7)
+	box.Size = UDim2.new(1, -132, 0, 32)
+	box.ClearTextOnFocus = false
+	box.Parent = row
+	corner(box, 8)
+	button(row, "Redeem", UDim2.new(1, -118, 0, 7), UDim2.new(0, 108, 0, 32), T("code.redeem"), UI.goldDark, function()
+		PROG:FireServer("Redeem", box.Text)
+		box.Text = ""
+	end)
+	index = index + 1
+	local list = buildRow(index, 26)
+	list.BackgroundTransparency = 1
+	label(list, "List", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0), T("code.list"), UI.dim, 13)
+	for _, code in ipairs(Shared.CODE_ORDER) do
+		index = index + 1
+		local entry = Shared.CODES[code]
+		local used = prog.usedCodes and prog.usedCodes[code]
+		local row2 = buildRow(index, 44)
+		label(row2, "Code", UDim2.new(0, 10, 0, 5), UDim2.new(0.42, 0, 0, 32), code, used and UI.dim or UI.gold, 16)
+		label(row2, "Gain", UDim2.new(0.44, 0, 0, 5), UDim2.new(0.56, -12, 0, 32),
+			T("code.gain", entry.jade, entry.gold), UI.dim, 13)
+	end
+	return index
+end
+
+function renderLobbyModal()
+	clearRows()
+	modalTitle.Text = T("lobby.title")
+	modalSub.Text = T("lobby.sub")
+	local index = tabRow(1, {
+		{ id = "stage", text = T("lobby.tabStage") },
+		{ id = "deck", text = T("lobby.tabDeck") },
+		{ id = "mission", text = T("lobby.tabMission") },
+		{ id = "code", text = T("lobby.tabCode") },
+	})
+	if lobbyTab == "deck" then
+		renderDeckTab(index)
+	elseif lobbyTab == "mission" then
+		renderMissionTab(index)
+	elseif lobbyTab == "code" then
+		renderCodeTab(index)
+	else
+		renderStageTab(index)
+	end
+	finishRows()
+end
+
+function openLobbyModal(tab)
+	modalMode = "lobby"
+	padInfo = nil
+	lobbyTab = tab or "stage"
+	modal.Visible = true
+	renderLobbyModal()
+	PROG:FireServer("Info")
+end
+
+PROG.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" or payload.kind ~= "progress" then return end
+	prog = payload
+	prog.loaded = true
+	updateSpeedButtons()
+	if modal.Visible and modalMode == "lobby" then renderLobbyModal() end
+end)
 
 -- ---------------------------------------------------------------- HUD 갱신
 local state = {}
@@ -774,6 +1027,8 @@ function setLang(nextLang)
 	gatherBtn.Text = T("hud.gather")
 	buildBtn.Text = T("hud.build")
 	shopBtn.Text = T("hud.shop")
+	if lobbyBtn then lobbyBtn.Text = T("lobby.title") end
+	updateSpeedButtons()
 	for _, zone in ipairs(Shared.ZONES) do
 		local b = zoneButtons[zone.id]
 		if b then b.Text = Shared.zoneName(zone.id, lang) end

@@ -413,11 +413,118 @@ check("gacha.notEnough", #sent[#sent].results == 0 and pd.jade == 10, tostring(p
 
 -- 10) 상점 payload (이름·설명·보유·테스트 모드)
 local shop = M.shopPayload(player)
-check("shop.payloadLists", #shop.products == 3 and #shop.passes == 3, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
+check("shop.payloadLists", #shop.products == 3 and #shop.passes == 4, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
 check("shop.studioFlag", shop.studio == true, tostring(shop.studio))
 check("shop.passOwned", shop.passes[2].owned == true, tostring(shop.passes[2].key))
 check("shop.localized", shop.products[1].nameEn == "100 Jade" and shop.products[1].name == "옥패 100",
   shop.products[1].name .. "/" .. shop.products[1].nameEn)
+
+return res
+"""
+
+
+PROGRESS_TEST = r"""
+local Shared = require("Shared")
+local Core = require("Core")
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+-- 1) V5 공용 표 (사파리판과 같은 수치)
+check("v5.version", Shared.VERSION == "5.0", tostring(Shared.VERSION))
+check("v5.heroes", #Shared.HEROES >= 12, tostring(#Shared.HEROES))
+check("v5.heroPool", #Shared.heroPoolOf("legendary") >= 3 and #Shared.heroPoolOf("common") >= 3, "")
+check("v5.heroMul", math.abs(Shared.heroMul("h_dragon", false) - 1.75) < 1e-6
+  and math.abs(Shared.heroMul("h_dragon", true) - 2.8) < 1e-6, tostring(Shared.heroMul("h_dragon", true)))
+check("v5.slots", Shared.DECK_SLOTS == 4, tostring(Shared.DECK_SLOTS))
+check("v5.speedPass", Shared.GAMEPASSES.GameSpeed2x ~= nil and Shared.GAMEPASSES.GameSpeed2x.id == 0, "")
+check("v5.speedMul", Shared.speedMul({ GameSpeed2x = true }) == 2 and Shared.speedMul({}) == 1, "")
+check("v5.stages", #Shared.STAGE_ORDER == 4 and Shared.stageMul("nightmare", "hp") == 2.4
+  and Shared.stageMul("normal", "gold") == 1, "")
+check("v5.missions", #Shared.MISSIONS == 3 and Shared.MISSION_BY_ID.kill20.goal == 20, "")
+
+-- 2) 코드: 순수 함수 · 중복 방지 · 대소문자/공백 무시
+local used = {}
+local r1 = Shared.redeemCode(used, " welcome ")
+check("v5.codeOk", r1.ok and r1.jade == 100 and r1.gold == 500 and used.WELCOME == true, tostring(r1.jade))
+local r2 = Shared.redeemCode(used, "WELCOME")
+check("v5.codeDup", (not r2.ok) and r2.reason == "used", tostring(r2.reason))
+check("v5.codeInvalid", Shared.redeemCode(used, "NOPE").reason == "invalid", "")
+check("v5.codeEmpty", Shared.redeemCode(used, "  ").reason == "empty", "")
+
+-- 3) 09_Progression: 덱 · 코드 지급 · 임무 · 스테이지 · 배속
+local P = Core.progression
+check("v5.progressionExposed", P ~= nil and P.equip ~= nil and P.redeem ~= nil and P.payload ~= nil, "")
+local player = { UserId = 777, Name = "V5" }
+table.insert(players, player)
+local pd = Core.getData(player)
+
+pd.cards = { h_militia = { n = 1, g = false }, h_spear = { n = 2, g = true } }
+pd.deck = {}
+check("v5.equip", P.equip(pd, "h_militia") == true and pd.deck[1] == "h_militia", "")
+check("v5.equipDup", P.equip(pd, "h_militia") == false, "")
+check("v5.equipLocked", P.equip(pd, "h_dragon") == false, "")
+check("v5.equipFill", P.equip(pd, "h_spear") == true and #pd.deck == 2, tostring(#pd.deck))
+check("v5.unequip", P.unequip(pd, "h_spear") == true and #pd.deck == 1, "")
+local p2 = { UserId = 778, Name = "V5b" }
+local pd2 = Core.getData(p2)
+check("v5.equipLockedNew", P.equip(pd2, "h_militia") == false and #(pd2.deck or {}) == 0, "")
+
+pd.usedCodes = {}
+pd.jade = 10; pd.money = 100
+local cr = P.redeem(pd, "palace2026")
+check("v5.redeemGrant", cr.ok and pd.jade == 210 and pd.money == 1100, tostring(pd.jade) .. "/" .. tostring(pd.money))
+local cr2 = P.redeem(pd, "PALACE2026")
+check("v5.redeemDup", (not cr2.ok) and cr2.reason == "used" and pd.jade == 210, tostring(cr2.reason))
+
+Core.progress.bump("kill20", 20)
+local m = P.todayProg(pd)
+check("v5.missionProgress", (m.prog.kill20 or 0) >= 20, tostring(m.prog.kill20))
+pd.jade = 0
+local mc = P.claimMission(pd, "kill20")
+check("v5.missionClaim", mc.ok and pd.jade == 60, tostring(pd.jade))
+local mc2 = P.claimMission(pd, "kill20")
+check("v5.missionOnce", (not mc2.ok) and mc2.reason == "claimed", tostring(mc2.reason))
+check("v5.missionUnmet", P.claimMission(pd, "merge1").reason == "unmet", "")
+
+check("v5.setStage", P.setStage(pd, "nightmare") == true and Core.world.stage == "nightmare" and pd.stage == "nightmare", "")
+check("v5.setStageBad", P.setStage(pd, "nope") == false, "")
+check("v5.speedOn", P.setSpeed(pd, true) == true and Core.world.speed == 2, tostring(Core.world.speed))
+check("v5.speedOff", P.setSpeed(pd, false) == true and Core.world.speed == 1, tostring(Core.world.speed))
+
+-- 4) 덱 소환: 카드 배율(황금 포함)이 실제 유닛에 적용되고 공용 표는 오염되지 않는다
+local spawned = {}
+Core.hooks.spawnUnit = function(kind, x, z, home, owner)
+  local u = { kind = kind, x = x, z = z, hp = 90, maxHp = 90,
+    t = { atk = 10, rng = 4, spd = 9, cd = 1 }, dead = false, home = home }
+  table.insert(spawned, u)
+  return u
+end
+pd.deck = { "h_militia", "h_spear" }
+local n = P.spawnDeck(player)
+check("v5.spawnDeck", n == 2 and #spawned == 2, tostring(n))
+check("v5.spawnDeckMul", math.abs(spawned[1].maxHp - 90 * 1.10) < 0.01 and math.abs(spawned[1].t.atk - 11.0) < 0.01,
+  tostring(spawned[1].maxHp) .. "/" .. tostring(spawned[1].t.atk))
+check("v5.spawnDeckGolden", math.abs(spawned[2].maxHp - 90 * 1.22 * 1.6) <= 1, tostring(spawned[2].maxHp))
+check("v5.sharedUnitsSafe", Shared.UNITS.uibyeong.atk == 11, tostring(Shared.UNITS.uibyeong.atk))
+
+-- 5) 소환이 영구 카드를 지급하고 빈 덱 칸에 자동 장착한다
+local M = Core.monetize
+pd.cards = {}
+pd.deck = {}
+pd.jade = 500
+local oldRandom = math.random
+math.random = function(a, b) if a and b then return a end return 0.99 end   -- 일반 등급
+M.rollSummons(player, pd, 1)
+math.random = oldRandom
+local count = 0
+for _ in pairs(pd.cards) do count = count + 1 end
+check("v5.gachaCard", count == 1 and #pd.deck == 1, tostring(count) .. "/" .. tostring(#pd.deck))
+
+-- 6) payload 는 덱 · 카드 · 임무 · 스테이지를 모두 담는다
+pd.deck = { "h_militia" }
+local pay = P.payload(pd)
+check("v5.payload", pay.kind == "progress" and #pay.deck == 1 and #pay.cards >= 1
+  and pay.stage == "nightmare" and pay.missions.prog.kill20 >= 20, pay.stage)
 
 return res
 """
@@ -448,6 +555,7 @@ def main():
     core_src = open(os.path.join(ROOT, "ServerScriptService/PalaceCore.lua"), encoding="utf-8").read()
     merge_src = open(os.path.join(ROOT, "ServerScriptService/07_UnitMerge.server.lua"), encoding="utf-8").read()
     money_src = open(os.path.join(ROOT, "ServerScriptService/08_Monetization.server.lua"), encoding="utf-8").read()
+    prog_src = open(os.path.join(ROOT, "ServerScriptService/09_Progression.server.lua"), encoding="utf-8").read()
 
     # require 스텁: PalaceShared / PalaceCore 를 돌려준다
     lua.execute("""
@@ -499,6 +607,19 @@ def main():
         print("FAIL 08_Monetization does not load:", exc)
         return 1
 
+    # 09: 덱 · 코드 · 임무 · 스테이지 · 배속
+    prog_body = prog_src.replace(
+        'local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))',
+        'local Shared = require("Shared")').replace(
+        'local Core = require(script.Parent:WaitForChild("PalaceCore"))',
+        'local Core = require("Core")')
+    try:
+        lua.execute("(function()\n" + prog_body + "\nend)();")
+    except LuaError as exc:
+        print("FAIL 09_Progression does not load:", exc)
+        return 1
+
+    progress = lua.execute(PROGRESS_TEST)
     extra = lua.execute(CORE_TEST)
     i18n = lua.execute(I18N_TEST)
     monetize = lua.execute(MONETIZE_TEST)
@@ -508,7 +629,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, extra, monetize, results):
+    for block in (i18n, progress, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

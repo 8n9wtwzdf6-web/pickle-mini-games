@@ -100,6 +100,66 @@ local function newModel(name, parent)
 	return m
 end
 
+-- ---------------------------------------------------------------- V5 절차적 리그 (걷기 · 공격 스윙)
+-- 모델을 만들 때 다리·팔의 기준 CFrame 을 적어 두고, 갱신 루프에서 관절을 돌린다.
+-- 모델은 PivotTo 로 이동하므로 "모델 피벗 × 기준 CFrame × 관절 회전" 으로 계산한다.
+local rigs = setmetatable({}, { __mode = "k" })
+
+local function registerRig(model)
+	local set = { rest = {} }
+	for _, name in ipairs({ "LegL", "LegR", "ArmL", "ArmR" }) do
+		local part = model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			set.rest[part] = part.CFrame
+			set[name:lower()] = part
+		end
+	end
+	rigs[model] = set
+end
+
+local function poseRig(model, phase, moving, swing)
+	local set = rigs[model]
+	if not set then return end
+	local pivot = model:GetPivot()
+	local amp = moving and 0.55 or 0.06
+	local s = math.sin(phase)
+	local function joint(part, ang)
+		local rest = part and set.rest[part]
+		if not rest then return end
+		local h = part.Size.Y * 0.5
+		part.CFrame = pivot * rest * CFrame.new(0, h, 0) * CFrame.Angles(ang, 0, 0) * CFrame.new(0, -h, 0)
+	end
+	joint(set.legl, s * amp)
+	joint(set.legr, -s * amp)
+	joint(set.arml, -s * amp * 0.7)
+	local armAng = s * amp * 0.7
+	if swing and swing > 0 then
+		armAng = -1.45 * math.sin(math.pi * math.clamp(1 - swing / 0.3, 0, 1))
+	end
+	joint(set.armr, armAng)
+end
+
+local rigAcc, rigPhase = 0, 0
+local function updateRigs(dt)
+	rigAcc = rigAcc + dt
+	if rigAcc < 0.1 then return end
+	local step = rigAcc
+	rigAcc = 0
+	rigPhase = rigPhase + step * 9
+	for _, u in ipairs(Core.units) do
+		if not u.dead and u.model then
+			if u.swing and u.swing > 0 then u.swing = math.max(0, u.swing - step) end
+			poseRig(u.model, rigPhase + (u.bob or 0) * 0.5, u.moving == true, u.swing or 0)
+		end
+	end
+	for _, e in ipairs(Core.enemies) do
+		if not e.dead and e.model then
+			if e.swing and e.swing > 0 then e.swing = math.max(0, e.swing - step) end
+			poseRig(e.model, rigPhase + (e.bob or 0) * 0.5, e.moving == true, e.swing or 0)
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- 건물 모델
 local function buildStructure(btype, lv)
 	local b = Shared.BUILDINGS[btype]
@@ -231,6 +291,14 @@ local function buildUnitModel(kind)
 	P(model, "Body", 2.9, 3.0, 1.7, 0, 3.6, 0, robe, {})
 	P(model, "Belt", 3.0, 0.5, 1.8, 0, 2.2, 0, trim, {})
 	P(model, "Collar", 2.4, 0.4, 1.4, 0, 5.2, 0, trim, {})
+	-- V5: 견갑 · 흉갑 · 등깃발로 실루엣 강화
+	P(model, "PauldronL", 1.3, 0.5, 1.6, -2.0, 4.9, 0, trim, {})
+	P(model, "PauldronR", 1.3, 0.5, 1.6, 2.0, 4.9, 0, trim, {})
+	P(model, "ChestPlate", 2.5, 0.7, 0.3, 0, 4.4, 0.85, trim, { mat = Enum.Material.Metal })
+	if kind == "geumwi" or kind == "changbyeong" then
+		P(model, "BannerPole", 0.16, 8.4, 0.16, -0.9, 4.6, -1.4, COL.woodDark, {})
+		P(model, "Banner", 0.08, 2.2, 1.8, -0.9, 8.0, -2.3, trim, {})
+	end
 	-- 팔
 	P(model, "ArmL", 0.9, 2.2, 1.0, -1.9, 3.7, 0, dark, {})
 	P(model, "ArmR", 0.9, 2.2, 1.0, 1.9, 3.7, 0, dark, {})
@@ -264,6 +332,7 @@ local function buildUnitModel(kind)
 		P(model, "Gun", 0.5, 0.6, 3.6, 2.1, 3.9, 1.4, COL.woodDark, { mat = Enum.Material.Metal })
 		P(model, "GunBarrel", 0.3, 0.3, 2.6, 2.1, 4.1, 3.2, COL.stoneDark, { mat = Enum.Material.Metal })
 	end
+	registerRig(model)
 	return model
 end
 
@@ -373,6 +442,7 @@ local function buildEnemyModel(kind, s)
 			mist(head, glow, 13, 3.5)
 		end
 	end
+	registerRig(model)
 	return model
 end
 
@@ -1151,6 +1221,7 @@ local function damageEnemy(e, dmg, owner, crit)
 			pd.kills = pd.kills + 1
 		end
 		Core.world.kills = Core.world.kills + 1
+		Core.progress.bump("kill20", 1)
 		burst(e.x, 2.4 * (e.scale or 1), e.z, COL.gold, e.kind == "boss" and 26 or 10, e.kind == "boss" and 10 or 5)
 		-- 분열 귀신: 소형 2기로 갈라진다
 		if e.t.splits and spawnEnemy then
@@ -1253,8 +1324,10 @@ function spawnEnemy(kind, routeIdx, summoner, offset)
 	local t = Shared.ENEMIES[kind]
 	local route = Shared.ROUTES[routeIdx] or Shared.ROUTES[1]
 	local spawnPt = Shared.SPAWNS[routeIdx] or Shared.SPAWNS[1]
-	local waveFactor = 1 + math.max(0, Core.world.wave - 1) * 0.16
-	local atkFactor = 1 + math.max(0, Core.world.wave - 1) * 0.10
+	-- V5: 스테이지/난이도 배수를 적 체력·공격력에 곱한다
+	local stageId = Core.world.stage or "normal"
+	local waveFactor = (1 + math.max(0, Core.world.wave - 1) * 0.16) * Shared.stageMul(stageId, "hp")
+	local atkFactor = (1 + math.max(0, Core.world.wave - 1) * 0.10) * Shared.stageMul(stageId, "atk")
 	local scale = t.scale or 1
 	local model = buildEnemyModel(kind, scale)
 	local e = {
@@ -1484,6 +1557,15 @@ local function startWave(player)
 	Core.world.spawnT = 0.5
 	Core.world.countdown = 0
 	local wave = Core.world.wave
+	-- V5: 임무 진행 · 장착 덱 소환
+	Core.progress.reach("wave3", wave)
+	if Core.hooks.spawnDeck then
+		local sp = player
+		if not sp then
+			for _, p in ipairs(Players:GetPlayers()) do sp = p; break end
+		end
+		Core.hooks.spawnDeck(sp)
+	end
 	resetBarricades(wave >= 4)
 	local warning = wave <= CFG.FRONT_WAVES and "정문 한 곳에 역병 좀비 집중"
 		or (wave < 5 and "동문 · 서문 · 북문까지 4방위 동시 습격!")
@@ -1589,9 +1671,15 @@ local function updateWave(dt)
 				w.waveOn = false
 				w.cleared = w.cleared + 1
 				local rm, re = Shared.waveReward(w.wave)
+				-- V5: 스테이지 보상 배수 · 스테이지별 최고 웨이브 기록
+				local goldMul = Shared.stageMul(Core.world.stage or "normal", "gold")
+				rm, re = math.floor(rm * goldMul), math.floor(re * goldMul)
 				for _, player in ipairs(Players:GetPlayers()) do
 					local pd = Core.getData(player)
 					if pd then
+						pd.bestStage = pd.bestStage or {}
+						local sid = pd.stage or "normal"
+						if (pd.bestStage[sid] or 0) < w.wave then pd.bestStage[sid] = w.wave end
 						Core.addMoney(pd, rm)
 						Core.addExp(pd, re)
 						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. rm .. "냥 · +" .. re .. "EXP", "gold")
@@ -1606,6 +1694,8 @@ local function updateWave(dt)
 		end
 	else
 		if w.wave > 0 or w.retry then
+			-- V5: 자동 웨이브 — 클리어 후 22초 대기를 0.4초로 줄인다
+			if w.autoSkip and w.countdown > 0.4 then w.countdown = 0.4 end
 			w.countdown = w.countdown - dt
 			if w.countdown <= 0 then
 				w.countdown = 0
@@ -1733,6 +1823,7 @@ local function updateUnits(dt)
 			table.remove(Core.units, i)
 		else
 			local t = u.t
+			local ox, oz = u.x, u.z
 			local hpd = u.owner and Core.playerData[u.owner]
 			local haste = (hpd and (hpd.haste or 0) > 0) and 1.7 or 1
 			u.cd = u.cd - dt * haste
@@ -1761,6 +1852,7 @@ local function updateUnits(dt)
 					yaw = math.atan2(dx, dz)
 				elseif u.cd <= 0 then
 					u.cd = t.cd
+					u.swing = 0.3
 					local mul = Core.atkBuffMul(u.owner)
 					local crit = math.random() < CFG.CRIT_CHANCE
 					local dmg = t.atk * mul * (crit and CFG.CRIT_MULT or 1)
@@ -1790,6 +1882,7 @@ local function updateUnits(dt)
 			u.yaw = yaw
 			local airborne = u.pushT and math.sin(math.pi * u.pushT / 0.42) * 2.4 or 0
 			local bob = math.abs(math.sin(u.bob)) * 0.12 + airborne
+			u.moving = (math.abs(u.x - ox) + math.abs(u.z - oz)) > 0.02
 			u.model:PivotTo(CFrame.new(u.x, bob, u.z) * CFrame.Angles(0, yaw, 0))
 			if u.model then
 				local bar = u.model:FindFirstChild("HealthBar")
@@ -1878,6 +1971,7 @@ local function updateEnemies(dt)
 				if e.cd <= 0 then
 					shoveBarricade(e, b)
 					e.cd = t.cd
+					e.swing = 0.3
 				end
 			elseif tu then
 				local dx, dz = tu.x - e.x, tu.z - e.z
@@ -1890,6 +1984,7 @@ local function updateEnemies(dt)
 					e.z += dz / d * step
 				elseif e.cd <= 0 then
 					e.cd = t.cd
+					e.swing = 0.3
 					if t.range then
 						fireProjectile(e.x, e.y + 6, e.z, tu, e.atk, 0, t.glow, nil, "poison")
 					elseif e.kind == "bull" then
@@ -1922,12 +2017,14 @@ local function updateEnemies(dt)
 				e.rp = #e.route
 			elseif e.cd <= 0 then
 				e.cd = t.cd
+				e.swing = 0.3
 				damageThrone(e.atk)
 				burst(Shared.THRONE.x, Shared.THRONE.y + 4, Shared.THRONE.z, Color3.fromRGB(255, 90, 60), 6, 4)
 				if not w.waveOn then return end -- Failure removed the enemies and their models.
 			end
 
 			e.y += (targetY - e.y) * math.min(1, dt * 6)
+			e.moving = (math.abs(e.x - ox) + math.abs(e.z - oz)) > 0.02
 			local bob = t.hover and 0 or math.abs(math.sin(e.bob)) * 0.13
 			if e.model and not e.dead and (e.x ~= ox or e.z ~= oz or e.visualY ~= e.y + bob or e.visualYaw ~= e.yaw) then
 				e.visualY, e.visualYaw = e.y + bob, e.yaw
@@ -2059,26 +2156,29 @@ RunService.Heartbeat:Connect(function(dt)
 	if not dt or dt <= 0 then return end
 	if dt > 0.35 then dt = 0.35 end
 	Core.world.elapsed = Core.world.elapsed + dt
+	-- V5: 전투 2배속 — 게임 진행에 쓰는 시간만 배속한다 (동기화·경과 시간은 실제 시간)
+	local gdt = dt * (Core.world.speed or 1)
 
 	for _, pd in pairs(Core.playerData) do
-		if pd.skillCd > 0 then pd.skillCd = math.max(0, pd.skillCd - dt) end
-		if pd.gatherCd > 0 then pd.gatherCd = math.max(0, pd.gatherCd - dt) end
-		if pd.gatherBuff > 0 then pd.gatherBuff = math.max(0, pd.gatherBuff - dt) end
-		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - dt) end
-		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - dt) end
-		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - dt) end
+		if pd.skillCd > 0 then pd.skillCd = math.max(0, pd.skillCd - gdt) end
+		if pd.gatherCd > 0 then pd.gatherCd = math.max(0, pd.gatherCd - gdt) end
+		if pd.gatherBuff > 0 then pd.gatherBuff = math.max(0, pd.gatherBuff - gdt) end
+		if pd.atkBuff > 0 then pd.atkBuff = math.max(0, pd.atkBuff - gdt) end
+		if pd.vip > 0 then pd.vip = math.max(0, pd.vip - gdt) end
+		if (pd.haste or 0) > 0 then pd.haste = math.max(0, pd.haste - gdt) end
 	end
 
-	updateBuildings(dt)
-	updateWave(dt)
-	updateUnits(dt)
-	updateEnemies(dt)
-	updateProjectiles(dt)
-	updateZones(dt)
-	updateBarricades(dt)
-	updateEffects(dt)
-	updateOrbs(dt)
-	reviveNodes(dt)
+	updateRigs(gdt)
+	updateBuildings(gdt)
+	updateWave(gdt)
+	updateUnits(gdt)
+	updateEnemies(gdt)
+	updateProjectiles(gdt)
+	updateZones(gdt)
+	updateBarricades(gdt)
+	updateEffects(gdt)
+	updateOrbs(gdt)
+	reviveNodes(gdt)
 
 	syncAcc = syncAcc + dt
 	if syncAcc >= CFG.SYNC_INTERVAL then

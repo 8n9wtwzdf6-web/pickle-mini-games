@@ -893,4 +893,152 @@ function Shared.tr(lang, text)
 	return s
 end
 
+-- ================================================================ V5 : 영구 유닛 도감 · 덱 4칸 · 코드 · 일일 임무 · 스테이지
+-- 사파리판(palace-world/index.html)의 HEROES / CODES / MISSIONS / STAGES 와 같은 표를 쓴다.
+Shared.VERSION = "5.0"
+Shared.DECK_SLOTS = 4
+Shared.REMOTES.PROGRESS = "PalaceProgress"   -- 클라이언트 ↔ 09_Progression (덱 · 코드 · 임무 · 스테이지 · 2배속)
+
+-- 전투 2배속 게임패스 (id = 0 → Studio 테스트 모드에서 무료)
+Shared.GAMEPASSES.GameSpeed2x = {
+	id = 0, icon = "⏩", name = "전투 2배속", nameEn = "Battle 2x Speed",
+	desc = "전투 속도 2배 (영구)", descEn = "2x battle speed (permanent)",
+}
+Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon", "GameSpeed2x" }
+
+-- ---------------------------------------------------------------- 영웅 카드 (영구 수집)
+Shared.HEROES = {
+	{ id = "h_militia", tier = "common", unitKind = "uibyeong", icon = "🛡️", mul = 1.10, ko = "정문 의병장", en = "Gate Militia Captain" },
+	{ id = "h_archer", tier = "common", unitKind = "gungsu", icon = "🏹", mul = 1.10, ko = "성곽 궁수", en = "Rampart Archer" },
+	{ id = "h_drummer", tier = "common", unitKind = "uibyeong", icon = "🥁", mul = 1.18, ko = "북문 북수", en = "North Gate Drummer" },
+	{ id = "h_spear", tier = "rare", unitKind = "changbyeong", icon = "⚔️", mul = 1.22, ko = "금군 창병", en = "Guard Spearman" },
+	{ id = "h_shaman", tier = "rare", unitKind = "bolt", icon = "⚡", mul = 1.20, ko = "번개 무당", en = "Storm Shaman" },
+	{ id = "h_ranger", tier = "rare", unitKind = "gungsu", icon = "🎯", mul = 1.30, ko = "백발 신궁", en = "Deadeye Ranger" },
+	{ id = "h_gunner", tier = "epic", unitKind = "posu", icon = "💥", mul = 1.35, ko = "화포 포수", en = "Cannon Gunner" },
+	{ id = "h_hwacha", tier = "epic", unitKind = "hwacha", icon = "🔥", mul = 1.30, ko = "화차 장인", en = "Hwacha Master" },
+	{ id = "h_guard", tier = "epic", unitKind = "geumwi", icon = "🛡️", mul = 1.35, ko = "금위군 대장", en = "Royal Guard Captain" },
+	{ id = "h_dragon", tier = "legendary", unitKind = "geumwi", icon = "🐉", mul = 1.75, ko = "금룡 장군", en = "Golden Dragon General" },
+	{ id = "h_thunder", tier = "legendary", unitKind = "bolt", icon = "🌩️", mul = 1.70, ko = "천벌 무당", en = "Heaven's Wrath Shaman" },
+	{ id = "h_goldhwacha", tier = "legendary", unitKind = "hwacha", icon = "👑", mul = 1.65, ko = "황금 화차", en = "Golden Hwacha" },
+}
+Shared.HERO_BY_ID = {}
+for _, h in ipairs(Shared.HEROES) do Shared.HERO_BY_ID[h.id] = h end
+
+function Shared.heroPoolOf(tier)
+	local out = {}
+	for _, h in ipairs(Shared.HEROES) do
+		if h.tier == tier then out[#out + 1] = h end
+	end
+	return out
+end
+
+function Shared.heroName(id, lang)
+	local h = Shared.HERO_BY_ID[id]
+	if not h then return tostring(id) end
+	return (lang == "en" and h.en) or h.ko
+end
+
+-- 황금 변이는 능력치 1.6배
+function Shared.heroMul(id, golden)
+	local h = Shared.HERO_BY_ID[id]
+	if not h then return 1 end
+	return h.mul * (golden and 1.6 or 1)
+end
+
+-- ---------------------------------------------------------------- 프로모션 코드
+Shared.CODES = {
+	WELCOME = { jade = 100, gold = 500, ko = "환영의 옥패", en = "Welcome Jade" },
+	PALACE2026 = { jade = 200, gold = 1000, ko = "궁궐 2026", en = "Palace 2026" },
+	KING = { jade = 300, gold = 2000, ko = "왕의 하사품", en = "King's Gift" },
+}
+Shared.CODE_ORDER = { "WELCOME", "PALACE2026", "KING" }
+
+-- 사용 이력을 받아 코드를 판정한다 (저장은 호출한 쪽이 한다) — 순수 함수라 테스트하기 쉽다
+function Shared.redeemCode(usedCodes, raw)
+	local code = tostring(raw or ""):gsub("%s+", ""):upper()
+	if code == "" then return { ok = false, reason = "empty" } end
+	local entry = Shared.CODES[code]
+	if not entry then return { ok = false, reason = "invalid" } end
+	usedCodes = usedCodes or {}
+	if usedCodes[code] then return { ok = false, reason = "used", code = code } end
+	usedCodes[code] = true
+	return { ok = true, code = code, jade = entry.jade, gold = entry.gold }
+end
+
+-- ---------------------------------------------------------------- 일일 임무
+Shared.MISSIONS = {
+	{ id = "kill20", goal = 20, jade = 60, icon = "☠️", ko = "좀비 20기 처치", en = "Slay 20 foes" },
+	{ id = "wave3", goal = 3, jade = 80, icon = "🌊", ko = "웨이브 3 도달", en = "Reach wave 3" },
+	{ id = "merge1", goal = 1, jade = 50, icon = "✨", ko = "유닛 합성 1회", en = "Merge 1 unit" },
+}
+Shared.MISSION_BY_ID = {}
+for _, m in ipairs(Shared.MISSIONS) do Shared.MISSION_BY_ID[m.id] = m end
+
+-- ---------------------------------------------------------------- 스테이지 · 난이도
+Shared.STAGES = {
+	normal = { icon = "⚔️", hp = 1.0, atk = 1.0, gold = 1.0, ko = "보통", en = "Normal",
+		descKo = "표준 난이도 · 보상 x1.0", descEn = "Standard · rewards x1.0" },
+	hard = { icon = "🔥", hp = 1.6, atk = 1.35, gold = 1.6, ko = "어려움", en = "Hard",
+		descKo = "적 체력 x1.6 · 보상 x1.6", descEn = "Foe HP x1.6 · rewards x1.6" },
+	nightmare = { icon = "💀", hp = 2.4, atk = 1.8, gold = 2.4, ko = "악몽", en = "Nightmare",
+		descKo = "적 체력 x2.4 · 보상 x2.4", descEn = "Foe HP x2.4 · rewards x2.4" },
+	infinite = { icon = "♾️", hp = 3.2, atk = 2.3, gold = 3.2, ko = "무한", en = "Infinite",
+		descKo = "무한 웨이브 · 보상 x3.2", descEn = "Endless waves · rewards x3.2" },
+}
+Shared.STAGE_ORDER = { "normal", "hard", "nightmare", "infinite" }
+
+function Shared.stageMul(id, field)
+	local st = Shared.STAGES[id] or Shared.STAGES.normal
+	return st[field] or 1
+end
+
+-- 전투 2배속: 게임패스 보유 또는 Studio 테스트 패스가 켜져 있으면 2
+function Shared.speedMul(passes)
+	if passes and (passes.GameSpeed2x or passes.Speed2x) then return 2 end
+	return 1
+end
+
+function Shared.todayKey(now)
+	local t = os.date("*t", now or os.time())
+	return string.format("%04d-%02d-%02d", t.year, t.month, t.day)
+end
+
+-- ---------------------------------------------------------------- V5 HUD 문구
+kv("hud.speed", "2배속", "2x")
+kv("hud.auto", "자동", "Auto")
+kv("lobby.title", "궁궐 로비", "Palace Lobby")
+kv("lobby.tabStage", "스테이지", "Stage")
+kv("lobby.tabDeck", "덱", "Deck")
+kv("lobby.tabMission", "임무", "Missions")
+kv("lobby.tabCode", "코드", "Codes")
+kv("lobby.sub", "난이도를 고르고 덱을 정비한 뒤 웨이브를 시작하세요", "Pick a stage, tune your deck, then start the wave")
+kv("lobby.best", "최고 웨이브 %d", "best wave %d")
+kv("lobby.pick", "선택", "Pick")
+kv("lobby.selected", "선택됨", "Selected")
+kv("lobby.deckSlots", "출전 덱 %d/%d", "Battle deck %d/%d")
+kv("lobby.summonDeck", "덱 소환", "Summon deck")
+kv("deck.empty", "카드가 없습니다 — 옥패 소환에서 영웅 카드를 뽑으세요", "No cards yet — pull hero cards in Jade Summon")
+kv("deck.equip", "장착", "Equip")
+kv("deck.unequip", "해제", "Unequip")
+kv("deck.owned", "보유 %d장", "owned %d")
+kv("deck.stat", "공격·체력 x%.2f", "ATK & HP x%.2f")
+kv("deck.full", "덱이 가득 찼습니다 (4칸)", "Deck is full (4 slots)")
+kv("mission.claim", "받기", "Claim")
+kv("mission.claimed", "완료", "Claimed")
+kv("mission.unmet", "미달성", "Not yet")
+kv("mission.progress", "%d / %d · 옥패 %d", "%d / %d · %d jade")
+kv("mission.reset", "%s 초기화", "resets %s")
+kv("code.placeholder", "코드를 입력하세요", "Enter a code")
+kv("code.redeem", "사용", "Redeem")
+kv("code.ok", "코드 사용! 옥패 +%d · 금전 +%d", "Code redeemed! Jade +%d · Gold +%d")
+kv("code.used", "이미 사용한 코드입니다", "Code already used")
+kv("code.invalid", "알 수 없는 코드입니다", "Unknown code")
+kv("code.empty", "코드를 입력하세요", "Enter a code")
+kv("code.list", "사용 가능한 코드: WELCOME · PALACE2026 · KING", "Available codes: WELCOME · PALACE2026 · KING")
+kv("code.gain", "옥패 %d · 금전 %d", "Jade %d · Gold %d")
+kv("speed.on", "전투 2배속 켜짐", "Battle 2x speed ON")
+kv("speed.off", "보통 속도", "Normal speed")
+kv("auto.on", "웨이브 자동 시작", "Auto wave ON")
+kv("auto.off", "웨이브 수동", "Auto wave OFF")
+
 return Shared

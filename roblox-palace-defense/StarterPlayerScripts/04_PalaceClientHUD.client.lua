@@ -822,6 +822,8 @@ end
 function closeModal()
 	modal.Visible = false
 	padInfo = nil
+	local duel = root:FindFirstChild("ArenaDuel")
+	if duel then duel.Visible = false end
 end
 
 function openPadModal(info)
@@ -1352,6 +1354,8 @@ function openLobbyModal(tab)
 	padInfo = nil
 	lobbyTab = tab or "stage"
 	modal.Visible = true
+	local duel = root:FindFirstChild("ArenaDuel")
+	if duel and tab ~= "arena" then duel.Visible = false end
 	renderLobbyModal()
 	PROG:FireServer("Info")
 	if lobbyTab == "arena" then ARENA:FireServer("Info") end

@@ -91,7 +91,7 @@ local function rivalOpponent(rival)
 	local power = Shared.arenaRivalPower(rival)
 	return {
 		kind = "rival", key = "rival:" .. rival.id, name = rival.ko, nameEn = rival.en,
-		power = power, points = 0, wins = 0, losses = 0, rank = rival.rank,
+		power = power, points = rival.points or 0, wins = 0, losses = 0, rank = rival.rank,
 		deck = rival.deck, gear = rival.gear,
 		titleKo = rival.titleKo, titleEn = rival.titleEn, icon = rival.icon,
 		tauntKo = rival.tauntKo, tauntEn = rival.tauntEn,

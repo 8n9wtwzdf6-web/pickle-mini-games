@@ -1698,7 +1698,7 @@ kv("arena.title", "1v1 결투장", "1v1 Arena")
 kv("arena.sub", "전투력으로 상대를 고르고 1대1 대결을 벌이세요", "Pick a rival by combat power and fight a 1v1 duel")
 kv("arena.power", "전투력 %d", "Combat Power %d")
 kv("arena.tier", "%s · %d점", "%s · %d pts")
-kv("arena.next", "다음 %s까지 %d점", "%d pts to %s")
+kv("arena.next", "다음 %s까지 %d점", "%s · %d pts to go")
 kv("arena.maxTier", "최고 등급 달성", "Top tier reached")
 kv("arena.record", "%d승 %d패", "%dW %dL")
 kv("arena.opponents", "도전 상대", "CHALLENGERS")
@@ -6917,7 +6917,7 @@ local function rivalOpponent(rival)
 	local power = Shared.arenaRivalPower(rival)
 	return {
 		kind = "rival", key = "rival:" .. rival.id, name = rival.ko, nameEn = rival.en,
-		power = power, points = 0, wins = 0, losses = 0, rank = rival.rank,
+		power = power, points = rival.points or 0, wins = 0, losses = 0, rank = rival.rank,
 		deck = rival.deck, gear = rival.gear,
 		titleKo = rival.titleKo, titleEn = rival.titleEn, icon = rival.icon,
 		tauntKo = rival.tauntKo, tauntEn = rival.tauntEn,
@@ -8086,6 +8086,8 @@ end
 function closeModal()
 	modal.Visible = false
 	padInfo = nil
+	local duel = root:FindFirstChild("ArenaDuel")
+	if duel then duel.Visible = false end
 end
 
 function openPadModal(info)
@@ -8616,6 +8618,8 @@ function openLobbyModal(tab)
 	padInfo = nil
 	lobbyTab = tab or "stage"
 	modal.Visible = true
+	local duel = root:FindFirstChild("ArenaDuel")
+	if duel and tab ~= "arena" then duel.Visible = false end
 	renderLobbyModal()
 	PROG:FireServer("Info")
 	if lobbyTab == "arena" then ARENA:FireServer("Info") end

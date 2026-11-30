@@ -747,6 +747,11 @@ local pay = A.payload(player, pd, ops)
 check("v7.payload", pay.kind == "arena" and pay.power == expectPower and #pay.opponents == 3
   and pay.tierKo == "훈련병" and pay.tierEn == "Trainee" and pay.winMin == 25 and pay.winMax == 35,
   pay.tierKo)
+local tierOk = true
+for _, op in ipairs(pay.opponents) do
+  if op.tierIndex ~= Shared.arenaTierIndex(op.points or 0) then tierOk = false end
+end
+check("v7.rivalTier", tierOk and pay.opponents[1].points == 0, tostring(pay.opponents[1].points))
 local p2 = { UserId = 9501, Name = "Live2" }
 table.insert(players, p2)
 local pd2 = Core.getData(p2)

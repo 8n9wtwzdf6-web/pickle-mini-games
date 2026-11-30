@@ -1938,53 +1938,7 @@ local function updateEnemies(dt)
 	end
 end
 
--- ---------------------------------------------------------------- 상점 (모의 결제)
--- 실제 판매를 붙일 때는 productId 에 로블록스 DevProduct ID를 넣고
--- MarketplaceService:PromptProductPurchase 로 바꾸면 된다. 지금은 0 = 모의.
-local SHOP_ITEMS = {
-	{ id = "vip", name = "금전·경험치 2배 (5분)", desc = "VIP 300초", productId = 0 },
-	{ id = "rank", name = "즉시 신분 승급", desc = "다음 신분으로 바로", productId = 0 },
-	{ id = "hwacha", name = "황금 화차 소환", desc = "화차 1대 즉시 소환", productId = 0 },
-	{ id = "judgment", name = "천벌 부적", desc = "현재 적 전체 400 피해", productId = 0 },
-}
-
-local function shopList()
-	local out = {}
-	for _, item in ipairs(SHOP_ITEMS) do
-		out[#out + 1] = { id = item.id, name = item.name, desc = item.desc, productId = item.productId }
-	end
-	return out
-end
-
-local function applyShop(player, itemId)
-	local pd = Core.getData(player)
-	if not pd then return false end
-	if itemId == "vip" then
-		pd.vip = 300
-		Core.notify(player, "VIP 모의 구매 — 5분간 금전·경험치 2배", "gold")
-	elseif itemId == "rank" then
-		if pd.rank >= Shared.MAX_RANK - 1 then
-			Core.notify(player, "이미 왕입니다", "warn")
-			return false
-		end
-		pd.rank = pd.rank + 1
-		if Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
-		Core.notify(player, "즉시 승급 → " .. Shared.rankName(pd.rank), "gold")
-	elseif itemId == "hwacha" then
-		local pos = Core.charPosition(player)
-		if pos then
-			spawnUnit("hwacha", pos.X + 5, pos.Z + 5, { x = pos.X + 5, z = pos.Z + 5 }, player)
-		end
-		Core.notify(player, "황금 화차 소환!", "gold")
-	elseif itemId == "judgment" then
-		local n = damageAllEnemies(400, player)
-		Core.notify(player, "천벌 부적 — 적 " .. n .. "기 타격", "gold")
-	else
-		return false
-	end
-	Core.syncPlayer(player)
-	return true
-end
+-- 상점 · 옥패 소환은 08_Monetization 이 PalaceShared.DEV_PRODUCTS / GAMEPASSES 로 담당한다.
 
 -- ---------------------------------------------------------------- 원격 액션
 local ACTION = Core.getRemote(Shared.REMOTES.ACTION)
@@ -2050,14 +2004,11 @@ ACTION.OnServerEvent:Connect(function(player, action, arg1, arg2)
 		Core.hooks.rankUp(player)
 	elseif action == "Skill" then
 		Core.hooks.useSkill(player)
-	elseif action == "Shop" then
-		applyShop(player, tostring(arg1))
 	elseif action == "Menu" then
 		local nearPad = Core.nearestEmptyPad(player)
 		Core.getRemote(Shared.REMOTES.SYNC):FireClient(player, {
 			kind = "menu",
 			build = Core.buildMenu(player),
-			shop = shopList(),
 			nearPad = nearPad and nearPad.id or 0,
 			nearPadZone = nearPad and Shared.ZONE_NAME[nearPad.zone] or "",
 		})
@@ -2068,7 +2019,7 @@ end)
 local function onPlayerAdded(player)
 	local pd = Core.getData(player)
 	local post = Core.postFor(player)
-	Core.notify(player, "노비 " .. player.Name .. " 님, 궁궐을 지키세요! 금전 150냥·목재 16·석재 10으로 시작합니다", "gold")
+	Core.notify(player, "노비 " .. player.Name .. " 님, 궁궐을 지키세요! 금전 150냥·목재 16·석재 10·옥패 50으로 시작합니다", "gold")
 	if post then
 		Core.notify(player, "🤝 협동 자리: " .. post.name .. " 영지 — 4인이 정문 좌/우·동문·서문을 나눠 지킵니다", "info")
 	end

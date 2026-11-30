@@ -160,9 +160,13 @@ Shared.RANKS = {
 
 Shared.MAX_RANK = #Shared.RANKS
 
-function Shared.rankName(index)
+function Shared.rankName(index, lang)
 	local r = Shared.RANKS[index + 1]
-	return r and r.name or "?"
+	if not r then return "?" end
+	if lang == "en" and Shared.EN_EXTRA and Shared.EN_EXTRA.rank[index + 1] then
+		return Shared.EN_EXTRA.rank[index + 1]
+	end
+	return r.name
 end
 
 -- ---------------------------------------------------------------- 건물 6종
@@ -217,11 +221,11 @@ function Shared.canPay(data, cost)
 	return data.money >= cost.money and data.wood >= cost.wood and data.stone >= cost.stone
 end
 
-function Shared.costText(cost)
+function Shared.costText(cost, lang)
 	local parts = {}
-	if cost.money > 0 then parts[#parts + 1] = cost.money .. "냥" end
-	if cost.wood > 0 then parts[#parts + 1] = "목재 " .. cost.wood end
-	if cost.stone > 0 then parts[#parts + 1] = "석재 " .. cost.stone end
+	if cost.money > 0 then parts[#parts + 1] = (lang == "en") and (cost.money .. " Gold") or (cost.money .. "냥") end
+	if cost.wood > 0 then parts[#parts + 1] = (lang == "en") and ("Wood " .. cost.wood) or ("목재 " .. cost.wood) end
+	if cost.stone > 0 then parts[#parts + 1] = (lang == "en") and ("Stone " .. cost.stone) or ("석재 " .. cost.stone) end
 	return table.concat(parts, " · ")
 end
 
@@ -440,6 +444,498 @@ function Shared.waveReward(n)
 	return 70 + 28 * n, 90 + 50 * n
 end
 
+-- ================================================================ V4 : 옥패(제2화폐) · 수익화 · 다국어
+-- 이 한 곳만 고치면 서버(08_Monetization) · 클라이언트(04 HUD) · 사파리판이 같은 값을 본다.
+
+function Shared.pick(lang, ko, en)
+	if lang == "en" and en ~= nil then return en end
+	return ko
+end
+
+Shared.CFG.START_JADE = 50          -- 새로 입궁한 플레이어가 옥패 소환 1회를 체험하는 기본 옥패
+Shared.CFG.GACHA_COST1 = 50         -- 1회 소환
+Shared.CFG.GACHA_COST5 = 225        -- 5회 소환 (10% 할인)
+Shared.CFG.JADE_BOOT = 0            -- 옥패를 쓰고 난 뒤 남는 하한
+
+Shared.REMOTES.MONETIZE = "PalaceMonetize"   -- 클라이언트 ↔ 08_Monetization (상점 · 옥패 소환)
+
+-- ---------------------------------------------------------------- 게임패스 · 개발자 상품
+-- Creator Hub 에서 발행한 실제 ID 로 아래 id 만 바꾸면 된다. 0 = 아직 미발행 (Studio 테스트 모드)
+Shared.GAMEPASSES = {
+	DoubleSpeed = { id = 0, icon = "🏃", name = "질주 옥새", nameEn = "Swift Seal",
+		desc = "이동 속도 2배 (영구)", descEn = "2x walk speed (permanent)" },
+	VIPRoyal    = { id = 0, icon = "👑", name = "왕실 후원", nameEn = "Royal Patron",
+		desc = "금전·경험치 획득 +25% (영구)", descEn = "+25% gold & EXP (permanent)" },
+	LuckySummon = { id = 0, icon = "🍀", name = "행운의 옥패", nameEn = "Lucky Jade",
+		desc = "소환 천장 30회 · 전설 확률 1.5배", descEn = "Pity at 30 · 1.5x legendary rate" },
+}
+Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon" }
+
+Shared.DEV_PRODUCTS = {
+	Jade100      = { id = 0, icon = "💠", name = "옥패 100", nameEn = "100 Jade",
+		desc = "옥패 100개 (소환 2회)", descEn = "100 jade (2 summons)", jade = 100 },
+	Jade500      = { id = 0, icon = "💎", name = "옥패 550", nameEn = "550 Jade",
+		desc = "옥패 500 + 보너스 50", descEn = "500 jade + 50 bonus", jade = 550 },
+	ThroneRevive = { id = 0, icon = "🏯", name = "어좌 복원", nameEn = "Throne Restore",
+		desc = "어좌 HP 50% 회복 · 최대 HP +150", descEn = "Heal throne 50% · +150 max HP" },
+}
+Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive" }
+
+-- ---------------------------------------------------------------- 옥패 소환 (가챠)
+Shared.GACHA = {
+	PITY = 40,                        -- 40회 안에 전설 확정
+	PITY_LUCKY = 30,                  -- 행운의 옥패 보유 시 천장 30회
+	RATES = { legendary = 0.03, epic = 0.12, rare = 0.30 },   -- 나머지 = common
+	LEGEND_MUL_LUCKY = 1.5,           -- 전설 확률 배수
+	GOLDEN_CHANCE = 0.10,             -- 희귀 이상이 황금 변이로 터질 확률
+	TIERS = {
+		common = { ko = "일반", en = "Common" },
+		rare = { ko = "희귀", en = "Rare" },
+		epic = { ko = "영웅", en = "Epic" },
+		legendary = { ko = "전설", en = "Legendary" },
+	},
+	POOL = {
+		{ id = "coin120", tier = "common", icon = "💰", ko = "금전 +120냥", en = "+120 Gold", kind = "money", amount = 120 },
+		{ id = "wood30", tier = "common", icon = "🪵", ko = "목재 +30", en = "+30 Wood", kind = "wood", amount = 30 },
+		{ id = "stone24", tier = "common", icon = "🪨", ko = "석재 +24", en = "+24 Stone", kind = "stone", amount = 24 },
+		{ id = "militia2", tier = "common", icon = "🛡️", ko = "의병 2기 소환", en = "Summon 2 militia", kind = "unit", unitKind = "uibyeong", count = 2 },
+		{ id = "spear2", tier = "rare", icon = "⚔️", ko = "창병 2기 소환", en = "Summon 2 spearmen", kind = "unit", unitKind = "changbyeong", count = 2 },
+		{ id = "archer3", tier = "rare", icon = "🏹", ko = "궁수 3기 소환", en = "Summon 3 archers", kind = "unit", unitKind = "gungsu", count = 3 },
+		{ id = "coin420", tier = "rare", icon = "💰", ko = "금전 +420냥", en = "+420 Gold", kind = "money", amount = 420 },
+		{ id = "gather60", tier = "rare", icon = "🪓", ko = "채집 2배 60초", en = "2x gathering for 60s", kind = "buff", buff = "gather", dur = 60 },
+		{ id = "hwacha1", tier = "epic", icon = "🔥", ko = "황금 화차 1대", en = "1 Golden Hwacha", kind = "unit", unitKind = "hwacha", count = 1 },
+		{ id = "geumwi2", tier = "epic", icon = "👑", ko = "금위군 2기", en = "2 Royal Guards", kind = "unit", unitKind = "geumwi", count = 2 },
+		{ id = "coin1300", tier = "epic", icon = "💰", ko = "금전 +1,300냥", en = "+1,300 Gold", kind = "money", amount = 1300 },
+		{ id = "atk90", tier = "epic", icon = "💥", ko = "아군 공격력 +60% 90초", en = "Attack +60% for 90s", kind = "buff", buff = "atk", dur = 90 },
+		{ id = "storm700", tier = "legendary", icon = "🌩️", ko = "천벌 · 적 전체 700 피해", en = "Heaven's Wrath · 700 dmg to all foes", kind = "judgment", amount = 700 },
+		{ id = "royal3", tier = "legendary", icon = "🐉", ko = "금위군 3기 + 공격력 +80% 120초", en = "3 Royal Guards + Attack +80% for 120s", kind = "royal", count = 3, dur = 120 },
+		{ id = "coin3600", tier = "legendary", icon = "💎", ko = "금전 +3,600냥", en = "+3,600 Gold", kind = "money", amount = 3600 },
+		{ id = "jade60", tier = "legendary", icon = "💠", ko = "옥패 60개 환급", en = "60 Jade back", kind = "jade", amount = 60 },
+	},
+}
+
+function Shared.gachaCost(count)
+	if (tonumber(count) or 1) >= 5 then return Shared.CFG.GACHA_COST5 end
+	return Shared.CFG.GACHA_COST1
+end
+
+function Shared.gachaPityLimit(lucky)
+	return lucky and Shared.GACHA.PITY_LUCKY or Shared.GACHA.PITY
+end
+
+-- roll : 0 이상 1 미만 난수. pity : 지금까지 전설 없이 쌓인 소환 수.
+function Shared.gachaTier(roll, pity, limit, lucky)
+	pity = tonumber(pity) or 0
+	limit = tonumber(limit) or Shared.GACHA.PITY
+	if pity + 1 >= limit then return "legendary" end
+	local r = Shared.GACHA.RATES
+	local leg = r.legendary * (lucky and Shared.GACHA.LEGEND_MUL_LUCKY or 1)
+	roll = tonumber(roll) or 0
+	if roll < leg then return "legendary" end
+	if roll < leg + r.epic then return "epic" end
+	if roll < leg + r.epic + r.rare then return "rare" end
+	return "common"
+end
+
+function Shared.gachaPoolOf(tier)
+	local out = {}
+	for _, item in ipairs(Shared.GACHA.POOL) do
+		if item.tier == tier then out[#out + 1] = item end
+	end
+	return out
+end
+
+function Shared.gachaReward(id)
+	for _, item in ipairs(Shared.GACHA.POOL) do
+		if item.id == id then return item end
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------- 이름 (KO / EN)
+Shared.EN_NAME = {
+	zone = {
+		gate = "Gate · Gwanghwamun", plaza = "Great Plaza", pond = "Pond Pavilion",
+		hall = "Throne Hall", ridge = "Ridge Rampart",
+	},
+	building = {
+		jumak = "Tavern", sangjeom = "Guild Shop", smith = "Forge",
+		barrack = "Barracks", range = "Archery Range", tower = "Watchtower",
+	},
+	buildingDesc = {
+		jumak = "Auto-produces gold + EXP every second",
+		sangjeom = "Produces gold every second · supply bonus",
+		smith = "Allies +25% attack & defense (per level)",
+		barrack = "Auto-summons militia and spearmen",
+		range = "Summons archers, gunners and hwacha",
+		tower = "Auto-fires at approaching foes",
+	},
+	unit = {
+		uibyeong = "Militia", changbyeong = "Spearman", gungsu = "Archer", posu = "Gunner",
+		hwacha = "Hwacha", geumwi = "Royal Guard", bolt = "Storm Shaman",
+	},
+	enemy = {
+		zombie = "Plague Zombie", armor = "Armored Zombie", runner = "Dashing Wraith",
+		caster = "Miasma Shaman", wisp = "Wisp Fiend", bull = "Siege Ox King", boss = "Wraith Captain",
+		split = "Splitting Ghost", splitmini = "Split Shard", goblin = "Golden Goblin",
+	},
+	edict = {
+		blood = "Edict of Blood", gamble = "Edict of Gambling", interest = "Tavern Interest",
+		arsenal = "Armory Edict", bounty = "Bounty Edict",
+	},
+	post = { gateL = "Gate Left", gateR = "Gate Right", east = "East Gate", west = "West Gate" },
+}
+
+Shared.EN_EXTRA = {
+	rank = { "Slave", "Commoner", "Officer", "Minister", "King" },
+	randDesc = {
+		"12s double gold · EXP · gathering",
+		"Heal nearby allies 45 · gold scaled by buildings",
+		"Blue triple slash · 320 damage around you",
+		"Arrow storm · 15 explosive volleys",
+		"Golden dragon lightning · knockback · 3 guards · +60% attack 20s",
+	},
+	skillName = { "Grinding Gather", "Breath of the People", "Triple Moon Slash", "Hwacha Volley", "Golden Dragon Thunder" },
+}
+
+function Shared.zoneName(zoneId, lang)
+	if lang == "en" and Shared.EN_NAME.zone[zoneId] then return Shared.EN_NAME.zone[zoneId] end
+	return Shared.ZONE_NAME[zoneId] or zoneId
+end
+
+function Shared.buildingName(key, lang)
+	local b = Shared.BUILDINGS[key]
+	if not b then return key end
+	if lang == "en" and Shared.EN_NAME.building[key] then return Shared.EN_NAME.building[key] end
+	return b.name
+end
+
+function Shared.buildingDesc(key, lang)
+	local b = Shared.BUILDINGS[key]
+	if lang == "en" and Shared.EN_NAME.buildingDesc[key] then return Shared.EN_NAME.buildingDesc[key] end
+	return b and b.desc or ""
+end
+
+function Shared.unitName(key, lang)
+	local u = Shared.UNITS[key]
+	if lang == "en" and Shared.EN_NAME.unit[key] then return Shared.EN_NAME.unit[key] end
+	return u and u.name or key
+end
+
+function Shared.enemyName(key, lang)
+	local e = Shared.ENEMIES[key]
+	if lang == "en" and Shared.EN_NAME.enemy[key] then return Shared.EN_NAME.enemy[key] end
+	return e and e.name or key
+end
+
+function Shared.skillName(index, lang)
+	local r = Shared.RANKS[index + 1]
+	if not r or not r.skill then return "" end
+	if lang == "en" and Shared.EN_EXTRA.skillName[index + 1] then return Shared.EN_EXTRA.skillName[index + 1] end
+	return r.skill.name
+end
+
+function Shared.skillDesc(index, lang)
+	local r = Shared.RANKS[index + 1]
+	if not r or not r.skill then return "" end
+	if lang == "en" and Shared.EN_EXTRA.randDesc[index + 1] then return Shared.EN_EXTRA.randDesc[index + 1] end
+	return r.skill.desc
+end
+
+-- ---------------------------------------------------------------- HUD 문구 (KO / EN)
+Shared.I18N = { ko = {}, en = {} }
+local KO, EN = Shared.I18N.ko, Shared.I18N.en
+local function kv(key, ko, en) KO[key] = ko; EN[key] = en end
+
+kv("hud.throne", "어좌", "Throne")
+kv("hud.wave", "웨이브 %d · 적 %d", "Wave %d · Foes %d")
+kv("hud.live", "(진행 중)", "(live)")
+kv("hud.sec", "%d초", "%ds")
+kv("hud.start", "웨이브 시작", "Start Wave")
+kv("hud.running", "진행 중", "Running")
+kv("hud.stats", "처치 %d · 클리어 %d · 건물 %d", "Kills %d · Clears %d · Builds %d")
+kv("hud.money", "%d냥", "%d Gold")
+kv("hud.wood", "목재 %d", "Wood %d")
+kv("hud.stone", "석재 %d", "Stone %d")
+kv("hud.jade", "옥패 %d", "Jade %d")
+kv("hud.exp", "경험치 %d / %d", "EXP %d / %d")
+kv("hud.expMax", "경험치 %d · 최고 신분", "EXP %d · top rank")
+kv("hud.promote", "승급", "Promote")
+kv("hud.promoteReady", "승급 가능", "Promotable")
+kv("hud.gather", "채집", "Gather")
+kv("hud.build", "건설", "Build")
+kv("hud.skill", "스킬", "Skill")
+kv("hud.shop", "상점", "Shop")
+kv("hud.ready", "사용 가능", "Ready")
+kv("hud.close", "닫기", "Close")
+kv("hud.loading", "불러오는 중…", "Loading…")
+kv("hud.nearPad", "빈 터 · %s %d", "Empty pad · %s %d")
+kv("hud.day", "낮", "Day")
+kv("hud.sunset", "노을", "Sunset")
+kv("hud.night", "밤", "Night")
+kv("hud.langTo", "EN", "한글")
+kv("hud.langTip", "영어로 보기", "View in Korean")
+kv("hud.welcome", "노비에서 왕까지 — 궁궐을 지키세요. 왼쪽 버튼으로 구역 이동, 오른쪽 [건설]로 시작!",
+	"From slave to king — defend the palace. Warp with the left buttons, start with [Build] on the right!")
+kv("build.title", "건설", "Build")
+kv("build.padTitle", "건설 터 %d", "Build pad %d")
+kv("build.where", "건설 위치 · %s %d번 터", "Build site · %s pad %d")
+kv("build.none", "가까운 빈 건설 터가 없습니다 — 터 가까이로 이동하세요", "No empty pad nearby — move closer to a pad")
+kv("build.empty", "%s · 빈 터 — 지을 건물을 고르세요", "%s · empty pad — pick a building")
+kv("build.do", "건설", "Build")
+kv("build.up", "업그레이드", "Upgrade")
+kv("build.demolish", "철거", "Demolish")
+kv("build.upgradeCost", "업그레이드 %s", "Upgrade %s")
+kv("build.refund", "철거 환급 %s", "Demolish refund %s")
+kv("build.moveFirst", "가까운 빈 건설 터로 먼저 이동하세요", "Move to an empty pad first")
+kv("shop.title", "상점 · 옥패", "Shop · Jade")
+kv("shop.tabShop", "상점", "Shop")
+kv("shop.tabGacha", "옥패 소환", "Jade Summon")
+kv("shop.sub", "옥패 %d개 보유 · 실결제 없이 체험할 수 있는 테스트 모드입니다", "You have %d jade · test mode, no real payment")
+kv("shop.subLive", "옥패 %d개 보유", "You have %d jade")
+kv("shop.buy", "구매", "Buy")
+kv("shop.test", "테스트 구매", "Test buy")
+kv("shop.owned", "보유 중", "Owned")
+kv("shop.roblox", "로벅스 %d", "%d Robux")
+kv("shop.products", "옥패 · 어좌 상품", "Jade & throne products")
+kv("shop.passes", "게임패스 (영구)", "Game passes (permanent)")
+kv("shop.testNote", "Studio 테스트 모드 · 실제 로벅스가 청구되지 않습니다", "Studio test mode · no Robux is charged")
+kv("gacha.title", "옥패 소환", "Jade Summon")
+kv("gacha.pity", "천장 %d/%d · 다음 %d회 안에 전설 확정", "Pity %d/%d · legendary within %d more")
+kv("gacha.pull1", "1회 소환 · 옥패 %d", "Summon x1 · %d jade")
+kv("gacha.pull5", "5회 소환 · 옥패 %d", "Summon x5 · %d jade")
+kv("gacha.rates", "전설 3%% · 영웅 12%% · 희귀 30%% · 일반 55%%", "Legendary 3%% · Epic 12%% · Rare 30%% · Common 55%%")
+kv("gacha.ratesLucky", "전설 4.5%% · 영웅 12%% · 희귀 30%% · 일반 53.5%%", "Legendary 4.5%% · Epic 12%% · Rare 30%% · Common 53.5%%")
+kv("gacha.results", "최근 소환 결과", "Latest summons")
+kv("gacha.empty", "아직 소환하지 않았습니다 — 첫 소환은 옥패 50개입니다", "No summons yet — your first pull costs 50 jade")
+kv("gacha.noJade", "옥패가 부족합니다", "Not enough jade")
+kv("gacha.golden", "황금 변이!", "GOLDEN!")
+kv("gacha.legendBanner", "전설 강림!", "LEGENDARY!")
+kv("gacha.epicBanner", "영웅 소환!", "EPIC SUMMON!")
+
+function Shared.langFromLocale(localeId)
+	local s = tostring(localeId or ""):lower()
+	if s:sub(1, 2) == "ko" then return "ko" end
+	return "en"
+end
+
+local unpackFn = table.unpack or unpack
+
+function Shared.T(lang, key, ...)
+	local table_ = Shared.I18N[lang] or KO
+	local tmpl = table_[key]
+	if tmpl == nil then tmpl = KO[key] end
+	if tmpl == nil then return tostring(key) end
+	local n = select("#", ...)
+	if n > 0 then
+		local args = { ... }
+		-- %d 자리에 "3" 같은 문자열이 와도 터지지 않게 숫자로 바꿔 준다
+		for i = 1, n do
+			local v = args[i]
+			if type(v) == "string" and tonumber(v) then args[i] = tonumber(v) end
+		end
+		local ok, out = pcall(string.format, tmpl, unpackFn(args, 1, n))
+		if ok then return out end
+	end
+	return tmpl
+end
+
+-- ---------------------------------------------------------------- 서버가 보낸 한국어 문장 → 영어
+-- 서버 알림·배너는 한국어 원문으로 오고, 클라이언트가 Shared.tr 로 바꿔 보여 준다.
+-- 긴 문장이 짧은 조각보다 먼저 적용되도록 길이순으로 정렬한다.
+Shared.PHRASES = {
+	{ "1+1 대성공!", "1+1 JACKPOT!" },
+	{ "전설 강림!", "LEGENDARY SUMMON!" },
+	{ "전설 영웅 강림!", "Legendary Hero!" },
+	{ "영웅 소환!", "EPIC SUMMON!" },
+	{ "황금 변이!", "GOLDEN VARIANT!" },
+	{ "옥패 소환 · 전설", "Jade Summon · Legendary" },
+	{ "옥패 소환", "Jade Summon" },
+	{ "옥패 충전!", "Jade Charged!" },
+	{ "옥패 +", "Jade +" },
+	{ "옥패가 부족합니다 (필요 ", "Not enough jade (need " },
+	{ " · 보유 ", " · have " },
+	{ "어좌 복원!", "Throne Restored!" },
+	{ "HP 50% 회복 · 최대 HP +150", "healed 50% · +150 max HP" },
+	{ "게임패스 해금!", "Game Pass Unlocked!" },
+	{ "게임패스 해금: ", "Game pass unlocked: " },
+	{ "질주 옥새", "Swift Seal" },
+	{ "이동 속도 2배 (영구)", "2x walk speed (permanent)" },
+	{ "왕실 후원", "Royal Patron" },
+	{ "금전·경험치 획득 +25% (영구)", "+25% gold & EXP (permanent)" },
+	{ "행운의 옥패", "Lucky Jade" },
+	{ "소환 천장 30회 · 전설 확률 1.5배", "Pity at 30 · 1.5x legendary rate" },
+	{ "이미 보유 중인 게임패스입니다", "You already own this game pass" },
+	{ "알 수 없는 상품입니다", "Unknown product" },
+	{ "첫 전투!", "First Battle!" },
+	{ "역병 균열 개방!", "Plague Rift Opened!" },
+	{ "역병 균열!", "Plague Rift!" },
+	{ "전설 영웅 강림!", "Legendary Hero!" },
+	{ "황금 도깨비 출현!", "Golden Goblin Appeared!" },
+	{ "황금 도깨비 처치!", "Golden Goblin Slain!" },
+	{ "황금 도깨비가 나타났습니다! 놓치지 마세요", "A golden goblin appeared! Don't miss it" },
+	{ "황금 도깨비를 놓쳤습니다…", "The golden goblin escaped…" },
+	{ "창귀 대장 처치!", "Wraith Captain Slain!" },
+	{ "창귀 대장이 쓰러졌습니다!", "The wraith captain has fallen!" },
+	{ "왕 등극!", "Coronation!" },
+	{ "어좌가 함락되었습니다… 진지를 재정비하세요", "The throne has fallen… regroup and rebuild" },
+	{ "님이 왕좌에 올랐습니다! 궁궐이 새 주인을 맞이합니다", " takes the throne! The palace has a new master" },
+	{ "님이 정전 어좌의 주인이 되었습니다", " now holds the throne hall" },
+	{ "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "Could not reach DataStore — this run will not be saved" },
+	{ "건설 터 가까이로 이동하세요", "Move closer to a build pad" },
+	{ "가까이에 자원 노드가 없습니다", "No resource node nearby" },
+	{ "자원 노드 가까이로 이동하세요", "Move closer to a resource node" },
+	{ "이미 웨이브가 진행 중입니다", "A wave is already running" },
+	{ "조금 뒤에 다시 채집하세요", "Gather again in a moment" },
+	{ "이미 캐낸 자원입니다", "This node is already harvested" },
+	{ "이미 건물이 있는 터입니다", "This pad already has a building" },
+	{ "터를 찾지 못했습니다", "Build pad not found" },
+	{ "이 터에 건물이 없습니다", "No building on this pad" },
+	{ "알 수 없는 건물입니다", "Unknown building" },
+	{ "이미 최고 레벨입니다", "Already at max level" },
+	{ "재화가 부족합니다", "Not enough resources" },
+	{ "이미 왕입니다 — 더 오를 신분이 없습니다", "You are already King — no higher rank" },
+	{ "이미 왕입니다", "You are already King" },
+	{ "승급 조건 부족 — 금전 ", "Promotion needs " },
+	{ "승급 조건 부족", "Promotion requirements not met" },
+	{ "영지 — 4인이 정문 좌/우·동문·서문을 나눠 지킵니다", " territory — four players split Gate L/R, East and West gates" },
+	{ "영지에 함께합니다! 4인이 자리를 나눠 어좌를 지킵니다", " territory join you! Four players split the throne's defense" },
+	{ "의병 3명이 함께합니다! 위의 [웨이브 시작]을 눌러 첫 전투를 해보세요", "3 militia joined you! Press [Start Wave] above for your first fight" },
+	{ "의병 3명이 ", "3 militia arrived at " },
+	{ "건설 완료 (", "built (" },
+	{ "번 터)", " pad)" },
+	{ "철거 완료", "Demolished" },
+	{ "환급", "refunded" },
+	{ "업그레이드!", "upgraded!" },
+	{ "출석 ", "Attendance day " },
+	{ "일차!", "!" },
+	{ "7일 연속 보너스!", "7-day streak bonus!" },
+	{ "내일도 오면 보상이 커집니다", "come back tomorrow for a bigger reward" },
+	{ "협동 클리어 보너스", "Co-op clear bonus" },
+	{ "명 참여", " players" },
+	{ "클리어! ", "cleared! " },
+	{ "신속의 구슬 — ", "Haste orb — " },
+	{ "초 공격 속도 증가", "s attack speed up" },
+	{ "구슬 +", "orb +" },
+	{ "황금 도깨비", "Golden Goblin" },
+	{ "도박 성공! 보유 금전 2배", "Gamble won! Gold doubled" },
+	{ "도박 실패… 변화 없음", "Gamble lost… no change" },
+	{ "도박 실패… 아무 일도 일어나지 않았다", "Gamble lost… nothing happened" },
+	{ "어명 실패", "Edict failed" },
+	{ "어명 [", "Edict [" },
+	{ "] 하달!", "] issued!" },
+	{ " 피의 칙령!", " Edict of Blood!" },
+	{ "피의 칙령!", "Edict of Blood!" },
+	{ "어좌 최대 HP -20% · 아군 전체 공격력 +50%", "Throne max HP -20% · all allies +50% attack" },
+	{ "SKILL 재사용 대기 ", " on cooldown " },
+	{ "재사용 대기 ", "cooldown " },
+	{ "억척 채집! ", "Grinding Gather! " },
+	{ "초간 획득 2배", "s double gains" },
+	{ "시전 대박! ", "Cast Jackpot! " },
+	{ "일섬 검기! ", "Triple Moon Slash! " },
+	{ "화차 일제사격! ", "Hwacha Volley! " },
+	{ "기 베기", " foes cut" },
+	{ "발", " shells" },
+	{ "어명! 적 ", "Royal Edict! " },
+	{ "기 밀치기 · 금위군 ", " foes pushed · " },
+	{ "기 · 공격력 +60%", " guards · +60% attack" },
+	{ "기 회복", " allies healed" },
+	{ "전용 스킬 [", " exclusive skill [" },
+	{ "] 사용 가능", "] unlocked" },
+	{ "승급! 전용 스킬 [", "Promoted! Exclusive skill [" },
+	{ "즉시 승급 → ", "Instant promotion → " },
+	{ "황금 화차 소환!", "Golden Hwacha summoned!" },
+	{ "천벌 부적 — 적 ", "Heaven's Wrath — " },
+	{ "기 타격", " foes hit" },
+	{ "적 전체 ", "all foes " },
+	{ "전설 영웅 강림! ", "Legendary hero! " },
+	{ "(체력·공격력 2배)", "(2x HP & attack)" },
+	{ " · 체력·공격력 2배", " · 2x HP & attack" },
+	{ "목재 +", "Wood +" },
+	{ "석재 +", "Stone +" },
+	{ "합성 완성! 체력·공격력 대폭 상승", " merge complete! HP & attack greatly boosted" },
+	{ "1기 추가 소환", " extra unit summoned" },
+	{ "기가 정문을 지킨다 · 약화 좀비 ", " militia hold the gate · " },
+	{ "기가 정문을 지킨다", " militia hold the gate" },
+	{ "약화 좀비 ", "weakened zombies " },
+	{ "무료 의병 ", "Free militia x" },
+	{ "기 소환 — 정문 앞 첫 전투 시작!", " summoned — first fight at the gate!" },
+	{ "정문 앞 첫 전투 시작!", "first fight at the gate!" },
+	{ "대광장·연못에서 ", "At the plaza and pond, " },
+	{ "기 솟아납니다", " foes rise" },
+	{ "역병 균열", "Plague Rift" },
+	{ "내부에서 ", "From within, " },
+	{ "기 출현", " foes appeared" },
+	{ "초 안에 처치하면 대량 전리품", "s to slay it for a big reward" },
+	{ "4방위 총공세 · 창귀 대장 출현!", "Four-front assault · Wraith Captain!" },
+	{ "4방위 습격 · 갑옷 좀비와 독안개 술사", "Four-front raid · armored zombies and shamans" },
+	{ "협동 자리: ", "Co-op post: " },
+	{ "VIP 모의 구매 — 5분간 금전·경험치 2배", "Sandbox VIP — 2x gold & EXP for 5 min" },
+	{ "옥패가 부족합니다", "Not enough jade" },
+	{ "옥패를 모두 사용했습니다", "Out of jade" },
+	{ "상품 ID가 아직 연결되지 않았습니다", "Product ID is not connected yet" },
+	{ "처치", "Kills" },
+	{ "건설 완료", "Built" },
+	{ "목재 ", "Wood " },
+	{ "석재 ", "Stone " },
+	{ "경험치", "EXP" },
+	{ "웨이브 ", "Wave " },
+	{ "정문 좌", "Gate Left" }, { "정문 우", "Gate Right" },
+	{ "동문", "East Gate" }, { "서문", "West Gate" }, { "북문", "North Gate" },
+	{ "정문", "Gate" }, { "대광장", "Great Plaza" }, { "연못 누각", "Pond Pavilion" },
+	{ "정전 어좌", "Throne Hall" }, { "뒷산 성곽", "Ridge Rampart" },
+	{ "주점", "Tavern" }, { "상점", "Guild Shop" }, { "대장간", "Forge" },
+	{ "병영", "Barracks" }, { "사격장", "Archery Range" }, { "망루", "Watchtower" },
+	{ "의병", "Militia" }, { "창병", "Spearman" }, { "궁수", "Archer" },
+	{ "포수", "Gunner" }, { "화차", "Hwacha" }, { "금위군", "Royal Guard" },
+	{ "번개 무당", "Storm Shaman" },
+	{ "노비", "Slave" }, { "양민", "Commoner" }, { "무관", "Officer" },
+	{ "대신", "Minister" }, { "왕", "King" },
+	{ "억척 채집", "Grinding Gather" }, { "민생의 숨결", "Breath of the People" },
+	{ "삼연월 검기", "Triple Moon Slash" }, { "화차 일제사격", "Hwacha Volley" },
+	{ "금룡 천뢰", "Golden Dragon Thunder" },
+	{ "냥", " Gold" },
+}
+
+local function plainReplace(s, from, to)
+	if from == "" then return s end
+	local out, i = {}, 1
+	while true do
+		local a, b = s:find(from, i, true)
+		if not a then
+			out[#out + 1] = s:sub(i)
+			break
+		end
+		out[#out + 1] = s:sub(i, a - 1)
+		out[#out + 1] = to
+		i = b + 1
+	end
+	return table.concat(out)
+end
+
+local phrasesSorted = nil
+local function phrases()
+	if phrasesSorted then return phrasesSorted end
+	local copy = {}
+	for i, pair in ipairs(Shared.PHRASES) do copy[i] = pair end
+	table.sort(copy, function(a, b)
+		if #a[1] == #b[1] then return a[1] < b[1] end
+		return #a[1] > #b[1]
+	end)
+	phrasesSorted = copy
+	return phrasesSorted
+end
+
+function Shared.tr(lang, text)
+	if lang ~= "en" then return text end
+	if text == nil then return "" end
+	local s = tostring(text)
+	for _, pair in ipairs(phrases()) do
+		if s:find(pair[1], 1, true) then s = plainReplace(s, pair[1], pair[2]) end
+	end
+	return s
+end
+
 return Shared
 ]]></ProtectedString>
 			</Properties>
@@ -571,6 +1067,7 @@ function Core.newData()
 		money = Shared.CFG.START_MONEY,
 		wood = Shared.CFG.START_WOOD,
 		stone = Shared.CFG.START_STONE,
+		jade = Shared.CFG.START_JADE or 50,   -- V4 옥패: 첫 소환 1회 체험분
 		exp = 0,
 		rank = 0,
 		skillCd = 0,
@@ -586,6 +1083,12 @@ function Core.newData()
 		legends = 0,        -- 전설 영웅 소환 수
 		lateGoblins = 0,    -- 놓친 황금 도깨비
 		post = nil,         -- 4인 코옵 담당 자리 id
+		-- V4 수익화
+		gachaPity = 0,      -- 전설이 나오지 않은 소환 수 (천장 계산)
+		gachaPower = 0,     -- 전설 소환 누적 (영구 소환 가호)
+		passes = {},        -- 보유 게임패스 (08_Monetization 이 채운다)
+		royalBonus = 0,     -- 게임패스 VIPRoyal : 획득 +25%
+		purchases = 0,      -- 이번 판 처리한 결제 수
 	}
 end
 
@@ -603,6 +1106,7 @@ function Core.gainMul(pd)
 	local m = 1
 	if pd.vip > 0 then m = m * 2 end
 	if pd.gatherBuff > 0 then m = m * 2 end
+	if (pd.royalBonus or 0) > 0 then m = m * (1 + pd.royalBonus) end
 	return m
 end
 
@@ -754,6 +1258,10 @@ local function snapshot(player)
 		money = math.floor(pd.money),
 		wood = pd.wood,
 		stone = pd.stone,
+		jade = math.floor(pd.jade or 0),
+		gachaPity = pd.gachaPity or 0,
+		gachaPower = pd.gachaPower or 0,
+		passes = pd.passes or {},
 		exp = math.floor(pd.exp),
 		rank = pd.rank,
 		rankName = Shared.rankName(pd.rank),
@@ -3409,53 +3917,7 @@ local function updateEnemies(dt)
 	end
 end
 
--- ---------------------------------------------------------------- 상점 (모의 결제)
--- 실제 판매를 붙일 때는 productId 에 로블록스 DevProduct ID를 넣고
--- MarketplaceService:PromptProductPurchase 로 바꾸면 된다. 지금은 0 = 모의.
-local SHOP_ITEMS = {
-	{ id = "vip", name = "금전·경험치 2배 (5분)", desc = "VIP 300초", productId = 0 },
-	{ id = "rank", name = "즉시 신분 승급", desc = "다음 신분으로 바로", productId = 0 },
-	{ id = "hwacha", name = "황금 화차 소환", desc = "화차 1대 즉시 소환", productId = 0 },
-	{ id = "judgment", name = "천벌 부적", desc = "현재 적 전체 400 피해", productId = 0 },
-}
-
-local function shopList()
-	local out = {}
-	for _, item in ipairs(SHOP_ITEMS) do
-		out[#out + 1] = { id = item.id, name = item.name, desc = item.desc, productId = item.productId }
-	end
-	return out
-end
-
-local function applyShop(player, itemId)
-	local pd = Core.getData(player)
-	if not pd then return false end
-	if itemId == "vip" then
-		pd.vip = 300
-		Core.notify(player, "VIP 모의 구매 — 5분간 금전·경험치 2배", "gold")
-	elseif itemId == "rank" then
-		if pd.rank >= Shared.MAX_RANK - 1 then
-			Core.notify(player, "이미 왕입니다", "warn")
-			return false
-		end
-		pd.rank = pd.rank + 1
-		if Core.hooks.refreshLook then Core.hooks.refreshLook(player) end
-		Core.notify(player, "즉시 승급 → " .. Shared.rankName(pd.rank), "gold")
-	elseif itemId == "hwacha" then
-		local pos = Core.charPosition(player)
-		if pos then
-			spawnUnit("hwacha", pos.X + 5, pos.Z + 5, { x = pos.X + 5, z = pos.Z + 5 }, player)
-		end
-		Core.notify(player, "황금 화차 소환!", "gold")
-	elseif itemId == "judgment" then
-		local n = damageAllEnemies(400, player)
-		Core.notify(player, "천벌 부적 — 적 " .. n .. "기 타격", "gold")
-	else
-		return false
-	end
-	Core.syncPlayer(player)
-	return true
-end
+-- 상점 · 옥패 소환은 08_Monetization 이 PalaceShared.DEV_PRODUCTS / GAMEPASSES 로 담당한다.
 
 -- ---------------------------------------------------------------- 원격 액션
 local ACTION = Core.getRemote(Shared.REMOTES.ACTION)
@@ -3521,14 +3983,11 @@ ACTION.OnServerEvent:Connect(function(player, action, arg1, arg2)
 		Core.hooks.rankUp(player)
 	elseif action == "Skill" then
 		Core.hooks.useSkill(player)
-	elseif action == "Shop" then
-		applyShop(player, tostring(arg1))
 	elseif action == "Menu" then
 		local nearPad = Core.nearestEmptyPad(player)
 		Core.getRemote(Shared.REMOTES.SYNC):FireClient(player, {
 			kind = "menu",
 			build = Core.buildMenu(player),
-			shop = shopList(),
 			nearPad = nearPad and nearPad.id or 0,
 			nearPadZone = nearPad and Shared.ZONE_NAME[nearPad.zone] or "",
 		})
@@ -3539,7 +3998,7 @@ end)
 local function onPlayerAdded(player)
 	local pd = Core.getData(player)
 	local post = Core.postFor(player)
-	Core.notify(player, "노비 " .. player.Name .. " 님, 궁궐을 지키세요! 금전 150냥·목재 16·석재 10으로 시작합니다", "gold")
+	Core.notify(player, "노비 " .. player.Name .. " 님, 궁궐을 지키세요! 금전 150냥·목재 16·석재 10·옥패 50으로 시작합니다", "gold")
 	if post then
 		Core.notify(player, "🤝 협동 자리: " .. post.name .. " 영지 — 4인이 정문 좌/우·동문·서문을 나눠 지킵니다", "info")
 	end
@@ -3958,12 +4417,15 @@ end
 
 local function snapshot(player, pd, data)
 	return {
-		v = 1,
+		v = 2,
 		rank = pd.rank or 0,
 		money = pd.money or 0,
 		exp = pd.exp or 0,
 		wood = pd.wood or 0,
 		stone = pd.stone or 0,
+		jade = math.floor(pd.jade or 0),          -- V4 옥패(제2화폐)
+		pity = pd.gachaPity or 0,                 -- V4 소환 천장 카운터
+		power = pd.gachaPower or 0,               -- V4 누적 전설 소환
 		kills = pd.kills or 0,
 		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
 		lastDay = data.lastDay,
@@ -4069,6 +4531,10 @@ local function onPlayerAdded(player)
 		pd.exp = data.exp or pd.exp
 		pd.wood = data.wood or pd.wood
 		pd.stone = data.stone or pd.stone
+		-- 옥패: 예전 저장본(v1)에는 없으므로 신규와 같은 체험분 50개를 준다
+		pd.jade = data.jade or (Shared.CFG.START_JADE or 50)
+		pd.gachaPity = data.pity or 0
+		pd.gachaPower = data.power or 0
 		pd.kills = data.kills or 0
 		pd.bestWave = data.bestWave or 0
 	end
@@ -4266,6 +4732,452 @@ end)
 print("[PalaceDefense] 07_UnitMerge 시작 — 같은 병종 3기 자동 합성 (최대 ★3)")]]></ProtectedString>
 			</Properties>
 		</Item>
+		<Item class="Script" referent="RBX00000000000000000000000000000032">
+			<Properties>
+				<string name="Name">08_Monetization</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  08_Monetization  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "08_Monetization"  (01~07 뒤)
+
+  수익화 · 옥패(제2화폐) · 옥패 소환
+    · PalaceShared.GAMEPASSES / DEV_PRODUCTS 를 그대로 쓴다 (id = 0 이면 아직 미발행)
+    · MarketplaceService.ProcessReceipt — DataStore 구매 이력으로 중복 지급을 막는다
+    · UserOwnsGamePassAsync — 게임패스 보유 확인 후 효과 적용
+    · Studio(미발행 id=0) 에서는 로벅스 없이 바로 지급되는 테스트 모드
+    · 옥패 소환: 1회 / 5회, 일반·희귀·영웅·전설 + 황금 변이 + 천장(40회, 행운의 옥패 30회)
+  실제 판매를 켜려면 Creator Hub 에서 상품을 만든 뒤 PalaceShared 의 id 만 바꾼다.
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local RunService = game:GetService("RunService")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local IS_STUDIO = RunService:IsStudio()
+local GACHA = Shared.GACHA
+local MON = Core.getRemote(Shared.REMOTES.MONETIZE)
+
+-- ---------------------------------------------------------------- 저장소 (실패해도 게임은 돈다)
+local function openStore(name)
+	local ok, store = pcall(function() return DataStoreService:GetDataStore(name) end)
+	if ok and store then return store end
+	return nil
+end
+
+local STORE = openStore("PalaceDefenseV3_Purchases")
+local memory = {}      -- STORE 를 못 쓸 때의 이번 세션 기억
+
+local function storeGet(key)
+	if STORE then
+		local ok, value = pcall(function() return STORE:GetAsync(key) end)
+		if ok then return value end
+	end
+	return memory[key]
+end
+
+local function storeSet(key, value)
+	memory[key] = value
+	if not STORE then return false end
+	local ok = pcall(function() STORE:SetAsync(key, value) end)
+	return ok
+end
+
+-- ---------------------------------------------------------------- 상품 · 게임패스 찾기
+local function productKeyById(productId)
+	productId = tonumber(productId)
+	if not productId or productId <= 0 then return nil end
+	for key, item in pairs(Shared.DEV_PRODUCTS) do
+		if item.id == productId then return key end
+	end
+	return nil
+end
+
+local function passKeyById(passId)
+	passId = tonumber(passId)
+	if not passId or passId <= 0 then return nil end
+	for key, item in pairs(Shared.GAMEPASSES) do
+		if item.id == passId then return key end
+	end
+	return nil
+end
+
+-- id 가 0 이면 아직 발행하지 않은 상품 → Studio 에서만 무료 테스트 지급
+local function isSandbox(entry)
+	return entry ~= nil and (tonumber(entry.id) or 0) <= 0
+end
+
+-- ---------------------------------------------------------------- 게임패스 보유 확인
+local passCache = {}   -- [userId] = { DoubleSpeed = true, ... }
+
+local function refreshPasses(player)
+	local owned = {}
+	local found = false
+	for key, item in pairs(Shared.GAMEPASSES) do
+		if (tonumber(item.id) or 0) > 0 then
+			local ok, has = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, item.id)
+			end)
+			if ok and has then owned[key] = true; found = true end
+		end
+	end
+	local cached = passCache[player.UserId]
+	if cached then
+		for key in pairs(cached) do owned[key] = true end
+	end
+	passCache[player.UserId] = owned
+	local pd = Core.getData(player)
+	if pd then
+		pd.passes = owned
+		pd.royalBonus = owned.VIPRoyal and 0.25 or 0
+	end
+	return owned
+end
+
+local function passOwned(player, key)
+	local pd = Core.getData(player)
+	if pd and pd.passes and pd.passes[key] then return true end
+	local cached = passCache[player.UserId]
+	return cached ~= nil and cached[key] == true
+end
+
+local function applyWalkSpeed(player)
+	if not passOwned(player, "DoubleSpeed") then return end
+	local char = player.Character
+	if not char or not char.FindFirstChildOfClass then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = 32
+	end
+end
+
+-- ---------------------------------------------------------------- 옥패 지급
+local function addJade(pd, n)
+	if not pd then return 0 end
+	pd.jade = math.max(0, math.floor((pd.jade or 0) + n))
+	return pd.jade
+end
+
+local function noticeJade(player, pd, gained)
+	Core.notify(player, ("옥패 +%d · 보유 %d"):format(gained, math.floor(pd.jade or 0)), "gold")
+end
+
+-- ---------------------------------------------------------------- 상품 지급 (구매 · 테스트 공용)
+local function grantProduct(player, key)
+	local pd = Core.getData(player)
+	local item = Shared.DEV_PRODUCTS[key]
+	if not pd or not item then return false, "알 수 없는 상품입니다" end
+	if key == "Jade100" or key == "Jade500" then
+		local n = item.jade or 100
+		addJade(pd, n)
+		noticeJade(player, pd, n)
+		Core.hooks.banner("옥패 충전!", ("옥패 +%d"):format(n), "rank")
+	elseif key == "ThroneRevive" then
+		Core.world.throneMax = Core.world.throneMax + 150
+		Core.world.throneHp = math.min(Core.world.throneMax,
+			Core.world.throneHp + math.max(Core.world.throneMax * 0.5, 120))
+		Core.hooks.banner("어좌 복원!", "HP 50% 회복 · 최대 HP +150", "rank")
+	end
+	pd.purchases = (pd.purchases or 0) + 1
+	Core.syncPlayer(player)
+	return true
+end
+
+local function unlockPass(player, key)
+	local item = Shared.GAMEPASSES[key]
+	if not item then return false end
+	passCache[player.UserId] = passCache[player.UserId] or {}
+	if passCache[player.UserId][key] then
+		Core.notify(player, "이미 보유 중인 게임패스입니다", "warn")
+		return false
+	end
+	passCache[player.UserId][key] = true
+	local pd = Core.getData(player)
+	if pd then
+		pd.passes = pd.passes or {}
+		pd.passes[key] = true
+		if key == "VIPRoyal" then pd.royalBonus = 0.25 end
+	end
+	if key == "DoubleSpeed" then applyWalkSpeed(player) end
+	Core.hooks.banner("게임패스 해금!", item.name .. " · " .. item.desc, "rank")
+	Core.notify(player, "게임패스 해금: " .. item.name, "gold")
+	Core.syncPlayer(player)
+	return true
+end
+
+-- ---------------------------------------------------------------- ProcessReceipt (중복 지급 방지)
+local function receiptKey(receiptInfo)
+	return "r_" .. tostring(receiptInfo.PurchaseId or (receiptInfo.PlayerId .. "_" .. receiptInfo.ProductId))
+end
+
+local function processReceipt(receiptInfo)
+	local player = Players:GetPlayerByUserId(receiptInfo.PlayerId)
+	if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
+	local key = productKeyById(receiptInfo.ProductId)
+	if not key then
+		warn("[PalaceDefense] 알 수 없는 DevProduct " .. tostring(receiptInfo.ProductId))
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local rk = receiptKey(receiptInfo)
+	if storeGet(rk) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted   -- 이미 지급한 영수증
+	end
+	local ok = grantProduct(player, key)
+	if not ok then return Enum.ProductPurchaseDecision.NotProcessedYet end
+	storeSet(rk, { key = key, userId = receiptInfo.PlayerId, at = os.time() })
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+pcall(function()
+	MarketplaceService.ProcessReceipt = processReceipt
+end)
+
+pcall(function()
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, wasPurchased)
+		if not wasPurchased then return end
+		local key = passKeyById(passId)
+		if key then unlockPass(player, key) end
+	end)
+end)
+
+-- ---------------------------------------------------------------- 옥패 소환
+local function summonOrigin(player)
+	local pos = Core.charPosition(player)
+	if pos then return pos.X + 4, pos.Z + 4 end
+	return 4, -60
+end
+
+local function spawnAllies(player, kind, count)
+	local x, z = summonOrigin(player)
+	for i = 1, count do
+		Core.hooks.spawnUnit(kind, x + (i - 1) * 6, z, { x = x + (i - 1) * 6, z = z }, player)
+	end
+end
+
+local function applyReward(player, pd, reward, golden)
+	local mul = golden and 2 or 1
+	local kind = reward.kind
+	if kind == "money" then
+		pd.money = pd.money + (reward.amount or 0) * mul
+	elseif kind == "wood" then
+		pd.wood = pd.wood + (reward.amount or 0) * mul
+	elseif kind == "stone" then
+		pd.stone = pd.stone + (reward.amount or 0) * mul
+	elseif kind == "jade" then
+		addJade(pd, (reward.amount or 0) * mul)
+	elseif kind == "unit" then
+		spawnAllies(player, reward.unitKind, (reward.count or 1) * mul)
+	elseif kind == "buff" then
+		local dur = (reward.dur or 60) * mul
+		if reward.buff == "atk" then
+			pd.atkBuff = math.max(pd.atkBuff or 0, dur)
+		elseif reward.buff == "gather" then
+			pd.gatherBuff = math.max(pd.gatherBuff or 0, dur)
+		end
+	elseif kind == "judgment" then
+		Core.hooks.damageAllEnemies((reward.amount or 300) * mul, player)
+	elseif kind == "royal" then
+		spawnAllies(player, "geumwi", (reward.count or 2) * mul)
+		pd.atkBuff = math.max(pd.atkBuff or 0, (reward.dur or 90))
+	end
+end
+
+-- count 회 소환: 결과 목록을 돌려준다 (클라이언트가 언어에 맞춰 그린다)
+local function rollSummons(player, pd, count)
+	local lucky = passOwned(player, "LuckySummon")
+	local limit = Shared.gachaPityLimit(lucky)
+	local results = {}
+	for i = 1, count do
+		local tier = Shared.gachaTier(math.random(), pd.gachaPity or 0, limit, lucky)
+		local pool = Shared.gachaPoolOf(tier)
+		local reward = pool[math.random(1, math.max(1, #pool))]
+		local golden = (tier ~= "common") and (math.random() < GACHA.GOLDEN_CHANCE)
+		if reward then
+			applyReward(player, pd, reward, golden)
+			results[#results + 1] = { id = reward.id, tier = tier, golden = golden and true or false }
+		end
+		if tier == "legendary" then
+			pd.gachaPity = 0
+			pd.gachaPower = (pd.gachaPower or 0) + 1
+		else
+			pd.gachaPity = (pd.gachaPity or 0) + 1
+		end
+	end
+	return results
+end
+
+local gachaBusy = {}   -- [player] = true (연타 방지)
+
+local function doGacha(player, count)
+	count = tonumber(count) or 1
+	if count ~= 1 and count ~= 5 then count = 1 end
+	local pd = Core.getData(player)
+	if not pd then return end
+	if gachaBusy[player] then return end
+	local cost = Shared.gachaCost(count)
+	if (pd.jade or 0) < cost then
+		Core.notify(player, ("옥패가 부족합니다 (필요 %d · 보유 %d)"):format(cost, math.floor(pd.jade or 0)), "warn")
+		MON:FireClient(player, {
+			kind = "gacha", results = {}, jade = math.floor(pd.jade or 0),
+			pity = pd.gachaPity or 0, pityLimit = Shared.gachaPityLimit(passOwned(player, "LuckySummon")),
+		})
+		return
+	end
+	gachaBusy[player] = true
+	addJade(pd, -cost)
+	local results = rollSummons(player, pd, count)
+
+	local best = "common"
+	local order = { common = 0, rare = 1, epic = 2, legendary = 3 }
+	local goldenAny = false
+	for _, r in ipairs(results) do
+		if order[r.tier] > order[best] then best = r.tier end
+		if r.golden then goldenAny = true end
+	end
+	if best == "legendary" then
+		Core.hooks.banner("전설 강림!", goldenAny and "황금 변이!" or "옥패 소환 · 전설", "jackpot")
+	elseif best == "epic" then
+		Core.hooks.banner("영웅 소환!", goldenAny and "황금 변이!" or "옥패 소환", "rank")
+	end
+
+	MON:FireClient(player, {
+		kind = "gacha",
+		results = results,
+		jade = math.floor(pd.jade or 0),
+		pity = pd.gachaPity or 0,
+		pityLimit = Shared.gachaPityLimit(passOwned(player, "LuckySummon")),
+	})
+	Core.syncPlayer(player)
+	gachaBusy[player] = nil
+end
+
+-- ---------------------------------------------------------------- 상점 정보
+local function shopPayload(player)
+	local pd = Core.getData(player)
+	local lucky = passOwned(player, "LuckySummon")
+	local products, passes = {}, {}
+	for _, key in ipairs(Shared.DEV_PRODUCT_ORDER) do
+		local item = Shared.DEV_PRODUCTS[key]
+		products[#products + 1] = {
+			key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
+			desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
+		}
+	end
+	for _, key in ipairs(Shared.GAMEPASS_ORDER) do
+		local item = Shared.GAMEPASSES[key]
+		passes[#passes + 1] = {
+			key = key, icon = item.icon, name = item.name, nameEn = item.nameEn,
+			desc = item.desc, descEn = item.descEn, sandbox = isSandbox(item),
+			owned = passOwned(player, key) and true or false,
+		}
+	end
+	return {
+		kind = "shop",
+		studio = IS_STUDIO,
+		products = products,
+		passes = passes,
+		jade = math.floor((pd and pd.jade) or 0),
+		pity = (pd and pd.gachaPity) or 0,
+		pityLimit = Shared.gachaPityLimit(lucky),
+		cost1 = Shared.CFG.GACHA_COST1,
+		cost5 = Shared.CFG.GACHA_COST5,
+	}
+end
+
+-- ---------------------------------------------------------------- 원격 액션
+MON.OnServerEvent:Connect(function(player, action, arg1)
+	if type(action) ~= "string" then return end
+	local pd = Core.getData(player)
+	if not pd then return end
+
+	if action == "Info" then
+		refreshPasses(player)
+		MON:FireClient(player, shopPayload(player))
+	elseif action == "Gacha" then
+		doGacha(player, arg1)
+	elseif action == "BuyProduct" then
+		local key = tostring(arg1 or "")
+		local item = Shared.DEV_PRODUCTS[key]
+		if not item then return end
+		if isSandbox(item) then
+			if not IS_STUDIO then
+				Core.notify(player, "상품 ID가 아직 연결되지 않았습니다", "warn")
+				return
+			end
+			grantProduct(player, key)
+			MON:FireClient(player, shopPayload(player))
+		else
+			local ok = pcall(function()
+				MarketplaceService:PromptProductPurchase(player, item.id)
+			end)
+			if not ok then Core.notify(player, "상품 ID가 아직 연결되지 않았습니다", "warn") end
+		end
+	elseif action == "BuyPass" then
+		local key = tostring(arg1 or "")
+		local item = Shared.GAMEPASSES[key]
+		if not item then return end
+		if isSandbox(item) then
+			if not IS_STUDIO then
+				Core.notify(player, "상품 ID가 아직 연결되지 않았습니다", "warn")
+				return
+			end
+			unlockPass(player, key)
+			MON:FireClient(player, shopPayload(player))
+		else
+			local ok = pcall(function()
+				MarketplaceService:PromptGamePassPurchase(player, item.id)
+			end)
+			if not ok then Core.notify(player, "상품 ID가 아직 연결되지 않았습니다", "warn") end
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- 접속
+local function onPlayerAdded(player)
+	task.spawn(function()
+		for _ = 1, 60 do
+			if Core.playerData[player] then break end
+			task.wait(0.1)
+		end
+		if not player.Parent then return end
+		refreshPasses(player)
+		applyWalkSpeed(player)
+		Core.syncPlayer(player)
+	end)
+	player.CharacterAdded:Connect(function()
+		task.wait(0.6)
+		applyWalkSpeed(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	passCache[player.UserId] = nil
+	gachaBusy[player] = nil
+end)
+
+-- 테스트용: 서버가 스스로 한 번 검증할 수 있게 함수를 노출한다
+Core.monetize = {
+	grantProduct = grantProduct,
+	unlockPass = unlockPass,
+	processReceipt = processReceipt,
+	doGacha = doGacha,
+	rollSummons = rollSummons,
+	shopPayload = shopPayload,
+	addJade = addJade,
+}
+
+print("[PalaceDefense] 08_Monetization 시작 — 옥패 · 상점 · 소환 (Studio 테스트 모드: " .. tostring(IS_STUDIO) .. ")")
+]]></ProtectedString>
+			</Properties>
+		</Item>
 	</Item>
 	<Item class="StarterGui" referent="RBX0000000000000000000000000000000D">
 		<Properties>
@@ -4302,11 +5214,14 @@ print("[PalaceDefense] 07_UnitMerge 시작 — 같은 병종 3기 자동 합성 
   04_PalaceClientHUD  (LocalScript)
   붙여넣는 곳 : StarterPlayer → StarterPlayerScripts → LocalScript, 이름 "04_PalaceClientHUD"
 
-  모바일(아이폰)과 PC 공용 HUD
-    상단  : 어좌 HP 바 · 웨이브 번호/잔여 적 · [웨이브 시작] · 신분/금전/목재/석재/경험치 · [승급]
-    좌측  : 5개 구역 워프(정문·대광장·연못 누각·정전 어좌·뒷산 성곽) + 조명(낮·노을·밤)
-    우측  : [채집] [건설] [스킬] [상점]
-    건설 터의 ProximityPrompt 를 눌러도 같은 건설 창이 열린다.
+  모바일(아이폰)과 PC 공용 HUD · 한국어/영어
+    상단  : 어좌 HP · 웨이브 · 처치/클리어 · 신분 · 금전 · 옥패 · 목재 · 석재 · 경험치 · [승급]
+    좌측  : 5개 구역 워프 + 조명(낮·노을·밤) + [EN/한글] 언어 전환
+    우측  : [채집] [건설] [스킬] [상점] — 상점 안에 '옥패 소환' 탭
+    상점  : PalaceShared.DEV_PRODUCTS (옥패·어좌 복원) + GAMEPASSES (게임패스)
+    소환  : 1회/5회 · 일반/희귀/영웅/전설 · 황금 변이 · 천장(40회)
+  언어: LocalizationService.RobloxLocaleId 가 ko* 면 한국어, 아니면 영어.
+        왼쪽 [EN]/[한글] 버튼, PC 단축키 L 로 언제든 바꿀 수 있다.
   서버와 주고받는 이름은 PalaceShared.REMOTES 의 것만 쓴다.
   ============================================================ ]]
 
@@ -4316,6 +5231,7 @@ local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local LocalizationService = game:GetService("LocalizationService")
 
 local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
 local ACTION = ReplicatedStorage:WaitForChild(Shared.REMOTES.ACTION)
@@ -4323,9 +5239,15 @@ local SYNC = ReplicatedStorage:WaitForChild(Shared.REMOTES.SYNC)
 local NOTICE = ReplicatedStorage:WaitForChild(Shared.REMOTES.NOTICE)
 local IMPACT = ReplicatedStorage:WaitForChild(Shared.REMOTES.IMPACT)
 local BANNER = ReplicatedStorage:WaitForChild(Shared.REMOTES.BANNER)
+local MON = ReplicatedStorage:WaitForChild(Shared.REMOTES.MONETIZE)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
+
+-- ---------------------------------------------------------------- 언어
+local lang = Shared.langFromLocale(LocalizationService.RobloxLocaleId)
+local function T(key, ...) return Shared.T(lang, key, ...) end
+local function tr(text) return Shared.tr(lang, text) end
 
 -- Restore our last additive offset before the Roblox camera takes its next step.
 local shakeEnergy, shakeClock = 0, 0
@@ -4363,6 +5285,16 @@ local UI = {
 	red = Color3.fromRGB(198, 70, 58),
 	green = Color3.fromRGB(104, 176, 96),
 	blue = Color3.fromRGB(86, 142, 198),
+	jade = Color3.fromRGB(122, 214, 184),
+	purple = Color3.fromRGB(168, 120, 226),
+	gray = Color3.fromRGB(154, 148, 138),
+}
+
+local TIER_COLOR = {
+	common = Color3.fromRGB(178, 172, 160),
+	rare = Color3.fromRGB(96, 170, 246),
+	epic = Color3.fromRGB(186, 128, 246),
+	legendary = Color3.fromRGB(255, 196, 74),
 }
 
 -- ---------------------------------------------------------------- 위젯 도우미
@@ -4445,52 +5377,46 @@ root.ClipsDescendants = false
 -- ---------------------------------------------------------------- 상단 바
 local top = frame(root, "TopBar", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 96), UI.bg, 0.18)
 corner(top, 0)
-local topLine = frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.gold, 0.55)
+frame(top, "TopLine", UDim2.new(0, 0, 1, -2), UDim2.new(1, 0, 0, 2), UI.gold, 0.55)
 
 -- 1행: 어좌 HP · 웨이브
-label(top, "ThroneLabel", UDim2.new(0, 12, 0, 8), UDim2.new(0, 52, 0, 30), "어좌", UI.gold, 20)
-local hpBack = frame(top, "HpBack", UDim2.new(0.055, 0, 0, 8), UDim2.new(0, 0, 0, 0), UI.bg2, 0.1)
-hpBack.Size = UDim2.new(0.29, 0, 0, 30)
+local throneLabel = label(top, "ThroneLabel", UDim2.new(0, 12, 0, 8), UDim2.new(0, 52, 0, 30), T("hud.throne"), UI.gold, 20)
+local hpBack = frame(top, "HpBack", UDim2.new(0.055, 0, 0, 8), UDim2.new(0.29, 0, 0, 30), UI.bg2, 0.1)
 corner(hpBack, 6)
 local hpFill = frame(hpBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), UI.red, 0.05)
 corner(hpFill, 6)
-local hpText = label(hpBack, "HpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "1000 / 1000", UI.text, 18)
+label(hpBack, "HpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "1000 / 1000", UI.text, 18)
 
-local waveLabel = label(top, "WaveLabel", UDim2.new(0.355, 0, 0, 8), UDim2.new(0, 0, 0, 30), "웨이브 0 · 적 0", UI.text, 18)
-waveLabel.Size = UDim2.new(0.19, 0, 0, 30)
-local waveBtn = button(top, "WaveBtn", UDim2.new(0.555, 0, 0, 7), UDim2.new(0.17, 0, 0, 32), "웨이브 시작", UI.red, function()
+local waveLabel = label(top, "WaveLabel", UDim2.new(0.355, 0, 0, 8), UDim2.new(0.19, 0, 0, 30), "", UI.text, 18)
+local waveBtn = button(top, "WaveBtn", UDim2.new(0.555, 0, 0, 7), UDim2.new(0.17, 0, 0, 32), T("hud.start"), UI.red, function()
 	ACTION:FireServer("WaveStart")
 end)
-local rightInfo = label(top, "RightInfo", UDim2.new(0.735, 0, 0, 8), UDim2.new(0.255, -12, 0, 30), "처치 0 · 클리어 0", UI.dim, 16)
+local rightInfo = label(top, "RightInfo", UDim2.new(0.735, 0, 0, 8), UDim2.new(0.255, -12, 0, 30), "", UI.dim, 16)
 
--- 2행: 신분 · 재화 · 경험치 · 승급
-local rankChip = frame(top, "RankChip", UDim2.new(0, 12, 0, 50), UDim2.new(0, 0, 0, 36), UI.goldDark, 0.15)
-rankChip.Size = UDim2.new(0.12, 0, 0, 36)
+-- 2행: 신분 · 금전 · 옥패 · 목재 · 석재 · 경험치 · 승급
+local rankChip = frame(top, "RankChip", UDim2.new(0, 12, 0, 50), UDim2.new(0.12, 0, 0, 36), UI.goldDark, 0.15)
 corner(rankChip, 18)
-local rankText = label(rankChip, "RankText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "노비", UI.text, 20)
+local rankText = label(rankChip, "RankText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "", UI.text, 20)
 
-local moneyText = label(top, "Money", UDim2.new(0.128, 0, 0, 50), UDim2.new(0, 0, 0, 36), "150냥", UI.gold, 18)
-moneyText.Size = UDim2.new(0.14, 0, 0, 36)
-local woodText = label(top, "Wood", UDim2.new(0.272, 0, 0, 50), UDim2.new(0, 0, 0, 36), "목재 16", Color3.fromRGB(214, 178, 116), 18)
-woodText.Size = UDim2.new(0.11, 0, 0, 36)
-local stoneText = label(top, "Stone", UDim2.new(0.386, 0, 0, 50), UDim2.new(0, 0, 0, 36), "석재 10", Color3.fromRGB(190, 196, 204), 18)
-stoneText.Size = UDim2.new(0.11, 0, 0, 36)
+local moneyText = label(top, "Money", UDim2.new(0.128, 0, 0, 50), UDim2.new(0.115, 0, 0, 36), "", UI.gold, 18)
+local jadeText = label(top, "Jade", UDim2.new(0.245, 0, 0, 50), UDim2.new(0.078, 0, 0, 36), "", UI.jade, 17)
+local woodText = label(top, "Wood", UDim2.new(0.325, 0, 0, 50), UDim2.new(0.082, 0, 0, 36), "", Color3.fromRGB(214, 178, 116), 17)
+local stoneText = label(top, "Stone", UDim2.new(0.409, 0, 0, 50), UDim2.new(0.082, 0, 0, 36), "", Color3.fromRGB(190, 196, 204), 17)
 
-local expBack = frame(top, "ExpBack", UDim2.new(0.5, 0, 0, 50), UDim2.new(0, 0, 0, 36), UI.bg2, 0.1)
-expBack.Size = UDim2.new(0.2, 0, 0, 36)
+local expBack = frame(top, "ExpBack", UDim2.new(0.495, 0, 0, 50), UDim2.new(0.205, 0, 0, 36), UI.bg2, 0.1)
 corner(expBack, 6)
 local expFill = frame(expBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(0, 0, 1, 0), UI.blue, 0.1)
 corner(expFill, 6)
-local expText = label(expBack, "ExpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "경험치 0 / 120", UI.text, 16)
+local expText = label(expBack, "ExpText", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), "", UI.text, 16)
 
-local rankBtn = button(top, "RankBtn", UDim2.new(0.708, 0, 0, 50), UDim2.new(0.13, 0, 0, 36), "승급", UI.goldDark, function()
+local rankBtn = button(top, "RankBtn", UDim2.new(0.705, 0, 0, 50), UDim2.new(0.13, 0, 0, 36), T("hud.promote"), UI.goldDark, function()
 	ACTION:FireServer("RankUp")
 end)
 
-local nearText = label(top, "NearPad", UDim2.new(0.845, 0, 0, 50), UDim2.new(0.155, -12, 0, 36), "", UI.dim, 14)
+local nearText = label(top, "NearPad", UDim2.new(0.84, 0, 0, 50), UDim2.new(0.16, -12, 0, 36), "", UI.dim, 14)
 
--- ---------------------------------------------------------------- 좌측: 구역 워프 · 조명
-local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.30, 0), UDim2.new(0, 104, 0, 400), UI.bg, 1)
+-- ---------------------------------------------------------------- 좌측: 구역 워프 · 조명 · 언어
+local left = frame(root, "LeftBar", UDim2.new(0, 10, 0.28, 0), UDim2.new(0, 104, 0, 452), UI.bg, 1)
 local leftLayout = Instance.new("UIListLayout")
 leftLayout.Padding = UDim.new(0, 5)
 leftLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -4518,18 +5444,19 @@ local function addLeftButton(text, color, cb)
 	return b
 end
 
+local zoneButtons = {}
 for _, zone in ipairs(Shared.ZONES) do
-	addLeftButton(zone.name, UI.bg2, function() warpTo(zone.id) end)
+	zoneButtons[zone.id] = addLeftButton(Shared.zoneName(zone.id, lang), UI.bg2, function() warpTo(zone.id) end)
 end
 
 local spacer = frame(left, "Spacer", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 8), UI.bg, 1)
 orderIndex = orderIndex + 1
 spacer.LayoutOrder = orderIndex
 
-local lightNames = { { id = "day", name = "낮" }, { id = "sunset", name = "노을" }, { id = "night", name = "밤" } }
+local lightDefs = { { id = "day", key = "hud.day" }, { id = "sunset", key = "hud.sunset" }, { id = "night", key = "hud.night" } }
 local lightButtons = {}
-for _, l in ipairs(lightNames) do
-	lightButtons[l.id] = addLeftButton(l.name, UI.bg2, function()
+for _, l in ipairs(lightDefs) do
+	lightButtons[l.id] = addLeftButton(T(l.key), UI.bg2, function()
 		local preset = l.id
 		if preset == "day" then
 			Lighting.ClockTime = 14.4
@@ -4553,6 +5480,8 @@ for _, l in ipairs(lightNames) do
 	end)
 end
 
+local langBtn = addLeftButton(T("hud.langTo"), Color3.fromRGB(44, 62, 58), function() setLang(lang == "en" and "ko" or "en") end)
+
 -- ---------------------------------------------------------------- 우측: 채집 · 건설 · 스킬 · 상점
 local right = frame(root, "RightBar", UDim2.new(1, -96, 0.30, 0), UDim2.new(0, 86, 0, 300), UI.bg, 1)
 local rightLayout = Instance.new("UIListLayout")
@@ -4568,17 +5497,17 @@ local function addRightButton(text, color, cb, h)
 	return b
 end
 
-local gatherBtn = addRightButton("채집", Color3.fromRGB(52, 84, 52), function()
+local gatherBtn = addRightButton(T("hud.gather"), Color3.fromRGB(52, 84, 52), function()
 	ACTION:FireServer("GatherNearest")
 end)
-local buildBtn = addRightButton("건설", Color3.fromRGB(96, 72, 40), function()
+local buildBtn = addRightButton(T("hud.build"), Color3.fromRGB(96, 72, 40), function()
 	openModal("build")
 end)
-local skillBtn = addRightButton("스킬", Color3.fromRGB(70, 50, 86), function()
+local skillBtn = addRightButton(T("hud.skill"), Color3.fromRGB(70, 50, 86), function()
 	ACTION:FireServer("Skill")
 end, 64)
-local shopBtn = addRightButton("상점", Color3.fromRGB(84, 56, 46), function()
-	openModal("shop")
+local shopBtn = addRightButton(T("hud.shop"), Color3.fromRGB(84, 56, 46), function()
+	openShopModal("shop")
 end)
 
 -- ---------------------------------------------------------------- 토스트
@@ -4597,12 +5526,12 @@ local function showToast(text, kind)
 	elseif kind == "red" or kind == "warn" then color = Color3.fromRGB(240, 150, 120)
 	elseif kind == "info" then color = UI.dim end
 	toastText.TextColor3 = color
-	toastText.Text = text
+	toastText.Text = tostring(text or "")
 	toast.Visible = true
 	toastUntil = softClock + 3.2
 end
 
--- ---------------------------------------------------------------- 대형 금빛 배너 (승급 · 잭팟 · 균열 · 어명)
+-- ---------------------------------------------------------------- 대형 금빛 배너
 local banner = frame(root, "Banner", UDim2.new(0.5, -230, 0.34, 0), UDim2.new(0, 460, 0, 104), UI.bg2, 0.06)
 corner(banner, 16)
 banner.Visible = false
@@ -4623,8 +5552,8 @@ local function showBanner(title, sub, style)
 	elseif style == "hook" then accent = Color3.fromRGB(255, 224, 160) end
 	bannerStroke.Color = accent
 	bannerTitle.TextColor3 = accent
-	bannerTitle.Text = title
-	bannerSub.Text = sub
+	bannerTitle.Text = tostring(title or "")
+	bannerSub.Text = tostring(sub or "")
 	banner.Visible = true
 	banner.Size = UDim2.new(0, 380, 0, 96)
 	banner.Position = UDim2.new(0.5, -190, 0.34, 0)
@@ -4635,10 +5564,10 @@ local function showBanner(title, sub, style)
 	}):Play()
 end
 BANNER.OnClientEvent:Connect(function(title, sub, style)
-	showBanner(tostring(title or ""), tostring(sub or ""), tostring(style or "rank"))
+	showBanner(tr(tostring(title or "")), tr(tostring(sub or "")), tostring(style or "rank"))
 end)
 
--- ---------------------------------------------------------------- 모달
+-- ---------------------------------------------------------------- 모달 틀
 local modal = frame(root, "Modal", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Color3.fromRGB(0, 0, 0), 0.45)
 modal.Visible = false
 modal.Active = true
@@ -4649,9 +5578,9 @@ sizeLimit.MaxSize = Vector2.new(560, 660)
 sizeLimit.MinSize = Vector2.new(280, 320)
 sizeLimit.Parent = panel
 
-local modalTitle = label(panel, "Title", UDim2.new(0, 16, 0, 12), UDim2.new(1, -90, 0, 34), "건설", UI.gold, 24)
+local modalTitle = label(panel, "Title", UDim2.new(0, 16, 0, 12), UDim2.new(1, -90, 0, 34), T("build.title"), UI.gold, 24)
 local modalSub = label(panel, "Sub", UDim2.new(0, 16, 0, 48), UDim2.new(1, -32, 0, 26), "", UI.dim, 16)
-local closeBtn = button(panel, "Close", UDim2.new(1, -76, 0, 12), UDim2.new(0, 60, 0, 32), "닫기", UI.bg2, function()
+local closeBtn = button(panel, "Close", UDim2.new(1, -76, 0, 12), UDim2.new(0, 60, 0, 32), T("hud.close"), UI.bg2, function()
 	closeModal()
 end)
 
@@ -4670,25 +5599,38 @@ rowsLayout.Padding = UDim.new(0, 8)
 rowsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 rowsLayout.Parent = rows
 
-local menuData = { build = {}, shop = {}, nearPad = 0, nearPadZone = "" }
+local menuData = { build = {}, nearPad = 0, nearPadZone = "" }
 local modalMode = "build"
 local padInfo = nil
+
+-- 상점 · 소환 상태 (서버 08_Monetization 이 보낸다)
+local shopData = {
+	jade = 0, pity = 0, pityLimit = Shared.GACHA.PITY,
+	cost1 = Shared.CFG.GACHA_COST1, cost5 = Shared.CFG.GACHA_COST5,
+	products = {}, passes = {}, studio = false, loaded = false,
+}
+local gachaResults = {}
+local shopTab = "shop"
+
+local rowTotal = 0
 
 local function clearRows()
 	for _, c in ipairs(rows:GetChildren()) do
 		if c.Name == "Row" then c:Destroy() end
 	end
+	rowTotal = 0
 end
 
-local function finishRows(rowCount, rowHeight)
-	rows.Size = UDim2.new(1, 0, 0, rowCount * (rowHeight + 8) + 8)
-	scroll.CanvasSize = UDim2.new(0, 0, 0, rowCount * (rowHeight + 8) + 16)
+local function finishRows()
+	rows.Size = UDim2.new(1, 0, 0, rowTotal + 8)
+	scroll.CanvasSize = UDim2.new(0, 0, 0, rowTotal + 16)
 end
 
 local function buildRow(index, height)
 	local row = frame(rows, "Row", UDim2.new(0, 0, 0, 0), UDim2.new(1, -6, 0, height), UI.bg2, 0.15)
 	row.LayoutOrder = index
 	corner(row, 10)
+	rowTotal = rowTotal + height + 8
 	return row
 end
 
@@ -4696,94 +5638,247 @@ local function sendBuild(padId, btype)
 	ACTION:FireServer("Build", padId, btype)
 end
 
+-- 건설 목록 (이름·설명·가격 모두 언어에 맞춰)
+local function buildItemTexts(item)
+	local cost = { money = item.costMoney or 0, wood = item.costWood or 0, stone = item.costStone or 0 }
+	return Shared.buildingName(item.key, lang), Shared.buildingDesc(item.key, lang), Shared.costText(cost, lang)
+end
+
 local function openBuildRows()
 	clearRows()
 	local target = menuData.nearPad or 0
 	if padInfo and padInfo.padId then target = padInfo.padId end
-	local zoneName = (padInfo and padInfo.zoneName) or menuData.nearPadZone or ""
-	modalSub.Text = (target ~= 0) and ("건설 위치 · " .. tostring(zoneName) .. " " .. tostring(target) .. "번 터") or "가까운 빈 건설 터가 없습니다 — 터 가까이로 이동하세요"
+	local zoneName = tr((padInfo and padInfo.zoneName) or menuData.nearPadZone or "")
+	modalTitle.Text = T("build.title")
+	if target ~= 0 then
+		modalSub.Text = T("build.where", zoneName, target)
+	else
+		modalSub.Text = T("build.none")
+	end
 	local i = 0
 	for _, item in ipairs(menuData.build) do
 		i = i + 1
 		local row = buildRow(i, 76)
-		label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(0, 132, 0, 26), item.name, UI.gold, 22)
-		label(row, "Cost", UDim2.new(0, 12, 0, 32), UDim2.new(1, -120, 0, 24), item.costText, UI.dim, 16)
-		label(row, "Desc", UDim2.new(0, 12, 0, 54), UDim2.new(1, -120, 0, 18), item.desc, UI.dim, 13)
-		button(row, "Do", UDim2.new(1, -102, 0, 21), UDim2.new(0, 90, 0, 34), "건설", UI.goldDark, function()
+		local name, desc, costText = buildItemTexts(item)
+		label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(0, 132, 0, 26), name, UI.gold, 22)
+		label(row, "Cost", UDim2.new(0, 12, 0, 32), UDim2.new(1, -120, 0, 24), costText, UI.dim, 16)
+		label(row, "Desc", UDim2.new(0, 12, 0, 54), UDim2.new(1, -120, 0, 18), desc, UI.dim, 13)
+		button(row, "Do", UDim2.new(1, -102, 0, 21), UDim2.new(0, 90, 0, 34), T("build.do"), UI.goldDark, function()
 			if target == 0 then
-				showToast("가까운 빈 건설 터로 먼저 이동하세요", "warn")
+				showToast(T("build.moveFirst"), "warn")
 				return
 			end
 			sendBuild(target, item.key)
 		end)
 	end
-	finishRows(#menuData.build, 76)
+	finishRows()
 end
 
 local function openPadRows()
 	clearRows()
 	if not padInfo then return end
-	modalTitle.Text = "건설 터 " .. tostring(padInfo.padId)
+	modalTitle.Text = T("build.padTitle", padInfo.padId)
+	local zoneName = tr(padInfo.zoneName or "")
+	local buildingName = tr(padInfo.buildingName or "")
 	if padInfo.empty then
-		modalSub.Text = padInfo.zoneName .. " · 빈 터 — 지을 건물을 고르세요"
+		modalSub.Text = T("build.empty", zoneName)
 		local i = 0
 		for _, item in ipairs(menuData.build) do
 			i = i + 1
 			local row = buildRow(i, 76)
-			label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(0, 132, 0, 26), item.name, UI.gold, 22)
-			label(row, "Cost", UDim2.new(0, 12, 0, 32), UDim2.new(1, -120, 0, 24), item.costText, UI.dim, 16)
-			label(row, "Desc", UDim2.new(0, 12, 0, 54), UDim2.new(1, -120, 0, 18), item.desc, UI.dim, 13)
-			button(row, "Do", UDim2.new(1, -102, 0, 21), UDim2.new(0, 90, 0, 34), "건설", UI.goldDark, function()
+			local name, desc, costText = buildItemTexts(item)
+			label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(0, 132, 0, 26), name, UI.gold, 22)
+			label(row, "Cost", UDim2.new(0, 12, 0, 32), UDim2.new(1, -120, 0, 24), costText, UI.dim, 16)
+			label(row, "Desc", UDim2.new(0, 12, 0, 54), UDim2.new(1, -120, 0, 18), desc, UI.dim, 13)
+			button(row, "Do", UDim2.new(1, -102, 0, 21), UDim2.new(0, 90, 0, 34), T("build.do"), UI.goldDark, function()
 				sendBuild(padInfo.padId, item.key)
 			end)
 		end
-		finishRows(#menuData.build, 76)
+		finishRows()
 	else
-		modalSub.Text = padInfo.buildingName .. " Lv." .. tostring(padInfo.lv) .. " · " .. padInfo.zoneName
+		modalSub.Text = buildingName .. " Lv." .. tostring(padInfo.lv) .. " · " .. zoneName
 		local row = buildRow(1, 96)
-		label(row, "Name", UDim2.new(0, 12, 0, 8), UDim2.new(1, -120, 0, 26), padInfo.buildingName .. " Lv." .. tostring(padInfo.lv), UI.gold, 22)
-		label(row, "Cost", UDim2.new(0, 12, 0, 38), UDim2.new(1, -120, 0, 22), "업그레이드 " .. (padInfo.upgradeText or "최고 레벨"), UI.dim, 15)
-		label(row, "Refund", UDim2.new(0, 12, 0, 62), UDim2.new(1, -120, 0, 22), "철거 환급 " .. (padInfo.refundText or ""), UI.dim, 15)
+		label(row, "Name", UDim2.new(0, 12, 0, 8), UDim2.new(1, -120, 0, 26), buildingName .. " Lv." .. tostring(padInfo.lv), UI.gold, 22)
+		label(row, "Cost", UDim2.new(0, 12, 0, 38), UDim2.new(1, -120, 0, 22), T("build.upgradeCost", tr(padInfo.upgradeText or "")), UI.dim, 15)
+		label(row, "Refund", UDim2.new(0, 12, 0, 62), UDim2.new(1, -120, 0, 22), T("build.refund", tr(padInfo.refundText or "")), UI.dim, 15)
 		if padInfo.lv < 3 then
-			button(row, "Up", UDim2.new(1, -102, 0, 12), UDim2.new(0, 90, 0, 34), "업그레이드", UI.goldDark, function()
+			button(row, "Up", UDim2.new(1, -102, 0, 12), UDim2.new(0, 90, 0, 34), T("build.up"), UI.goldDark, function()
 				ACTION:FireServer("Upgrade", padInfo.padId)
 			end)
 		end
-		button(row, "Demolish", UDim2.new(1, -102, 0, 54), UDim2.new(0, 90, 0, 32), "철거", Color3.fromRGB(110, 52, 46), function()
+		button(row, "Demolish", UDim2.new(1, -102, 0, 54), UDim2.new(0, 90, 0, 32), T("build.demolish"), Color3.fromRGB(110, 52, 46), function()
 			ACTION:FireServer("Demolish", padInfo.padId)
 		end)
-		finishRows(1, 96)
+		finishRows()
 	end
 end
 
-local function openShopRows()
+-- ---------------------------------------------------------------- 상점 · 옥패 소환
+local function nameOf(entry)
+	return (lang == "en" and entry.nameEn) or entry.name
+end
+
+local function descOf(entry)
+	return (lang == "en" and entry.descEn) or entry.desc
+end
+
+local function renderShopModal()
 	clearRows()
-	modalTitle.Text = "상점 (모의 결제)"
-	modalSub.Text = "지금은 테스트용입니다 · DevProduct ID 자리 0"
-	local i = 0
-	for _, item in ipairs(menuData.shop) do
-		i = i + 1
-		local row = buildRow(i, 72)
-		label(row, "Name", UDim2.new(0, 12, 0, 6), UDim2.new(1, -120, 0, 26), item.name, UI.gold, 20)
-		label(row, "Desc", UDim2.new(0, 12, 0, 36), UDim2.new(1, -120, 0, 22), item.desc, UI.dim, 14)
-		button(row, "Buy", UDim2.new(1, -102, 0, 19), UDim2.new(0, 90, 0, 34), "구매", UI.goldDark, function()
-			ACTION:FireServer("Shop", item.id)
-		end)
+	modalTitle.Text = T("shop.title")
+	if shopData.loaded then
+		modalSub.Text = shopData.studio and T("shop.sub", math.floor(shopData.jade or 0)) or T("shop.subLive", math.floor(shopData.jade or 0))
+	else
+		modalSub.Text = T("hud.loading")
 	end
-	finishRows(#menuData.shop, 72)
+
+	-- 탭 줄
+	local tabsRow = buildRow(1, 34)
+	tabsRow.BackgroundTransparency = 1
+	local tabLayout = Instance.new("UIListLayout")
+	tabLayout.FillDirection = Enum.FillDirection.Horizontal
+	tabLayout.Padding = UDim.new(0, 8)
+	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tabLayout.Parent = tabsRow
+	for _, tab in ipairs({ { id = "shop", key = "shop.tabShop" }, { id = "gacha", key = "shop.tabGacha" } }) do
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.Size = UDim2.new(0.5, -4, 1, 0)
+		cell.LayoutOrder = (tab.id == "shop") and 1 or 2
+		cell.Parent = tabsRow
+		local active = (shopTab == tab.id)
+		local b = button(cell, "TabBtn", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), T(tab.key),
+			active and UI.goldDark or UI.bg2, function()
+				shopTab = tab.id
+				renderShopModal()
+			end)
+		b.TextColor3 = active and Color3.fromRGB(255, 240, 210) or UI.dim
+	end
+
+	local index = 1
+	if shopTab == "shop" then
+		-- 옥패 · 어좌 상품
+		index = index + 1
+		local head = buildRow(index, 24)
+		head.BackgroundTransparency = 1
+		label(head, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), T("shop.products"), UI.gold, 16)
+		for _, item in ipairs(shopData.products or {}) do
+			index = index + 1
+			local row = buildRow(index, 74)
+			label(row, "Icon", UDim2.new(0, 8, 0, 22), UDim2.new(0, 44, 0, 32), item.icon or "💠", UI.text, 26)
+			label(row, "Name", UDim2.new(0, 58, 0, 6), UDim2.new(1, -170, 0, 26), nameOf(item), UI.gold, 20)
+			label(row, "Desc", UDim2.new(0, 58, 0, 34), UDim2.new(1, -170, 0, 34), descOf(item), UI.dim, 14)
+			local btnText = item.sandbox and T("shop.test") or T("shop.buy")
+			button(row, "Buy", UDim2.new(1, -110, 0, 20), UDim2.new(0, 100, 0, 34), btnText, UI.goldDark, function()
+				MON:FireServer("BuyProduct", item.key)
+			end)
+		end
+
+		-- 게임패스
+		index = index + 1
+		local head2 = buildRow(index, 24)
+		head2.BackgroundTransparency = 1
+		label(head2, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), T("shop.passes"), UI.gold, 16)
+		for _, item in ipairs(shopData.passes or {}) do
+			index = index + 1
+			local row = buildRow(index, 74)
+			label(row, "Icon", UDim2.new(0, 8, 0, 22), UDim2.new(0, 44, 0, 32), item.icon or "👑", UI.text, 26)
+			label(row, "Name", UDim2.new(0, 58, 0, 6), UDim2.new(1, -170, 0, 26), nameOf(item), UI.gold, 20)
+			label(row, "Desc", UDim2.new(0, 58, 0, 34), UDim2.new(1, -170, 0, 34), descOf(item), UI.dim, 14)
+			if item.owned then
+				local tag = button(row, "Owned", UDim2.new(1, -110, 0, 20), UDim2.new(0, 100, 0, 34), T("shop.owned"), Color3.fromRGB(46, 78, 60), nil)
+				tag.TextColor3 = UI.jade
+			else
+				local btnText = item.sandbox and T("shop.test") or T("shop.buy")
+				button(row, "Buy", UDim2.new(1, -110, 0, 20), UDim2.new(0, 100, 0, 34), btnText, UI.goldDark, function()
+					MON:FireServer("BuyPass", item.key)
+				end)
+			end
+		end
+
+		index = index + 1
+		local note = buildRow(index, 30)
+		note.BackgroundTransparency = 1
+		label(note, "Note", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0),
+			shopData.studio and T("shop.testNote") or "", UI.dim, 13)
+	else
+		-- 천장 게이지
+		index = index + 1
+		local pityRow = buildRow(index, 46)
+		local limit = math.max(tonumber(shopData.pityLimit) or Shared.GACHA.PITY, 1)
+		local pity = math.clamp(tonumber(shopData.pity) or 0, 0, limit)
+		local barBack = frame(pityRow, "BarBack", UDim2.new(0, 10, 0, 30), UDim2.new(1, -20, 0, 10), UI.bg, 0.1)
+		corner(barBack, 5)
+		local barFill = frame(barBack, "Fill", UDim2.new(0, 0, 0, 0), UDim2.new(pity / limit, 0, 1, 0), UI.gold, 0)
+		corner(barFill, 5)
+		label(pityRow, "Pity", UDim2.new(0, 10, 0, 2), UDim2.new(1, -20, 0, 22), T("gacha.pity", pity, limit, math.max(limit - pity, 0)), UI.dim, 14)
+
+		-- 1회 / 5회
+		index = index + 1
+		local btnRow = buildRow(index, 58)
+		btnRow.BackgroundTransparency = 1
+		button(btnRow, "Pull1", UDim2.new(0, 4, 0, 4), UDim2.new(0.5, -8, 1, -8), T("gacha.pull1", shopData.cost1 or 50), UI.goldDark, function()
+			MON:FireServer("Gacha", 1)
+		end)
+		button(btnRow, "Pull5", UDim2.new(0.5, 4, 0, 4), UDim2.new(0.5, -8, 1, -8), T("gacha.pull5", shopData.cost5 or 225), Color3.fromRGB(126, 62, 132), function()
+			MON:FireServer("Gacha", 5)
+		end)
+
+		-- 확률표
+		index = index + 1
+		local rateRow = buildRow(index, 30)
+		local lucky = (tonumber(shopData.pityLimit) or Shared.GACHA.PITY) <= Shared.GACHA.PITY_LUCKY
+		label(rateRow, "Rates", UDim2.new(0, 6, 0, 0), UDim2.new(1, -12, 1, 0), lucky and T("gacha.ratesLucky") or T("gacha.rates"), UI.dim, 13)
+
+		-- 결과
+		index = index + 1
+		local head = buildRow(index, 24)
+		head.BackgroundTransparency = 1
+		label(head, "Head", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), T("gacha.results"), UI.gold, 16)
+		if #gachaResults == 0 then
+			index = index + 1
+			local empty = buildRow(index, 34)
+			empty.BackgroundTransparency = 1
+			label(empty, "Empty", UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 1, 0), T("gacha.empty"), UI.dim, 13)
+		else
+			for _, r in ipairs(gachaResults) do
+				index = index + 1
+				local reward = Shared.gachaReward(r.id)
+				local tier = Shared.GACHA.TIERS[r.tier] or Shared.GACHA.TIERS.common
+				local color = TIER_COLOR[r.tier] or UI.gray
+				if r.golden then color = Color3.fromRGB(255, 214, 96) end
+				local row = buildRow(index, 42)
+				label(row, "Icon", UDim2.new(0, 6, 0, 4), UDim2.new(0, 34, 0, 34), reward and reward.icon or "✨", color, 22)
+				local text = reward and ((lang == "en" and reward.en) or reward.ko) or r.id
+				label(row, "Name", UDim2.new(0, 44, 0, 2), UDim2.new(0.68, 0, 0, 24), text, UI.text, 17)
+				label(row, "Tier", UDim2.new(0, 44, 0, 22), UDim2.new(0.68, 0, 0, 18),
+					((lang == "en" and tier.en) or tier.ko) .. (r.golden and (" · " .. T("gacha.golden")) or ""), color, 13)
+			end
+		end
+	end
+
+	finishRows()
+end
+
+function openShopModal(tab)
+	modalMode = "shop"
+	padInfo = nil
+	shopTab = tab or "shop"
+	modal.Visible = true
+	renderShopModal()
+	MON:FireServer("Info")
 end
 
 function openModal(mode)
 	modalMode = mode
 	padInfo = nil
 	modal.Visible = true
-	modalTitle.Text = (mode == "shop") and "상점" or "건설"
-	ACTION:FireServer("Menu")
 	if mode == "shop" then
-		openShopRows()
-	else
-		openBuildRows()
+		openShopModal("shop")
+		return
 	end
+	modalTitle.Text = T("build.title")
+	ACTION:FireServer("Menu")
+	openBuildRows()
 end
 
 function closeModal()
@@ -4795,15 +5890,14 @@ function openPadModal(info)
 	padInfo = info
 	modalMode = "pad"
 	modal.Visible = true
-	modalTitle.Text = "건설 터 " .. tostring(info.padId)
+	modalTitle.Text = T("build.padTitle", info.padId)
 	ACTION:FireServer("Menu")
 	if #menuData.build == 0 then
-		modalSub.Text = "불러오는 중…"
+		modalSub.Text = T("hud.loading")
 	else
 		openPadRows()
 	end
 end
-
 
 -- ---------------------------------------------------------------- HUD 갱신
 local state = {}
@@ -4822,54 +5916,94 @@ local function applyState(s)
 	hpFill.Size = UDim2.new(ratio, 0, 1, 0)
 	hpFill.BackgroundColor3 = (ratio > 0.5) and Color3.fromRGB(196, 78, 62)
 		or ((ratio > 0.25) and Color3.fromRGB(214, 146, 54) or Color3.fromRGB(214, 60, 48))
-	hpText.Text = fmt(hp) .. " / " .. fmt(maxHp)
+	local hpText = hpBack:FindFirstChild("HpText")
+	if hpText then hpText.Text = fmt(hp) .. " / " .. fmt(maxHp) end
 
-	local waveText = "웨이브 " .. fmt(s.wave) .. " · 적 " .. fmt(s.enemies)
+	local waveText = T("hud.wave", fmt(s.wave), fmt(s.enemies))
 	if s.waveOn then
-		waveText = waveText .. " (진행 중)"
+		waveText = waveText .. " " .. T("hud.live")
 	elseif not s.maxRank and (tonumber(s.wave) or 0) > 0 then
-		waveText = waveText .. " · " .. fmt(s.countdown) .. "초"
+		waveText = waveText .. " · " .. T("hud.sec", fmt(s.countdown))
 	end
 	waveLabel.Text = waveText
-	waveBtn.Text = s.waveOn and "진행 중" or "웨이브 시작"
+	waveBtn.Text = s.waveOn and T("hud.running") or T("hud.start")
 	waveBtn.BackgroundColor3 = s.waveOn and Color3.fromRGB(70, 60, 56) or UI.red
-	rightInfo.Text = "처치 " .. fmt(s.kills) .. " · 클리어 " .. fmt(s.cleared) .. " · 건물 " .. fmt(s.buildings)
+	rightInfo.Text = T("hud.stats", fmt(s.kills), fmt(s.cleared), fmt(s.buildings))
 
-	rankText.Text = tostring(s.rankName or "노비")
-	moneyText.Text = fmt(s.money) .. "냥"
-	woodText.Text = "목재 " .. fmt(s.wood)
-	stoneText.Text = "석재 " .. fmt(s.stone)
+	local rankIndex = tonumber(s.rank) or 0
+	rankText.Text = Shared.rankName(rankIndex, lang)
+	moneyText.Text = T("hud.money", fmt(s.money))
+	woodText.Text = T("hud.wood", fmt(s.wood))
+	stoneText.Text = T("hud.stone", fmt(s.stone))
+	shopData.jade = math.floor(tonumber(s.jade) or shopData.jade or 0)
+	jadeText.Text = T("hud.jade", shopData.jade)
+	if s.gachaPity ~= nil then shopData.pity = tonumber(s.gachaPity) or shopData.pity end
 
 	local needExp = tonumber(s.nextExp) or 0
 	local curExp = tonumber(s.exp) or 0
 	local prevNeed = 0
-	local nextRankIndex = (tonumber(s.rank) or 0) + 2
-	local prevRank = Shared.RANKS[(tonumber(s.rank) or 0) + 1]
+	local prevRank = Shared.RANKS[rankIndex + 1]
 	if prevRank then prevNeed = prevRank.exp end
 	local span = math.max(needExp - prevNeed, 1)
 	local got = math.clamp((curExp - prevNeed) / span, 0, 1)
 	expFill.Size = UDim2.new(got, 0, 1, 0)
-	if s.maxRank then
-		expText.Text = "경험치 " .. fmt(curExp) .. " · 최고 신분"
-	else
-		expText.Text = "경험치 " .. fmt(curExp) .. " / " .. fmt(needExp)
+	local expLabel = expBack:FindFirstChild("ExpText")
+	if expLabel then
+		if s.maxRank then
+			expLabel.Text = T("hud.expMax", fmt(curExp))
+		else
+			expLabel.Text = T("hud.exp", fmt(curExp), fmt(needExp))
+		end
 	end
 
-	rankBtn.Text = s.canRank and "승급 가능" or "승급"
+	rankBtn.Text = s.canRank and T("hud.promoteReady") or T("hud.promote")
 	rankBtn.BackgroundColor3 = s.canRank and Color3.fromRGB(168, 128, 44) or UI.goldDark
 
 	skillCdShown = tonumber(s.skillCd) or 0
+	local skillName = Shared.skillName(rankIndex, lang)
 	if skillCdShown > 0 then
-		skillBtn.Text = tostring(s.skillName or "스킬") .. "\n" .. fmt(skillCdShown) .. "초"
+		skillBtn.Text = skillName .. "\n" .. T("hud.sec", fmt(skillCdShown))
 	else
-		skillBtn.Text = tostring(s.skillName or "스킬") .. "\n사용 가능"
+		skillBtn.Text = skillName .. "\n" .. T("hud.ready")
 	end
 	skillBtn.BackgroundColor3 = (skillCdShown > 0) and Color3.fromRGB(58, 48, 66) or Color3.fromRGB(104, 74, 132)
 
 	if (tonumber(s.nearPad) or 0) > 0 then
-		nearText.Text = "빈 터 · " .. tostring(s.nearPadZone or "") .. " " .. fmt(s.nearPad)
+		nearText.Text = T("hud.nearPad", tr(tostring(s.nearPadZone or "")), fmt(s.nearPad))
 	else
 		nearText.Text = ""
+	end
+end
+
+-- ---------------------------------------------------------------- 언어 전환
+function setLang(nextLang)
+	if nextLang ~= "ko" and nextLang ~= "en" then return end
+	lang = nextLang
+	langBtn.Text = T("hud.langTo")
+	throneLabel.Text = T("hud.throne")
+	closeBtn.Text = T("hud.close")
+	rankBtn.Text = state.canRank and T("hud.promoteReady") or T("hud.promote")
+	gatherBtn.Text = T("hud.gather")
+	buildBtn.Text = T("hud.build")
+	shopBtn.Text = T("hud.shop")
+	for _, zone in ipairs(Shared.ZONES) do
+		local b = zoneButtons[zone.id]
+		if b then b.Text = Shared.zoneName(zone.id, lang) end
+	end
+	for _, l in ipairs(lightDefs) do
+		local b = lightButtons[l.id]
+		if b then b.Text = T(l.key) end
+	end
+	waveBtn.Text = state.waveOn and T("hud.running") or T("hud.start")
+	if state and next(state) ~= nil then applyState(state) end
+	if modal.Visible then
+		if modalMode == "shop" then
+			renderShopModal()
+		elseif modalMode == "pad" then
+			openPadRows()
+		else
+			openBuildRows()
+		end
 	end
 end
 
@@ -4877,12 +6011,11 @@ SYNC.OnClientEvent:Connect(function(payload)
 	if type(payload) ~= "table" then return end
 	if payload.kind == "menu" then
 		menuData.build = payload.build or {}
-		menuData.shop = payload.shop or {}
 		menuData.nearPad = payload.nearPad or 0
 		menuData.nearPadZone = payload.nearPadZone or ""
 		if modal.Visible then
 			if modalMode == "shop" then
-				openShopRows()
+				renderShopModal()
 			elseif modalMode == "pad" then
 				openPadRows()
 			else
@@ -4895,22 +6028,49 @@ SYNC.OnClientEvent:Connect(function(payload)
 		menuData.nearPadZone = payload.zoneName or ""
 		openPadModal(payload)
 		return
+	elseif payload.kind == "shop" then
+		shopData.jade = tonumber(payload.jade) or shopData.jade
+		shopData.pity = tonumber(payload.pity) or shopData.pity
+		shopData.pityLimit = tonumber(payload.pityLimit) or shopData.pityLimit
+		shopData.cost1 = tonumber(payload.cost1) or shopData.cost1
+		shopData.cost5 = tonumber(payload.cost5) or shopData.cost5
+		shopData.products = payload.products or shopData.products
+		shopData.passes = payload.passes or shopData.passes
+		shopData.studio = payload.studio and true or false
+		shopData.loaded = true
+		jadeText.Text = T("hud.jade", shopData.jade)
+		if modal.Visible and modalMode == "shop" then renderShopModal() end
+		return
+	elseif payload.kind == "gacha" then
+		gachaResults = payload.results or {}
+		shopData.jade = tonumber(payload.jade) or shopData.jade
+		shopData.pity = tonumber(payload.pity) or shopData.pity
+		shopData.pityLimit = tonumber(payload.pityLimit) or shopData.pityLimit
+		jadeText.Text = T("hud.jade", shopData.jade)
+		if #gachaResults > 0 and not (modal.Visible and modalMode == "shop") then
+			local best, bestRank = nil, -1
+			local order = { common = 0, rare = 1, epic = 2, legendary = 3 }
+			for _, r in ipairs(gachaResults) do
+				local rankValue = order[r.tier] or 0
+				if rankValue > bestRank then best, bestRank = r, rankValue end
+			end
+			local reward = best and Shared.gachaReward(best.id)
+			local tier = best and Shared.GACHA.TIERS[best.tier]
+			if reward and tier then
+				showToast(((lang == "en" and tier.en) or tier.ko) .. " · " .. ((lang == "en" and reward.en) or reward.ko), bestRank >= 2 and "gold" or "info")
+			end
+		end
+		if modal.Visible and modalMode == "shop" then renderShopModal() end
+		return
 	end
 	applyState(payload)
 end)
 
 NOTICE.OnClientEvent:Connect(function(text, kind)
 	if type(text) == "string" then
-		showToast(text, kind)
+		showToast(tr(text), kind)
 	end
 end)
-
--- 서버가 보낸 판 정보로 건설/철거 창을 갱신한 뒤 결과를 알린다
-local function refreshPadIfOpen()
-	if modal.Visible and modalMode == "pad" then
-		ACTION:FireServer("Menu")
-	end
-end
 
 -- ---------------------------------------------------------------- 입력 보조 (PC 단축키)
 local UserInputService = game:GetService("UserInputService")
@@ -4926,6 +6086,10 @@ if UserInputService then
 			ACTION:FireServer("GatherNearest")
 		elseif key == Enum.KeyCode.R then
 			ACTION:FireServer("WaveStart")
+		elseif key == Enum.KeyCode.G then
+			openShopModal("gacha")
+		elseif key == Enum.KeyCode.L then
+			setLang(lang == "en" and "ko" or "en")
 		end
 	end)
 end
@@ -4942,11 +6106,12 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if skillCdShown > 0 then
 		skillCdShown = math.max(0, skillCdShown - dt)
+		local skillName = Shared.skillName(tonumber(state.rank) or 0, lang)
 		if skillCdShown <= 0 then
-			skillBtn.Text = tostring(state.skillName or "스킬") .. "\n사용 가능"
+			skillBtn.Text = skillName .. "\n" .. T("hud.ready")
 			skillBtn.BackgroundColor3 = Color3.fromRGB(104, 74, 132)
 		else
-			skillBtn.Text = tostring(state.skillName or "스킬") .. "\n" .. math.ceil(skillCdShown) .. "초"
+			skillBtn.Text = skillName .. "\n" .. T("hud.sec", tostring(math.ceil(skillCdShown)))
 		end
 	end
 end)
@@ -4955,7 +6120,7 @@ end)
 task.delay(0.6, function()
 	ACTION:FireServer("Info")
 	ACTION:FireServer("Menu")
-	showToast("노비에서 왕까지 — 궁궐을 지키세요. 왼쪽 버튼으로 구역 이동, 오른쪽 [건설]로 시작!", "gold")
+	showToast(T("hud.welcome"), "gold")
 end)
 ]]></ProtectedString>
 				</Properties>

@@ -117,9 +117,13 @@ Shared.RANKS = {
 
 Shared.MAX_RANK = #Shared.RANKS
 
-function Shared.rankName(index)
+function Shared.rankName(index, lang)
 	local r = Shared.RANKS[index + 1]
-	return r and r.name or "?"
+	if not r then return "?" end
+	if lang == "en" and Shared.EN_EXTRA and Shared.EN_EXTRA.rank[index + 1] then
+		return Shared.EN_EXTRA.rank[index + 1]
+	end
+	return r.name
 end
 
 -- ---------------------------------------------------------------- 건물 6종
@@ -174,11 +178,11 @@ function Shared.canPay(data, cost)
 	return data.money >= cost.money and data.wood >= cost.wood and data.stone >= cost.stone
 end
 
-function Shared.costText(cost)
+function Shared.costText(cost, lang)
 	local parts = {}
-	if cost.money > 0 then parts[#parts + 1] = cost.money .. "냥" end
-	if cost.wood > 0 then parts[#parts + 1] = "목재 " .. cost.wood end
-	if cost.stone > 0 then parts[#parts + 1] = "석재 " .. cost.stone end
+	if cost.money > 0 then parts[#parts + 1] = (lang == "en") and (cost.money .. " Gold") or (cost.money .. "냥") end
+	if cost.wood > 0 then parts[#parts + 1] = (lang == "en") and ("Wood " .. cost.wood) or ("목재 " .. cost.wood) end
+	if cost.stone > 0 then parts[#parts + 1] = (lang == "en") and ("Stone " .. cost.stone) or ("석재 " .. cost.stone) end
 	return table.concat(parts, " · ")
 end
 
@@ -395,6 +399,498 @@ end
 
 function Shared.waveReward(n)
 	return 70 + 28 * n, 90 + 50 * n
+end
+
+-- ================================================================ V4 : 옥패(제2화폐) · 수익화 · 다국어
+-- 이 한 곳만 고치면 서버(08_Monetization) · 클라이언트(04 HUD) · 사파리판이 같은 값을 본다.
+
+function Shared.pick(lang, ko, en)
+	if lang == "en" and en ~= nil then return en end
+	return ko
+end
+
+Shared.CFG.START_JADE = 50          -- 새로 입궁한 플레이어가 옥패 소환 1회를 체험하는 기본 옥패
+Shared.CFG.GACHA_COST1 = 50         -- 1회 소환
+Shared.CFG.GACHA_COST5 = 225        -- 5회 소환 (10% 할인)
+Shared.CFG.JADE_BOOT = 0            -- 옥패를 쓰고 난 뒤 남는 하한
+
+Shared.REMOTES.MONETIZE = "PalaceMonetize"   -- 클라이언트 ↔ 08_Monetization (상점 · 옥패 소환)
+
+-- ---------------------------------------------------------------- 게임패스 · 개발자 상품
+-- Creator Hub 에서 발행한 실제 ID 로 아래 id 만 바꾸면 된다. 0 = 아직 미발행 (Studio 테스트 모드)
+Shared.GAMEPASSES = {
+	DoubleSpeed = { id = 0, icon = "🏃", name = "질주 옥새", nameEn = "Swift Seal",
+		desc = "이동 속도 2배 (영구)", descEn = "2x walk speed (permanent)" },
+	VIPRoyal    = { id = 0, icon = "👑", name = "왕실 후원", nameEn = "Royal Patron",
+		desc = "금전·경험치 획득 +25% (영구)", descEn = "+25% gold & EXP (permanent)" },
+	LuckySummon = { id = 0, icon = "🍀", name = "행운의 옥패", nameEn = "Lucky Jade",
+		desc = "소환 천장 30회 · 전설 확률 1.5배", descEn = "Pity at 30 · 1.5x legendary rate" },
+}
+Shared.GAMEPASS_ORDER = { "DoubleSpeed", "VIPRoyal", "LuckySummon" }
+
+Shared.DEV_PRODUCTS = {
+	Jade100      = { id = 0, icon = "💠", name = "옥패 100", nameEn = "100 Jade",
+		desc = "옥패 100개 (소환 2회)", descEn = "100 jade (2 summons)", jade = 100 },
+	Jade500      = { id = 0, icon = "💎", name = "옥패 550", nameEn = "550 Jade",
+		desc = "옥패 500 + 보너스 50", descEn = "500 jade + 50 bonus", jade = 550 },
+	ThroneRevive = { id = 0, icon = "🏯", name = "어좌 복원", nameEn = "Throne Restore",
+		desc = "어좌 HP 50% 회복 · 최대 HP +150", descEn = "Heal throne 50% · +150 max HP" },
+}
+Shared.DEV_PRODUCT_ORDER = { "Jade100", "Jade500", "ThroneRevive" }
+
+-- ---------------------------------------------------------------- 옥패 소환 (가챠)
+Shared.GACHA = {
+	PITY = 40,                        -- 40회 안에 전설 확정
+	PITY_LUCKY = 30,                  -- 행운의 옥패 보유 시 천장 30회
+	RATES = { legendary = 0.03, epic = 0.12, rare = 0.30 },   -- 나머지 = common
+	LEGEND_MUL_LUCKY = 1.5,           -- 전설 확률 배수
+	GOLDEN_CHANCE = 0.10,             -- 희귀 이상이 황금 변이로 터질 확률
+	TIERS = {
+		common = { ko = "일반", en = "Common" },
+		rare = { ko = "희귀", en = "Rare" },
+		epic = { ko = "영웅", en = "Epic" },
+		legendary = { ko = "전설", en = "Legendary" },
+	},
+	POOL = {
+		{ id = "coin120", tier = "common", icon = "💰", ko = "금전 +120냥", en = "+120 Gold", kind = "money", amount = 120 },
+		{ id = "wood30", tier = "common", icon = "🪵", ko = "목재 +30", en = "+30 Wood", kind = "wood", amount = 30 },
+		{ id = "stone24", tier = "common", icon = "🪨", ko = "석재 +24", en = "+24 Stone", kind = "stone", amount = 24 },
+		{ id = "militia2", tier = "common", icon = "🛡️", ko = "의병 2기 소환", en = "Summon 2 militia", kind = "unit", unitKind = "uibyeong", count = 2 },
+		{ id = "spear2", tier = "rare", icon = "⚔️", ko = "창병 2기 소환", en = "Summon 2 spearmen", kind = "unit", unitKind = "changbyeong", count = 2 },
+		{ id = "archer3", tier = "rare", icon = "🏹", ko = "궁수 3기 소환", en = "Summon 3 archers", kind = "unit", unitKind = "gungsu", count = 3 },
+		{ id = "coin420", tier = "rare", icon = "💰", ko = "금전 +420냥", en = "+420 Gold", kind = "money", amount = 420 },
+		{ id = "gather60", tier = "rare", icon = "🪓", ko = "채집 2배 60초", en = "2x gathering for 60s", kind = "buff", buff = "gather", dur = 60 },
+		{ id = "hwacha1", tier = "epic", icon = "🔥", ko = "황금 화차 1대", en = "1 Golden Hwacha", kind = "unit", unitKind = "hwacha", count = 1 },
+		{ id = "geumwi2", tier = "epic", icon = "👑", ko = "금위군 2기", en = "2 Royal Guards", kind = "unit", unitKind = "geumwi", count = 2 },
+		{ id = "coin1300", tier = "epic", icon = "💰", ko = "금전 +1,300냥", en = "+1,300 Gold", kind = "money", amount = 1300 },
+		{ id = "atk90", tier = "epic", icon = "💥", ko = "아군 공격력 +60% 90초", en = "Attack +60% for 90s", kind = "buff", buff = "atk", dur = 90 },
+		{ id = "storm700", tier = "legendary", icon = "🌩️", ko = "천벌 · 적 전체 700 피해", en = "Heaven's Wrath · 700 dmg to all foes", kind = "judgment", amount = 700 },
+		{ id = "royal3", tier = "legendary", icon = "🐉", ko = "금위군 3기 + 공격력 +80% 120초", en = "3 Royal Guards + Attack +80% for 120s", kind = "royal", count = 3, dur = 120 },
+		{ id = "coin3600", tier = "legendary", icon = "💎", ko = "금전 +3,600냥", en = "+3,600 Gold", kind = "money", amount = 3600 },
+		{ id = "jade60", tier = "legendary", icon = "💠", ko = "옥패 60개 환급", en = "60 Jade back", kind = "jade", amount = 60 },
+	},
+}
+
+function Shared.gachaCost(count)
+	if (tonumber(count) or 1) >= 5 then return Shared.CFG.GACHA_COST5 end
+	return Shared.CFG.GACHA_COST1
+end
+
+function Shared.gachaPityLimit(lucky)
+	return lucky and Shared.GACHA.PITY_LUCKY or Shared.GACHA.PITY
+end
+
+-- roll : 0 이상 1 미만 난수. pity : 지금까지 전설 없이 쌓인 소환 수.
+function Shared.gachaTier(roll, pity, limit, lucky)
+	pity = tonumber(pity) or 0
+	limit = tonumber(limit) or Shared.GACHA.PITY
+	if pity + 1 >= limit then return "legendary" end
+	local r = Shared.GACHA.RATES
+	local leg = r.legendary * (lucky and Shared.GACHA.LEGEND_MUL_LUCKY or 1)
+	roll = tonumber(roll) or 0
+	if roll < leg then return "legendary" end
+	if roll < leg + r.epic then return "epic" end
+	if roll < leg + r.epic + r.rare then return "rare" end
+	return "common"
+end
+
+function Shared.gachaPoolOf(tier)
+	local out = {}
+	for _, item in ipairs(Shared.GACHA.POOL) do
+		if item.tier == tier then out[#out + 1] = item end
+	end
+	return out
+end
+
+function Shared.gachaReward(id)
+	for _, item in ipairs(Shared.GACHA.POOL) do
+		if item.id == id then return item end
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------- 이름 (KO / EN)
+Shared.EN_NAME = {
+	zone = {
+		gate = "Gate · Gwanghwamun", plaza = "Great Plaza", pond = "Pond Pavilion",
+		hall = "Throne Hall", ridge = "Ridge Rampart",
+	},
+	building = {
+		jumak = "Tavern", sangjeom = "Guild Shop", smith = "Forge",
+		barrack = "Barracks", range = "Archery Range", tower = "Watchtower",
+	},
+	buildingDesc = {
+		jumak = "Auto-produces gold + EXP every second",
+		sangjeom = "Produces gold every second · supply bonus",
+		smith = "Allies +25% attack & defense (per level)",
+		barrack = "Auto-summons militia and spearmen",
+		range = "Summons archers, gunners and hwacha",
+		tower = "Auto-fires at approaching foes",
+	},
+	unit = {
+		uibyeong = "Militia", changbyeong = "Spearman", gungsu = "Archer", posu = "Gunner",
+		hwacha = "Hwacha", geumwi = "Royal Guard", bolt = "Storm Shaman",
+	},
+	enemy = {
+		zombie = "Plague Zombie", armor = "Armored Zombie", runner = "Dashing Wraith",
+		caster = "Miasma Shaman", wisp = "Wisp Fiend", bull = "Siege Ox King", boss = "Wraith Captain",
+		split = "Splitting Ghost", splitmini = "Split Shard", goblin = "Golden Goblin",
+	},
+	edict = {
+		blood = "Edict of Blood", gamble = "Edict of Gambling", interest = "Tavern Interest",
+		arsenal = "Armory Edict", bounty = "Bounty Edict",
+	},
+	post = { gateL = "Gate Left", gateR = "Gate Right", east = "East Gate", west = "West Gate" },
+}
+
+Shared.EN_EXTRA = {
+	rank = { "Slave", "Commoner", "Officer", "Minister", "King" },
+	randDesc = {
+		"12s double gold · EXP · gathering",
+		"Heal nearby allies 45 · gold scaled by buildings",
+		"Blue triple slash · 320 damage around you",
+		"Arrow storm · 15 explosive volleys",
+		"Golden dragon lightning · knockback · 3 guards · +60% attack 20s",
+	},
+	skillName = { "Grinding Gather", "Breath of the People", "Triple Moon Slash", "Hwacha Volley", "Golden Dragon Thunder" },
+}
+
+function Shared.zoneName(zoneId, lang)
+	if lang == "en" and Shared.EN_NAME.zone[zoneId] then return Shared.EN_NAME.zone[zoneId] end
+	return Shared.ZONE_NAME[zoneId] or zoneId
+end
+
+function Shared.buildingName(key, lang)
+	local b = Shared.BUILDINGS[key]
+	if not b then return key end
+	if lang == "en" and Shared.EN_NAME.building[key] then return Shared.EN_NAME.building[key] end
+	return b.name
+end
+
+function Shared.buildingDesc(key, lang)
+	local b = Shared.BUILDINGS[key]
+	if lang == "en" and Shared.EN_NAME.buildingDesc[key] then return Shared.EN_NAME.buildingDesc[key] end
+	return b and b.desc or ""
+end
+
+function Shared.unitName(key, lang)
+	local u = Shared.UNITS[key]
+	if lang == "en" and Shared.EN_NAME.unit[key] then return Shared.EN_NAME.unit[key] end
+	return u and u.name or key
+end
+
+function Shared.enemyName(key, lang)
+	local e = Shared.ENEMIES[key]
+	if lang == "en" and Shared.EN_NAME.enemy[key] then return Shared.EN_NAME.enemy[key] end
+	return e and e.name or key
+end
+
+function Shared.skillName(index, lang)
+	local r = Shared.RANKS[index + 1]
+	if not r or not r.skill then return "" end
+	if lang == "en" and Shared.EN_EXTRA.skillName[index + 1] then return Shared.EN_EXTRA.skillName[index + 1] end
+	return r.skill.name
+end
+
+function Shared.skillDesc(index, lang)
+	local r = Shared.RANKS[index + 1]
+	if not r or not r.skill then return "" end
+	if lang == "en" and Shared.EN_EXTRA.randDesc[index + 1] then return Shared.EN_EXTRA.randDesc[index + 1] end
+	return r.skill.desc
+end
+
+-- ---------------------------------------------------------------- HUD 문구 (KO / EN)
+Shared.I18N = { ko = {}, en = {} }
+local KO, EN = Shared.I18N.ko, Shared.I18N.en
+local function kv(key, ko, en) KO[key] = ko; EN[key] = en end
+
+kv("hud.throne", "어좌", "Throne")
+kv("hud.wave", "웨이브 %d · 적 %d", "Wave %d · Foes %d")
+kv("hud.live", "(진행 중)", "(live)")
+kv("hud.sec", "%d초", "%ds")
+kv("hud.start", "웨이브 시작", "Start Wave")
+kv("hud.running", "진행 중", "Running")
+kv("hud.stats", "처치 %d · 클리어 %d · 건물 %d", "Kills %d · Clears %d · Builds %d")
+kv("hud.money", "%d냥", "%d Gold")
+kv("hud.wood", "목재 %d", "Wood %d")
+kv("hud.stone", "석재 %d", "Stone %d")
+kv("hud.jade", "옥패 %d", "Jade %d")
+kv("hud.exp", "경험치 %d / %d", "EXP %d / %d")
+kv("hud.expMax", "경험치 %d · 최고 신분", "EXP %d · top rank")
+kv("hud.promote", "승급", "Promote")
+kv("hud.promoteReady", "승급 가능", "Promotable")
+kv("hud.gather", "채집", "Gather")
+kv("hud.build", "건설", "Build")
+kv("hud.skill", "스킬", "Skill")
+kv("hud.shop", "상점", "Shop")
+kv("hud.ready", "사용 가능", "Ready")
+kv("hud.close", "닫기", "Close")
+kv("hud.loading", "불러오는 중…", "Loading…")
+kv("hud.nearPad", "빈 터 · %s %d", "Empty pad · %s %d")
+kv("hud.day", "낮", "Day")
+kv("hud.sunset", "노을", "Sunset")
+kv("hud.night", "밤", "Night")
+kv("hud.langTo", "EN", "한글")
+kv("hud.langTip", "영어로 보기", "View in Korean")
+kv("hud.welcome", "노비에서 왕까지 — 궁궐을 지키세요. 왼쪽 버튼으로 구역 이동, 오른쪽 [건설]로 시작!",
+	"From slave to king — defend the palace. Warp with the left buttons, start with [Build] on the right!")
+kv("build.title", "건설", "Build")
+kv("build.padTitle", "건설 터 %d", "Build pad %d")
+kv("build.where", "건설 위치 · %s %d번 터", "Build site · %s pad %d")
+kv("build.none", "가까운 빈 건설 터가 없습니다 — 터 가까이로 이동하세요", "No empty pad nearby — move closer to a pad")
+kv("build.empty", "%s · 빈 터 — 지을 건물을 고르세요", "%s · empty pad — pick a building")
+kv("build.do", "건설", "Build")
+kv("build.up", "업그레이드", "Upgrade")
+kv("build.demolish", "철거", "Demolish")
+kv("build.upgradeCost", "업그레이드 %s", "Upgrade %s")
+kv("build.refund", "철거 환급 %s", "Demolish refund %s")
+kv("build.moveFirst", "가까운 빈 건설 터로 먼저 이동하세요", "Move to an empty pad first")
+kv("shop.title", "상점 · 옥패", "Shop · Jade")
+kv("shop.tabShop", "상점", "Shop")
+kv("shop.tabGacha", "옥패 소환", "Jade Summon")
+kv("shop.sub", "옥패 %d개 보유 · 실결제 없이 체험할 수 있는 테스트 모드입니다", "You have %d jade · test mode, no real payment")
+kv("shop.subLive", "옥패 %d개 보유", "You have %d jade")
+kv("shop.buy", "구매", "Buy")
+kv("shop.test", "테스트 구매", "Test buy")
+kv("shop.owned", "보유 중", "Owned")
+kv("shop.roblox", "로벅스 %d", "%d Robux")
+kv("shop.products", "옥패 · 어좌 상품", "Jade & throne products")
+kv("shop.passes", "게임패스 (영구)", "Game passes (permanent)")
+kv("shop.testNote", "Studio 테스트 모드 · 실제 로벅스가 청구되지 않습니다", "Studio test mode · no Robux is charged")
+kv("gacha.title", "옥패 소환", "Jade Summon")
+kv("gacha.pity", "천장 %d/%d · 다음 %d회 안에 전설 확정", "Pity %d/%d · legendary within %d more")
+kv("gacha.pull1", "1회 소환 · 옥패 %d", "Summon x1 · %d jade")
+kv("gacha.pull5", "5회 소환 · 옥패 %d", "Summon x5 · %d jade")
+kv("gacha.rates", "전설 3%% · 영웅 12%% · 희귀 30%% · 일반 55%%", "Legendary 3%% · Epic 12%% · Rare 30%% · Common 55%%")
+kv("gacha.ratesLucky", "전설 4.5%% · 영웅 12%% · 희귀 30%% · 일반 53.5%%", "Legendary 4.5%% · Epic 12%% · Rare 30%% · Common 53.5%%")
+kv("gacha.results", "최근 소환 결과", "Latest summons")
+kv("gacha.empty", "아직 소환하지 않았습니다 — 첫 소환은 옥패 50개입니다", "No summons yet — your first pull costs 50 jade")
+kv("gacha.noJade", "옥패가 부족합니다", "Not enough jade")
+kv("gacha.golden", "황금 변이!", "GOLDEN!")
+kv("gacha.legendBanner", "전설 강림!", "LEGENDARY!")
+kv("gacha.epicBanner", "영웅 소환!", "EPIC SUMMON!")
+
+function Shared.langFromLocale(localeId)
+	local s = tostring(localeId or ""):lower()
+	if s:sub(1, 2) == "ko" then return "ko" end
+	return "en"
+end
+
+local unpackFn = table.unpack or unpack
+
+function Shared.T(lang, key, ...)
+	local table_ = Shared.I18N[lang] or KO
+	local tmpl = table_[key]
+	if tmpl == nil then tmpl = KO[key] end
+	if tmpl == nil then return tostring(key) end
+	local n = select("#", ...)
+	if n > 0 then
+		local args = { ... }
+		-- %d 자리에 "3" 같은 문자열이 와도 터지지 않게 숫자로 바꿔 준다
+		for i = 1, n do
+			local v = args[i]
+			if type(v) == "string" and tonumber(v) then args[i] = tonumber(v) end
+		end
+		local ok, out = pcall(string.format, tmpl, unpackFn(args, 1, n))
+		if ok then return out end
+	end
+	return tmpl
+end
+
+-- ---------------------------------------------------------------- 서버가 보낸 한국어 문장 → 영어
+-- 서버 알림·배너는 한국어 원문으로 오고, 클라이언트가 Shared.tr 로 바꿔 보여 준다.
+-- 긴 문장이 짧은 조각보다 먼저 적용되도록 길이순으로 정렬한다.
+Shared.PHRASES = {
+	{ "1+1 대성공!", "1+1 JACKPOT!" },
+	{ "전설 강림!", "LEGENDARY SUMMON!" },
+	{ "전설 영웅 강림!", "Legendary Hero!" },
+	{ "영웅 소환!", "EPIC SUMMON!" },
+	{ "황금 변이!", "GOLDEN VARIANT!" },
+	{ "옥패 소환 · 전설", "Jade Summon · Legendary" },
+	{ "옥패 소환", "Jade Summon" },
+	{ "옥패 충전!", "Jade Charged!" },
+	{ "옥패 +", "Jade +" },
+	{ "옥패가 부족합니다 (필요 ", "Not enough jade (need " },
+	{ " · 보유 ", " · have " },
+	{ "어좌 복원!", "Throne Restored!" },
+	{ "HP 50% 회복 · 최대 HP +150", "healed 50% · +150 max HP" },
+	{ "게임패스 해금!", "Game Pass Unlocked!" },
+	{ "게임패스 해금: ", "Game pass unlocked: " },
+	{ "질주 옥새", "Swift Seal" },
+	{ "이동 속도 2배 (영구)", "2x walk speed (permanent)" },
+	{ "왕실 후원", "Royal Patron" },
+	{ "금전·경험치 획득 +25% (영구)", "+25% gold & EXP (permanent)" },
+	{ "행운의 옥패", "Lucky Jade" },
+	{ "소환 천장 30회 · 전설 확률 1.5배", "Pity at 30 · 1.5x legendary rate" },
+	{ "이미 보유 중인 게임패스입니다", "You already own this game pass" },
+	{ "알 수 없는 상품입니다", "Unknown product" },
+	{ "첫 전투!", "First Battle!" },
+	{ "역병 균열 개방!", "Plague Rift Opened!" },
+	{ "역병 균열!", "Plague Rift!" },
+	{ "전설 영웅 강림!", "Legendary Hero!" },
+	{ "황금 도깨비 출현!", "Golden Goblin Appeared!" },
+	{ "황금 도깨비 처치!", "Golden Goblin Slain!" },
+	{ "황금 도깨비가 나타났습니다! 놓치지 마세요", "A golden goblin appeared! Don't miss it" },
+	{ "황금 도깨비를 놓쳤습니다…", "The golden goblin escaped…" },
+	{ "창귀 대장 처치!", "Wraith Captain Slain!" },
+	{ "창귀 대장이 쓰러졌습니다!", "The wraith captain has fallen!" },
+	{ "왕 등극!", "Coronation!" },
+	{ "어좌가 함락되었습니다… 진지를 재정비하세요", "The throne has fallen… regroup and rebuild" },
+	{ "님이 왕좌에 올랐습니다! 궁궐이 새 주인을 맞이합니다", " takes the throne! The palace has a new master" },
+	{ "님이 정전 어좌의 주인이 되었습니다", " now holds the throne hall" },
+	{ "저장소에 연결하지 못해 이번 판은 저장되지 않습니다", "Could not reach DataStore — this run will not be saved" },
+	{ "건설 터 가까이로 이동하세요", "Move closer to a build pad" },
+	{ "가까이에 자원 노드가 없습니다", "No resource node nearby" },
+	{ "자원 노드 가까이로 이동하세요", "Move closer to a resource node" },
+	{ "이미 웨이브가 진행 중입니다", "A wave is already running" },
+	{ "조금 뒤에 다시 채집하세요", "Gather again in a moment" },
+	{ "이미 캐낸 자원입니다", "This node is already harvested" },
+	{ "이미 건물이 있는 터입니다", "This pad already has a building" },
+	{ "터를 찾지 못했습니다", "Build pad not found" },
+	{ "이 터에 건물이 없습니다", "No building on this pad" },
+	{ "알 수 없는 건물입니다", "Unknown building" },
+	{ "이미 최고 레벨입니다", "Already at max level" },
+	{ "재화가 부족합니다", "Not enough resources" },
+	{ "이미 왕입니다 — 더 오를 신분이 없습니다", "You are already King — no higher rank" },
+	{ "이미 왕입니다", "You are already King" },
+	{ "승급 조건 부족 — 금전 ", "Promotion needs " },
+	{ "승급 조건 부족", "Promotion requirements not met" },
+	{ "영지 — 4인이 정문 좌/우·동문·서문을 나눠 지킵니다", " territory — four players split Gate L/R, East and West gates" },
+	{ "영지에 함께합니다! 4인이 자리를 나눠 어좌를 지킵니다", " territory join you! Four players split the throne's defense" },
+	{ "의병 3명이 함께합니다! 위의 [웨이브 시작]을 눌러 첫 전투를 해보세요", "3 militia joined you! Press [Start Wave] above for your first fight" },
+	{ "의병 3명이 ", "3 militia arrived at " },
+	{ "건설 완료 (", "built (" },
+	{ "번 터)", " pad)" },
+	{ "철거 완료", "Demolished" },
+	{ "환급", "refunded" },
+	{ "업그레이드!", "upgraded!" },
+	{ "출석 ", "Attendance day " },
+	{ "일차!", "!" },
+	{ "7일 연속 보너스!", "7-day streak bonus!" },
+	{ "내일도 오면 보상이 커집니다", "come back tomorrow for a bigger reward" },
+	{ "협동 클리어 보너스", "Co-op clear bonus" },
+	{ "명 참여", " players" },
+	{ "클리어! ", "cleared! " },
+	{ "신속의 구슬 — ", "Haste orb — " },
+	{ "초 공격 속도 증가", "s attack speed up" },
+	{ "구슬 +", "orb +" },
+	{ "황금 도깨비", "Golden Goblin" },
+	{ "도박 성공! 보유 금전 2배", "Gamble won! Gold doubled" },
+	{ "도박 실패… 변화 없음", "Gamble lost… no change" },
+	{ "도박 실패… 아무 일도 일어나지 않았다", "Gamble lost… nothing happened" },
+	{ "어명 실패", "Edict failed" },
+	{ "어명 [", "Edict [" },
+	{ "] 하달!", "] issued!" },
+	{ " 피의 칙령!", " Edict of Blood!" },
+	{ "피의 칙령!", "Edict of Blood!" },
+	{ "어좌 최대 HP -20% · 아군 전체 공격력 +50%", "Throne max HP -20% · all allies +50% attack" },
+	{ "SKILL 재사용 대기 ", " on cooldown " },
+	{ "재사용 대기 ", "cooldown " },
+	{ "억척 채집! ", "Grinding Gather! " },
+	{ "초간 획득 2배", "s double gains" },
+	{ "시전 대박! ", "Cast Jackpot! " },
+	{ "일섬 검기! ", "Triple Moon Slash! " },
+	{ "화차 일제사격! ", "Hwacha Volley! " },
+	{ "기 베기", " foes cut" },
+	{ "발", " shells" },
+	{ "어명! 적 ", "Royal Edict! " },
+	{ "기 밀치기 · 금위군 ", " foes pushed · " },
+	{ "기 · 공격력 +60%", " guards · +60% attack" },
+	{ "기 회복", " allies healed" },
+	{ "전용 스킬 [", " exclusive skill [" },
+	{ "] 사용 가능", "] unlocked" },
+	{ "승급! 전용 스킬 [", "Promoted! Exclusive skill [" },
+	{ "즉시 승급 → ", "Instant promotion → " },
+	{ "황금 화차 소환!", "Golden Hwacha summoned!" },
+	{ "천벌 부적 — 적 ", "Heaven's Wrath — " },
+	{ "기 타격", " foes hit" },
+	{ "적 전체 ", "all foes " },
+	{ "전설 영웅 강림! ", "Legendary hero! " },
+	{ "(체력·공격력 2배)", "(2x HP & attack)" },
+	{ " · 체력·공격력 2배", " · 2x HP & attack" },
+	{ "목재 +", "Wood +" },
+	{ "석재 +", "Stone +" },
+	{ "합성 완성! 체력·공격력 대폭 상승", " merge complete! HP & attack greatly boosted" },
+	{ "1기 추가 소환", " extra unit summoned" },
+	{ "기가 정문을 지킨다 · 약화 좀비 ", " militia hold the gate · " },
+	{ "기가 정문을 지킨다", " militia hold the gate" },
+	{ "약화 좀비 ", "weakened zombies " },
+	{ "무료 의병 ", "Free militia x" },
+	{ "기 소환 — 정문 앞 첫 전투 시작!", " summoned — first fight at the gate!" },
+	{ "정문 앞 첫 전투 시작!", "first fight at the gate!" },
+	{ "대광장·연못에서 ", "At the plaza and pond, " },
+	{ "기 솟아납니다", " foes rise" },
+	{ "역병 균열", "Plague Rift" },
+	{ "내부에서 ", "From within, " },
+	{ "기 출현", " foes appeared" },
+	{ "초 안에 처치하면 대량 전리품", "s to slay it for a big reward" },
+	{ "4방위 총공세 · 창귀 대장 출현!", "Four-front assault · Wraith Captain!" },
+	{ "4방위 습격 · 갑옷 좀비와 독안개 술사", "Four-front raid · armored zombies and shamans" },
+	{ "협동 자리: ", "Co-op post: " },
+	{ "VIP 모의 구매 — 5분간 금전·경험치 2배", "Sandbox VIP — 2x gold & EXP for 5 min" },
+	{ "옥패가 부족합니다", "Not enough jade" },
+	{ "옥패를 모두 사용했습니다", "Out of jade" },
+	{ "상품 ID가 아직 연결되지 않았습니다", "Product ID is not connected yet" },
+	{ "처치", "Kills" },
+	{ "건설 완료", "Built" },
+	{ "목재 ", "Wood " },
+	{ "석재 ", "Stone " },
+	{ "경험치", "EXP" },
+	{ "웨이브 ", "Wave " },
+	{ "정문 좌", "Gate Left" }, { "정문 우", "Gate Right" },
+	{ "동문", "East Gate" }, { "서문", "West Gate" }, { "북문", "North Gate" },
+	{ "정문", "Gate" }, { "대광장", "Great Plaza" }, { "연못 누각", "Pond Pavilion" },
+	{ "정전 어좌", "Throne Hall" }, { "뒷산 성곽", "Ridge Rampart" },
+	{ "주점", "Tavern" }, { "상점", "Guild Shop" }, { "대장간", "Forge" },
+	{ "병영", "Barracks" }, { "사격장", "Archery Range" }, { "망루", "Watchtower" },
+	{ "의병", "Militia" }, { "창병", "Spearman" }, { "궁수", "Archer" },
+	{ "포수", "Gunner" }, { "화차", "Hwacha" }, { "금위군", "Royal Guard" },
+	{ "번개 무당", "Storm Shaman" },
+	{ "노비", "Slave" }, { "양민", "Commoner" }, { "무관", "Officer" },
+	{ "대신", "Minister" }, { "왕", "King" },
+	{ "억척 채집", "Grinding Gather" }, { "민생의 숨결", "Breath of the People" },
+	{ "삼연월 검기", "Triple Moon Slash" }, { "화차 일제사격", "Hwacha Volley" },
+	{ "금룡 천뢰", "Golden Dragon Thunder" },
+	{ "냥", " Gold" },
+}
+
+local function plainReplace(s, from, to)
+	if from == "" then return s end
+	local out, i = {}, 1
+	while true do
+		local a, b = s:find(from, i, true)
+		if not a then
+			out[#out + 1] = s:sub(i)
+			break
+		end
+		out[#out + 1] = s:sub(i, a - 1)
+		out[#out + 1] = to
+		i = b + 1
+	end
+	return table.concat(out)
+end
+
+local phrasesSorted = nil
+local function phrases()
+	if phrasesSorted then return phrasesSorted end
+	local copy = {}
+	for i, pair in ipairs(Shared.PHRASES) do copy[i] = pair end
+	table.sort(copy, function(a, b)
+		if #a[1] == #b[1] then return a[1] < b[1] end
+		return #a[1] > #b[1]
+	end)
+	phrasesSorted = copy
+	return phrasesSorted
+end
+
+function Shared.tr(lang, text)
+	if lang ~= "en" then return text end
+	if text == nil then return "" end
+	local s = tostring(text)
+	for _, pair in ipairs(phrases()) do
+		if s:find(pair[1], 1, true) then s = plainReplace(s, pair[1], pair[2]) end
+	end
+	return s
 end
 
 return Shared

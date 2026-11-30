@@ -12,7 +12,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-URL = "file://" + os.path.join(HERE, "index.html") + "?skip=1"
+URL = "file://" + os.path.join(HERE, "index.html") + "?skip=1&lang=ko"   # 회귀 검사는 한국어 고정
 
 JS = r"""
 () => {

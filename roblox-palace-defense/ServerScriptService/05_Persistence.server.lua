@@ -39,12 +39,15 @@ end
 
 local function snapshot(player, pd, data)
 	return {
-		v = 1,
+		v = 2,
 		rank = pd.rank or 0,
 		money = pd.money or 0,
 		exp = pd.exp or 0,
 		wood = pd.wood or 0,
 		stone = pd.stone or 0,
+		jade = math.floor(pd.jade or 0),          -- V4 옥패(제2화폐)
+		pity = pd.gachaPity or 0,                 -- V4 소환 천장 카운터
+		power = pd.gachaPower or 0,               -- V4 누적 전설 소환
 		kills = pd.kills or 0,
 		bestWave = math.max(data.bestWave or 0, pd.bestWave or 0, Core.world.wave or 0),
 		lastDay = data.lastDay,
@@ -150,6 +153,10 @@ local function onPlayerAdded(player)
 		pd.exp = data.exp or pd.exp
 		pd.wood = data.wood or pd.wood
 		pd.stone = data.stone or pd.stone
+		-- 옥패: 예전 저장본(v1)에는 없으므로 신규와 같은 체험분 50개를 준다
+		pd.jade = data.jade or (Shared.CFG.START_JADE or 50)
+		pd.gachaPity = data.pity or 0
+		pd.gachaPower = data.power or 0
 		pd.kills = data.kills or 0
 		pd.bestWave = data.bestWave or 0
 	end

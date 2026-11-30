@@ -32,6 +32,10 @@
 | `fairy-catch/preview-fairy-dressup.png` | 새 가구(피아노·욕조·텐트·책장·화장대·목마·디저트 진열장)와 코디한 요정들이 함께 있는 미리보기 |
 | `fairy-catch/preview-fairy-dress.png` | 요정 꾸미기(코디) 화면 — 라이브 프리뷰·슬롯 칩·아이템 목록 |
 | `roblox-fairy-catch/` | 매직 하트핑 Roblox 스타터 키트 (가이드·Luau 4개·아이콘/썸네일) |
+| `palace-world/index.html` | 🏯 궁궐 신분상승 디펜스 — 5구역 궁궐 · 건설 터 45곳 · 노비→왕 5신분 · 4방위 웨이브 · **옥패 소환(가챠)·상점** · **한국어/영어 자동 + EN 토글** (Three.js) |
+| `palace-world/tests_v4.py` | 궁궐 디펜스 V4 브라우저 검증 (옥패·소환·상점·KO/EN·콘솔 오류 0, 42 checks) |
+| `palace-world/shots_v4.py` | 궁궐 디펜스 V4 화면 캡처 (영어 HUD·상점·소환, 데스크톱) |
+| `roblox-palace-defense/` | 궁궐 디펜스 Roblox 판 V4 — 수익화(ProcessReceipt·게임패스)·옥패 소환·KO/EN ([안내](roblox-palace-defense/README.md)) |
 | `turret-defense/index.html` | 🍀 운빨·조합 터렛 디펜스 — **4인 협동 4레인** + 중앙 넥서스 · 랜덤 뽑기 · 합성 진화(신화 ★3) · 보스 공성 · 유물 3지선다 (Three.js 3D) |
 | `turret-defense/three.min.js` | Three.js 로컬 번들 (CDN 의존 없음) |
 | `turret-defense/preview-turret-defense.png` | 터렛 디펜스 미리보기 (390×844) |

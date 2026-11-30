@@ -26,6 +26,9 @@ local function newInstance(cls)
   inst.FindFirstChild = function(self) return nil end
   inst.GetChildren = function(self) return {} end
   inst.FireClient = function() end
+  inst.OnServerEvent = { Connect = function() end }
+  inst.OnClientEvent = { Connect = function() end }
+  inst.MouseButton1Click = { Connect = function() end }
   inst.FireAllClients = function(self, a, b, c) log.lastBanner = { a, b, c } end
   inst.IsA = function() return false end
   return inst
@@ -35,7 +38,8 @@ Instance.new = function(cls) return newInstance(cls) end
 Random = { new = function() return { NextInteger = function(_, a, b) return a end } end }
 Color3 = {}
 Color3.fromRGB = function(r, g, b) return { r = r, g = g, b = b } end
-Enum = { Material = { Neon = "Neon" }, PartType = { Cylinder = "Cylinder", Ball = "Ball" } }
+Enum = { Material = { Neon = "Neon" }, PartType = { Cylinder = "Cylinder", Ball = "Ball" },
+  ProductPurchaseDecision = { PurchaseGranted = "granted", NotProcessedYet = "not_processed" } }
 
 local function vec(x, y, z)
   local v = { X = x or 0, Y = y or 0, Z = z or 0 }
@@ -69,12 +73,39 @@ CFrame = {
 local players = {}
 local PlayersService = {
   GetPlayers = function() return players end,
+  GetPlayerByUserId = function(_, id)
+    for _, pl in ipairs(players) do if pl.UserId == id then return pl end end
+    return nil
+  end,
   PlayerAdded = { Connect = function() end },
   PlayerRemoving = { Connect = function() end },
 }
+
+-- DataStore: 세션 안에서 값을 기억하는 가짜 저장소 (구매 이력 중복 지급 검사용)
+local dsData = {}
+local function makeStore(name)
+  local store = {}
+  store.GetAsync = function(_, key) return dsData[name .. "/" .. key] end
+  store.SetAsync = function(_, key, value) dsData[name .. "/" .. key] = value; return true end
+  store.UpdateAsync = function(_, key, fn) local v = fn(); dsData[name .. "/" .. key] = v; return v end
+  return store
+end
+local DataStoreService = { GetDataStore = function(_, name) return makeStore(name) end }
+
+local RunService = { IsStudio = function() return true end }
+local MarketplaceService = {
+  UserOwnsGamePassAsync = function() return false end,
+  PromptProductPurchase = function() end,
+  PromptGamePassPurchase = function() end,
+  PromptGamePassPurchaseFinished = { Connect = function() end },
+}
+
 game = {
   GetService = function(self, name)
     if name == "Players" then return PlayersService end
+    if name == "DataStoreService" then return DataStoreService end
+    if name == "RunService" then return RunService end
+    if name == "MarketplaceService" then return MarketplaceService end
     return newInstance(name)
   end,
   BindToClose = function() end,
@@ -207,6 +238,190 @@ check("core.coopPost", post ~= nil and post.id ~= nil, post and post.id or "nil"
 return results
 """
 
+I18N_TEST = r"""
+local Shared = require("Shared")
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+-- 1) HUD 문구 KO / EN
+check("i18n.enWave", Shared.T("en", "hud.wave", 3, 7) == "Wave 3 · Foes 7", Shared.T("en", "hud.wave", 3, 7))
+check("i18n.koWave", Shared.T("ko", "hud.wave", 3, 7) == "웨이브 3 · 적 7", Shared.T("ko", "hud.wave", 3, 7))
+check("i18n.enThrone", Shared.T("en", "hud.throne") == "Throne", Shared.T("en", "hud.throne"))
+check("i18n.enJade", Shared.T("en", "hud.jade", 50) == "Jade 50", Shared.T("en", "hud.jade", 50))
+check("i18n.fallback", Shared.T("en", "no.such.key") == "no.such.key", "fallback")
+check("i18n.stringArgs", Shared.T("en", "hud.wave", "3", "7") == "Wave 3 · Foes 7", Shared.T("en", "hud.wave", "3", "7"))
+check("i18n.floatArgs", Shared.T("ko", "hud.sec", 3.0) == "3초", Shared.T("ko", "hud.sec", 3.0))
+
+local missing = {}
+for k in pairs(Shared.I18N.ko) do if Shared.I18N.en[k] == nil then missing[#missing + 1] = k end end
+for k in pairs(Shared.I18N.en) do if Shared.I18N.ko[k] == nil then missing[#missing + 1] = k end end
+check("i18n.keyParity", #missing == 0, table.concat(missing, ","))
+
+-- 2) 이름 (신분·구역·건물·유닛·스킬)
+check("i18n.rankEn", Shared.rankName(0, "en") == "Slave" and Shared.rankName(4, "en") == "King",
+  Shared.rankName(0, "en") .. "/" .. Shared.rankName(4, "en"))
+check("i18n.rankKo", Shared.rankName(2, "ko") == "무관", Shared.rankName(2, "ko"))
+check("i18n.zoneEn", Shared.zoneName("gate", "en") == "Gate · Gwanghwamun", Shared.zoneName("gate", "en"))
+check("i18n.buildingEn", Shared.buildingName("jumak", "en") == "Tavern", Shared.buildingName("jumak", "en"))
+check("i18n.buildingDescEn", #Shared.buildingDesc("smith", "en") > 4, Shared.buildingDesc("smith", "en"))
+check("i18n.unitEn", Shared.unitName("geumwi", "en") == "Royal Guard", Shared.unitName("geumwi", "en"))
+check("i18n.enemyEn", Shared.enemyName("boss", "en") == "Wraith Captain", Shared.enemyName("boss", "en"))
+check("i18n.skillEn", Shared.skillName(0, "en") == "Grinding Gather", Shared.skillName(0, "en"))
+check("i18n.skillKo", Shared.skillName(0, "ko") == "억척 채집", Shared.skillName(0, "ko"))
+check("i18n.costTextEn", Shared.costText({ money = 60, wood = 8, stone = 0 }, "en") == "60 Gold · Wood 8",
+  Shared.costText({ money = 60, wood = 8, stone = 0 }, "en"))
+check("i18n.costTextKo", Shared.costText({ money = 60, wood = 8, stone = 0 }, "ko") == "60냥 · 목재 8",
+  Shared.costText({ money = 60, wood = 8, stone = 0 }, "ko"))
+
+-- 3) 서버가 보낸 한국어 문장 → 영어 (알림·배너)
+check("i18n.trJackpot", Shared.tr("en", "1+1 대성공!") == "1+1 JACKPOT!", Shared.tr("en", "1+1 대성공!"))
+check("i18n.trWave", Shared.tr("en", "웨이브 5") == "Wave 5", Shared.tr("en", "웨이브 5"))
+check("i18n.trRift", Shared.tr("en", "역병 균열 개방!") == "Plague Rift Opened!", Shared.tr("en", "역병 균열 개방!"))
+check("i18n.trLeftover", not Shared.tr("en", "역병 균열 개방!"):find("[가-힣]"), Shared.tr("en", "역병 균열 개방!"))
+check("i18n.trKoNoop", Shared.tr("ko", "1+1 대성공!") == "1+1 대성공!", Shared.tr("ko", "1+1 대성공!"))
+check("i18n.trNotice", Shared.tr("en", " 건설 완료 (Gate 3번 터)"):find("built") ~= nil,
+  Shared.tr("en", " 건설 완료 (Gate 3번 터)"))
+check("i18n.langDetect", Shared.langFromLocale("ko-kr") == "ko" and Shared.langFromLocale("en-us") == "en"
+  and Shared.langFromLocale(nil) == "en", Shared.langFromLocale("ko-kr"))
+
+-- 4) 수익화 카탈로그 (id = 0 자리표시자 · 한 곳만 고치면 된다)
+check("monetize.passCatalog", Shared.GAMEPASSES.DoubleSpeed.id == 0 and Shared.GAMEPASSES.VIPRoyal.id == 0
+  and Shared.GAMEPASSES.LuckySummon.id == 0, "")
+check("monetize.productCatalog", Shared.DEV_PRODUCTS.Jade100.jade == 100 and Shared.DEV_PRODUCTS.Jade500.jade == 550,
+  tostring(Shared.DEV_PRODUCTS.Jade100.id))
+check("monetize.startJade", Shared.CFG.START_JADE == 50, tostring(Shared.CFG.START_JADE))
+check("monetize.jadeCost", Shared.gachaCost(1) == 50 and Shared.gachaCost(5) == 225, "")
+check("monetize.pityLimit", Shared.gachaPityLimit(false) == 40 and Shared.gachaPityLimit(true) == 30, "")
+
+-- 5) 소환 확률 · 천장
+check("gacha.common", Shared.gachaTier(0.99, 0, 40) == "common", Shared.gachaTier(0.99, 0, 40))
+check("gacha.legendary", Shared.gachaTier(0.01, 0, 40) == "legendary", Shared.gachaTier(0.01, 0, 40))
+check("gacha.epic", Shared.gachaTier(0.10, 0, 40) == "epic", Shared.gachaTier(0.10, 0, 40))
+check("gacha.rare", Shared.gachaTier(0.30, 0, 40) == "rare", Shared.gachaTier(0.30, 0, 40))
+check("gacha.pity", Shared.gachaTier(0.99, 39, 40) == "legendary", Shared.gachaTier(0.99, 39, 40))
+check("gacha.luckyRate", Shared.gachaTier(0.04, 0, 30, true) == "legendary" and Shared.gachaTier(0.04, 0, 40) == "epic",
+  Shared.gachaTier(0.04, 0, 30, true) .. "/" .. Shared.gachaTier(0.04, 0, 40))
+check("gacha.poolAll", #Shared.gachaPoolOf("common") > 0 and #Shared.gachaPoolOf("rare") > 0
+  and #Shared.gachaPoolOf("epic") > 0 and #Shared.gachaPoolOf("legendary") > 0, "")
+local badTier = 0
+for _, item in ipairs(Shared.GACHA.POOL) do
+  if not Shared.GACHA.TIERS[item.tier] or not item.ko or not item.en then badTier = badTier + 1 end
+end
+check("gacha.poolLocalized", badTier == 0, tostring(badTier))
+check("gacha.rewardLookup", Shared.gachaReward("royal3") ~= nil and Shared.gachaReward("nope") == nil, "")
+
+return res
+"""
+
+MONETIZE_TEST = r"""
+local Shared = require("Shared")
+local Core = require("Core")
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+local player = { UserId = 4242, Name = "테스터", Parent = true }
+player.CharacterAdded = { Connect = function() end }
+table.insert(players, player)
+local pd = Core.getData(player)
+
+-- 원격으로 나간 payload 를 기록
+local sent = {}
+local MON = Core.getRemote(Shared.REMOTES.MONETIZE)
+MON.FireClient = function(_, _, payload) table.insert(sent, payload) end
+local notices = {}
+Core.notify = function(_, text, kind) table.insert(notices, tostring(text)) end
+
+local M = Core.monetize
+check("monetize.hooksExposed", M ~= nil and M.grantProduct ~= nil and M.processReceipt ~= nil, "")
+
+-- 1) 새 플레이어는 옥패 50개로 시작한다
+check("monetize.startJade", pd.jade == Shared.CFG.START_JADE, tostring(pd.jade))
+
+-- 2) 옥패 상품 지급
+M.grantProduct(player, "Jade100")
+check("monetize.jadeProduct", pd.jade == Shared.CFG.START_JADE + 100, tostring(pd.jade))
+M.grantProduct(player, "Jade500")
+check("monetize.jadeProduct2", pd.jade == Shared.CFG.START_JADE + 100 + 550, tostring(pd.jade))
+
+-- 3) 어좌 복원 상품
+Core.world.throneMax = 1000
+Core.world.throneHp = 100
+M.grantProduct(player, "ThroneRevive")
+check("monetize.throneRevive", Core.world.throneMax == 1150 and Core.world.throneHp > 500,
+  Core.world.throneMax .. "/" .. math.floor(Core.world.throneHp))
+
+-- 4) ProcessReceipt — 지급 · 중복 영수증 무시
+Shared.DEV_PRODUCTS.Jade100.id = 9001
+pd.jade = 0
+local first = M.processReceipt({ PurchaseId = "rcpt-1", PlayerId = 4242, ProductId = 9001 })
+local afterFirst = pd.jade
+local second = M.processReceipt({ PurchaseId = "rcpt-1", PlayerId = 4242, ProductId = 9001 })
+check("monetize.receiptGranted", first == Enum.ProductPurchaseDecision.PurchaseGranted, tostring(first))
+check("monetize.receiptGrant", afterFirst == 100, tostring(afterFirst))
+check("monetize.receiptIdempotent", second == Enum.ProductPurchaseDecision.PurchaseGranted and pd.jade == afterFirst,
+  tostring(second) .. " jade=" .. tostring(pd.jade))
+local unknown = M.processReceipt({ PurchaseId = "rcpt-2", PlayerId = 4242, ProductId = 424242 })
+check("monetize.receiptUnknown", unknown == Enum.ProductPurchaseDecision.NotProcessedYet, tostring(unknown))
+Shared.DEV_PRODUCTS.Jade100.id = 0
+
+-- 5) 게임패스 해금 → 왕실 후원 +25%, 중복 해금 거부
+M.unlockPass(player, "VIPRoyal")
+check("monetize.passRoyal", pd.passes.VIPRoyal == true and pd.royalBonus == 0.25, tostring(pd.royalBonus))
+check("monetize.passGain", math.abs(Core.gainMul(pd) - 1.25) < 1e-6, tostring(Core.gainMul(pd)))
+local again = M.unlockPass(player, "VIPRoyal")
+check("monetize.passDuplicate", again == false, tostring(again))
+
+-- 6) 소환 1회 — 옥패 차감 · 결과 1개 · 천장 +1
+pd.jade = 200
+pd.gachaPity = 0
+sent = {}
+math.random = function(a, b) if a and b then return a end return 0.99 end   -- 일반 등급
+M.doGacha(player, 1)
+local payload = sent[#sent]
+check("gacha.payload", payload ~= nil and payload.kind == "gacha" and #payload.results == 1,
+  payload and tostring(#payload.results) or "none")
+check("gacha.spendsJade", pd.jade == 150 and payload.jade == 150, tostring(pd.jade))
+check("gacha.pityUp", payload.pity == 1 and pd.gachaPity == 1, tostring(pd.gachaPity))
+check("gacha.tierCommon", payload.results[1].tier == "common", payload.results[1].tier)
+
+-- 7) 5회 소환 — 결과 5개 · 옥패 225 차감
+pd.jade = 500
+pd.gachaPity = 0
+sent = {}
+M.doGacha(player, 5)
+check("gacha.fiveResults", #sent[#sent].results == 5, tostring(#sent[#sent].results))
+check("gacha.fiveCost", pd.jade == 275, tostring(pd.jade))
+
+-- 8) 천장 — 39회 쌓이면 다음은 전설 확정 (황금 변이 포함)
+pd.jade = 60
+pd.gachaPity = Shared.GACHA.PITY - 1
+pd.gachaPower = 0
+sent = {}
+math.random = function(a, b) if a and b then return a end return 0.02 end   -- 전설 + 황금 변이
+M.doGacha(player, 1)
+local legend = sent[#sent]
+check("gacha.pityLegendary", legend.results[1].tier == "legendary", legend.results[1].tier)
+check("gacha.goldenVariant", legend.results[1].golden == true, tostring(legend.results[1].golden))
+check("gacha.pityReset", pd.gachaPity == 0 and pd.gachaPower == 1, pd.gachaPity .. "/" .. pd.gachaPower)
+check("gacha.legendaryCost", pd.jade == 10, tostring(pd.jade))   -- 옥패 60 - 50 = 10
+
+-- 9) 옥패 부족
+pd.jade = 10
+sent = {}
+M.doGacha(player, 1)
+check("gacha.notEnough", #sent[#sent].results == 0 and pd.jade == 10, tostring(pd.jade))
+
+-- 10) 상점 payload (이름·설명·보유·테스트 모드)
+local shop = M.shopPayload(player)
+check("shop.payloadLists", #shop.products == 3 and #shop.passes == 3, tostring(#shop.products) .. "/" .. tostring(#shop.passes))
+check("shop.studioFlag", shop.studio == true, tostring(shop.studio))
+check("shop.passOwned", shop.passes[2].owned == true, tostring(shop.passes[2].key))
+check("shop.localized", shop.products[1].nameEn == "100 Jade" and shop.products[1].name == "옥패 100",
+  shop.products[1].name .. "/" .. shop.products[1].nameEn)
+
+return res
+"""
+
 CORE_TEST = r"""
 local Core = require("Core")
 local Shared = require("Shared")
@@ -232,6 +447,7 @@ def main():
     shared_src = open(os.path.join(ROOT, "ReplicatedStorage/PalaceShared.lua"), encoding="utf-8").read()
     core_src = open(os.path.join(ROOT, "ServerScriptService/PalaceCore.lua"), encoding="utf-8").read()
     merge_src = open(os.path.join(ROOT, "ServerScriptService/07_UnitMerge.server.lua"), encoding="utf-8").read()
+    money_src = open(os.path.join(ROOT, "ServerScriptService/08_Monetization.server.lua"), encoding="utf-8").read()
 
     # require 스텁: PalaceShared / PalaceCore 를 돌려준다
     lua.execute("""
@@ -271,19 +487,31 @@ def main():
         print("FAIL 07_UnitMerge does not load:", exc)
         return 1
 
+    # 08: MarketplaceService / DataStore 스텁 위에서 수익화·소환을 돌린다
+    money_body = money_src.replace(
+        'local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))',
+        'local Shared = require("Shared")').replace(
+        'local Core = require(script.Parent:WaitForChild("PalaceCore"))',
+        'local Core = require("Core")')
+    try:
+        lua.execute("(function()\n" + money_body + "\nend)();")
+    except LuaError as exc:
+        print("FAIL 08_Monetization does not load:", exc)
+        return 1
+
     extra = lua.execute(CORE_TEST)
+    i18n = lua.execute(I18N_TEST)
+    monetize = lua.execute(MONETIZE_TEST)
     results = lua.execute(MERGE_TEST)
 
     err = lua.eval("_G.__scanErr")
     if err is not None:
         print("scan error:", err)
     rows = []
-    for i in range(1, len(extra) + 1):
-        r = extra[i]
-        rows.append((r["name"], r["pass"], r["detail"]))
-    for i in range(1, len(results) + 1):
-        r = results[i]
-        rows.append((r["name"], r["pass"], r["detail"]))
+    for block in (i18n, extra, monetize, results):
+        for i in range(1, len(block) + 1):
+            r = block[i]
+            rows.append((r["name"], r["pass"], r["detail"]))
 
     fails = 0
     for name, ok, detail in rows:

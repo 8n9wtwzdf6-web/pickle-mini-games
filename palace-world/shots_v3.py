@@ -6,7 +6,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-URL = "file://" + os.path.join(HERE, "index.html") + "?skip=1"
+URL = "file://" + os.path.join(HERE, "index.html") + "?skip=1&lang=ko"
 OUT = os.environ.get("SHOT_DIR", os.path.join(HERE, "shots"))
 
 

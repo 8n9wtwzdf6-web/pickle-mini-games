@@ -41,6 +41,16 @@
     backdrop-filter:blur(9px) saturate(1.1);
   }
 
+  #jadeTxt{color:#8fe3cd;font-weight:800;font-size:11px;letter-spacing:-.2px;}
+  #bLang{font-weight:800;letter-spacing:0;font-size:10.5px;color:#cfeedf;}
+  .stabs{display:flex;gap:8px;margin:10px 0 4px;}
+  .stab{flex:1 1 0;padding:9px 6px;border-radius:10px;border:1px solid rgba(231,189,116,.28);
+    background:rgba(28,20,14,.7);color:#c9b492;font-weight:800;font-size:12.5px;cursor:pointer;
+    font-family:inherit;-webkit-tap-highlight-color:transparent;}
+  .stab.on{background:linear-gradient(180deg,#8a6a2c,#5d451c);color:#ffeccb;border-color:#e7bd74;}
+  .shopGrid{display:flex;flex-direction:column;gap:8px;}
+  #jadeTxt{color:#8fe3cd;font-weight:800;font-size:11px;letter-spacing:-.2px;}
+
   /* ---------- 상단: 어좌 HP ---------- */
   #hpStrip{
     position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 6px);
@@ -113,8 +123,9 @@
   }
   #zonePanel{padding:6px 9px 7px;border-color:rgba(231,189,116,.4);}
   #zTop{display:flex;align-items:center;justify-content:space-between;gap:5px;}
-  #zoneNo{font-size:8.5px;font-weight:800;letter-spacing:.12em;color:#e7bd74;}
-  #zoneTag{font-size:8.5px;color:#bfe9dc;font-weight:700;letter-spacing:-.2px;}
+  #zoneNo{font-size:8.5px;font-weight:800;letter-spacing:.12em;color:#e7bd74;flex:0 0 auto;white-space:nowrap;}
+  #zoneTag{font-size:8.5px;color:#bfe9dc;font-weight:700;letter-spacing:-.2px;
+    flex:0 1 auto;min-width:0;max-width:54%;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #zoneName{
     font-family:"AppleMyungjo","Nanum Myeongjo",-apple-system,serif;
     font-size:14px;font-weight:700;line-height:1.2;margin-top:1px;
@@ -473,6 +484,7 @@
   <div class="ssRow">
     <span id="rankChip">🪵 노비</span>
     <span id="moneyTxt">150냥</span>
+    <span id="jadeTxt">💠 50</span>
     <span id="resTxt">🪵 0 · 🪨 0</span>
     <button id="rankBtn">승급</button>
   </div>
@@ -491,6 +503,7 @@
     <button class="lchip" data-light="day" title="맑은 낮">☀️</button>
     <button class="lchip" data-light="night" title="야간 초롱불">🌙</button>
     <button class="lchip" id="bSound" title="효과음 켜기/끄기">🔊</button>
+    <button class="lchip" id="bLang" title="KR / EN">EN</button>
   </div>
 </div>
 
@@ -572,8 +585,443 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 "use strict";
+
+
 (function(){
-function showFatalErr(msg){
+/* ============================================================ 0. 다국어 (KO / EN)
+   브라우저 언어가 ko* 면 한국어, 그 외에는 영어 (?lang=ko|en 으로 강제).
+   HUD·모달·토스트·배너의 한국어 문구를 아래 사전으로 바꾸고,
+   MutationObserver 가 새로 그려지는 DOM 까지 따라가며 번역한다. */
+var LANG = (function () {
+  try {
+    var q = /[?&]lang=(en|ko)/.exec(location.search || '');
+    if (q) return q[1];
+    var l = String(navigator.language || navigator.userLanguage || 'en').toLowerCase();
+    return l.indexOf('ko') === 0 ? 'ko' : 'en';
+  } catch (e) { return 'en'; }
+})();
+var HANGUL = /[가-힣]/;
+
+/* 긴 문장이 먼저 적용되도록 길이순으로 정렬해 쓴다 */
+var EN_PAIRS = [
+  ['빛나는 <b>건설 터</b>로 이동해 첫 <b>주점</b>을 세우세요!', 'Walk to a glowing <b>build pad</b> and raise your first <b>tavern</b>!'],
+  ['상단 <b>웨이브 시작</b>을 눌러 정문을 지키세요. <b>4웨이브</b>부터 동문·서문·<b>북문</b>까지 4방위 동시 습격!', 'Press <b>Start Wave</b> up top to hold the gate. From <b>wave 4</b> the east, west and <b>north</b> gates strike at once!'],
+  ['<b>채집</b>으로 목재를 모아 <b>대장간</b>을 세우면 병사가 강해집니다.', 'Gather <b>wood</b> and raise a <b>forge</b> to strengthen your soldiers.'],
+  ['<b>병영·사격장</b>에서 병사를 소환해 어좌로 가는 길목을 지키세요.', 'Summon troops from the <b>barracks</b> and <b>archery range</b> to hold the road to the throne.'],
+  ['금전·경험치를 모아 <b>승급</b>하면 신분 전용 필살기가 열립니다.', 'Save gold and EXP to <b>promote</b> — each rank unlocks its own finisher.'],
+  ['상점에서 <b>2배·즉시승급·천벌 부적</b> 같은 수익화 구조를 눌러볼 수 있어요.', 'The shop shows the monetization: <b>2x boosts, instant promotion, jade summons</b>.'],
+  ['노비로 시작해 <b>주점·대장간·병영</b>을 세우고,<br>밀려오는 좀비·요괴 웨이브를 막아 <b>정전 어좌</b>를 지키세요.', 'Start as a slave, raise the <b>tavern, forge and barracks</b>,<br>and hold the <b>throne hall</b> against the zombie and fiend waves.'],
+  ['입궁하면 <b>의병이 즉시 소환</b>되어 정문에서 첫 전투가 시작됩니다 · 첫 목표: <b>주점</b>을 세우고 웨이브를 막아내세요', '<b>Militia are summoned on entry</b> and the first fight starts at the gate · first goal: raise a <b>tavern</b> and hold the wave'],
+  ['가까운 건설 터로 이동해 첫 주점을 세우세요!', 'Walk to a nearby build pad and raise your first tavern!'],
+  ['X <b>0</b> · Z <b>1000</b> · 해발 <b>0m</b>', 'X <b>0</b> · Z <b>1000</b> · alt <b>0m</b>'],
+  ['드래그 시점 · 조이스틱 이동 · 🏗️건설 🪵채집 💎상점', 'Drag to look · stick to move · 🏗️build 🪵gather 💎shop'],
+  ['궁궐을 짓는 중…', 'Raising the palace…'],
+  ['입궁하기 · 入宮', 'Enter the Palace'],
+  ['5구역 워프', '5 zones warp'],
+  ['건설 터 45곳', '45 build pads'],
+  ['자급자족', 'Self-sufficient'],
+  ['4방위 방어', 'Four-front defense'],
+  ['신분 스킬', 'Rank skills'],
+  ['모의 상점', 'Jade shop'],
+  ['개인 영지에 건물 6종', '6 buildings on your manor'],
+  ['정문·광장·연못·정전·성곽', 'gate, plaza, pond, throne, ridge'],
+  ['채집 → 건설 → 생산', 'gather → build → produce'],
+  ['정문·동문·서문·북문', 'gate, east, west, north'],
+  ['신분마다 전용 필살기', 'a finisher for every rank'],
+  ['2배·즉시승급·천벌 부적', '2x, instant rank, heavenly wrath'],
+  ['제1구역', 'ZONE 1'], ['제2구역', 'ZONE 2'], ['제3구역', 'ZONE 3'], ['제4구역', 'ZONE 4'], ['제5구역', 'ZONE 5'],
+  ['홍예문 3문', 'Triple arch gates'], ['품계석·석등', 'Rank stones'], ['경회루 연못', 'Gyeonghoeru pond'],
+  ['어좌·답도', 'Throne walk'], ['비원·침전', 'Secret garden'], ['성곽 전망대', 'Rampart lookout'],
+  ['해자·다리', 'Moat & bridge'],
+  ['광화문 앞 · 해자', 'Gwanghwamun front · moat'], ['정문 · 광화문', 'Gate · Gwanghwamun'],
+  ['외성 대광장', 'Outer plaza'], ['연못 · 누각 정원', 'Pond pavilion garden'],
+  ['정전 · 근정전', 'Throne hall'], ['내전 · 후원', 'Inner court'], ['뒷산 성곽 · 전망대', 'Ridge rampart'],
+  ['성 밖', 'Outside'],
+  ['정문 · 성 밖 영지', 'Gate · outer manor'], ['정전 광장', 'Throne plaza'], ['뒷산 · 성곽', 'Ridge rampart'],
+  ['황금빛 노을', 'Golden dusk'], ['맑은 낮', 'Clear day'], ['야간 초롱불', 'Night lanterns'],
+  ['효과음 켜기/끄기', 'Sound on / off'],
+  ['안내 닫기', 'Close hint'], ['안내', 'Hint'], ['터로 이동', 'Go to pad'], ['웨이브', 'Wave'],
+  ['점프', 'Jump'], ['질주', 'Sprint'], ['3인칭', '3rd person'], ['1인칭', '1st person'],
+  ['억척 채집', 'Grinding Gather'], ['민생의 숨결', 'Breath of the People'],
+  ['삼연월 검기', 'Triple Moon Slash'], ['화차 일제사격', 'Hwacha Volley'], ['금룡 천뢰', 'Golden Dragon Thunder'],
+  ['건설', 'Build'], ['상점', 'Shop'], ['채집', 'Gather'], ['목재', 'Wood'], ['광석', 'Stone'],
+  ['정문', 'Gate'], ['대광장', 'Plaza'], ['연못 누각', 'Pond Pavilion'], ['정전 어좌', 'Throne'], ['뒷산 성곽', 'Rampart'],
+  ['이동', 'Move'],
+  ['노비', 'Slave'], ['양민', 'Commoner'], ['무관', 'Officer'], ['대신', 'Minister'], ['왕', 'King'],
+  ['승급 가능', 'Promotable'], ['승급', 'Promote'],
+  ['최고 신분', 'top rank'],
+  ['▶ 시작', '▶ Start'], ['진행 중', 'Live'], ['진행 ', 'Live '],
+  ['사용 가능', 'Ready'],
+  ['영지 건설', 'Manor Build'],
+  ['가까운 건설 터가 없습니다', 'No empty build pad nearby'],
+  ['개인 영지 슬롯에 건물을 세웁니다', 'Raise a building on your own manor slot'],
+  ['건설 터로 안내', 'Guide me to a pad'],
+  ['빛나는 기단(건설 터) 위에서만 건설할 수 있습니다', 'You can only build on a glowing platform (build pad)'],
+  ['이미 최고 레벨입니다', 'Already at max level'],
+  ['최대 레벨', 'Max level'],
+  ['재화가 부족합니다 (냥·목재·석재)', 'Not enough resources (gold · wood · stone)'],
+  ['재화가 부족합니다', 'Not enough resources'],
+  ['건설 터가 없습니다', 'No build pad'],
+  ['빈 건설 터가 없습니다', 'No empty build pad'],
+  ['합성할 동일 병력 3기가 부족합니다', 'Need 3 of the same unit to merge'],
+  ['유닛이 가득 찼습니다', 'Unit cap reached'],
+  ['자원 노드 근처로 이동하세요', 'Move closer to a resource node'],
+  ['금전·경험치가 부족합니다', 'Not enough gold or EXP'],
+  ['이미 왕입니다', 'You are already King'],
+  ['80냥이 필요합니다', 'Needs 80 Gold'],
+  ['건설 터 #', 'Build pad #'],
+  ['주점', 'Tavern'], ['대장간', 'Forge'], ['병영', 'Barracks'], ['사격장', 'Archery Range'], ['망루', 'Watchtower'],
+  ['의병', 'Militia'], ['창병', 'Spearman'], ['궁수', 'Archer'], ['포수', 'Gunner'], ['화차', 'Hwacha'],
+  ['금위군', 'Royal Guard'], ['번개 무당', 'Storm Shaman'], ['황금 화차', 'Golden Hwacha'],
+  ['역병 좀비', 'Plague Zombie'], ['갑옷 좀비', 'Armored Zombie'], ['질주 귀신', 'Dashing Wraith'],
+  ['독안개 술사', 'Miasma Shaman'], ['도깨비불 요괴', 'Wisp Fiend'], ['공성 우마왕', 'Siege Ox King'],
+  ['창귀 대장', 'Wraith Captain'], ['분열 귀신', 'Splitting Ghost'], ['분열 조각', 'Split Shard'],
+  ['황금 도깨비', 'Golden Goblin'],
+  ['생산', 'Production'], ['아군 강화', 'Ally buff'], ['주점 이자', 'Tavern interest'],
+  ['전술 망루 특화', 'Tactical tower'], ['병력 소환', 'Summon troops'], ['사격대 소환', 'Summon archers'],
+  ['자동 사격', 'Auto fire'], ['3기 합성 승급', 'Merge 3 units'],
+  ['초당 금전 + 경험치 자동 생산', 'Auto gold + EXP per second'],
+  ['초당 금전 + 물자 보너스', 'Gold per second · supply bonus'],
+  ['아군 공격력·방어력 +25% (레벨당)', 'Allies +25% attack & defense per level'],
+  ['의병·창병 자동 소환', 'Auto-summons militia and spearmen'],
+  ['궁수·포수·화차 소환', 'Summons archers, gunners, hwacha'],
+  ['접근하는 적 자동 사격', 'Auto-fires at approaching foes'],
+  ['비단 보따리 뽑기', 'Silk bundle draw'],
+  ['80냥으로 금전·자원·전투 광폭화 중 하나를 무작위 획득', '80 Gold for a random gold, resource or battle boon'],
+  ['뽑기', 'Draw'],
+  ['웨이브 클리어 시 보유 금전의 ', 'On wave clear, pay interest of '],
+  ['이자 지급', ' of your gold'],
+  ['전체 아군 공격력·방어력 +', 'All allies +'],
+  ['공격력·방어력 +', 'attack & defense +'],
+  ['반경 ', 'Radius '], ['내 적 자동 저격 (피해 ', 'm auto-snipes (damage '],
+  ['즉시 소환 (유닛 ', ' instantly (units '],
+  ['대기 ', 'wait '], ['소환', 'Summon'], ['소환!', 'summoned!'],
+  ['Lv.2 이상 망루를 화염(광역) 또는 빙결(둔화)로 특화합니다', 'Specialize a Lv.2+ tower into fire (AoE) or ice (slow)'],
+  ['의병 3기 → 정예 창병 1기 (공·체 1.55배)', '3 militia → 1 elite spearman (atk & HP x1.55)'],
+  ['궁수 3기 → 정예 포수 / 포수 3기 → 정예 화차', '3 archers → elite gunner / 3 gunners → elite hwacha'],
+  ['합성', 'Merge'], ['업그레이드', 'Upgrade'], ['철거', 'Demolish'],
+  ['신분 상승', 'Rank Up'],
+  ['금전과 경험치를 모으면 다음 신분으로 승급합니다. 승급 시 금전이 소모됩니다.', 'Collect gold and EXP to reach the next rank. Promoting spends gold.'],
+  ['시작 신분 · ', 'Starting rank · '],
+  ['모의 상점에서 즉시 승급', 'Instant promotion in the shop'],
+  ['완료', 'done'], ['현재', 'now'], ['다음', 'next'], ['잠김', 'locked'],
+  ['전술 시너지 · 어명', 'Tactics · Edicts'],
+  ['병과 조합 시너지와 웨이브마다 선택한 어명 증강 목록입니다.', 'Unit-combination synergies and the edicts you took each wave.'],
+  ['백발백중 (궁수 3기+)', 'Deadeye (3+ archers)'], ['궁수 공격력 +25%', 'Archers +25% attack'],
+  ['의병진 (의병+창병)', 'Militia line (militia + spearmen)'], ['근접 병력 받는 피해 15% 감소', 'Melee units take 15% less damage'],
+  ['왕실 위엄 (화차 또는 금위군)', 'Royal dignity (hwacha or royal guard)'], ['전체 아군 공격 속도 +15%', 'All allies +15% attack speed'],
+  ['적용 중인 어명', 'Active edicts'], ['영구 공적 최고 ', 'best wave '], ['웨이브 / 왕 등극 ', ' / crowned '],
+  ['웨이브를 클리어하면 어명 3택 증강 카드를 선택할 수 있습니다.', 'Clear a wave to pick 1 of 3 edict cards.'],
+  ['어명 선택', 'Choose an edict'],
+  ['승리를 기념해 궁궐에 내릴 칙령을 하나 선택하세요.', 'Celebrate the win — issue one decree to the palace.'],
+  ['선택', 'Pick'], ['(현재 Lv.', '(now Lv.'],
+  ['피의 칙령!', 'Edict of Blood!'],
+  ['어좌 최대 HP -20% · 아군 전체 공격력 +50%', 'Throne max HP -20% · all allies +50% attack'],
+  ['⚠️ 하이리스크 — 어좌 최대 HP -20% 대신 아군 전체 공격력 +50%', '⚠️ HIGH RISK — throne max HP -20% for +50% ally attack'],
+  ['⚠️ 하이리스크 — 50% 확률로 보유 금전 2배, 실패하면 아무 변화 없음', '⚠️ HIGH RISK — 50% chance to double your gold, otherwise nothing'],
+  ['어명 · 피의 칙령', 'Edict · Blood'], ['어명 · 도박의 칙령', 'Edict · Gamble'],
+  ['주점 이자 증액', 'Tavern interest'], ['억척 일꾼', 'Tireless worker'],
+  ['어좌 결계', 'Throne ward'], ['긴급 증원', 'Emergency reinforcement'],
+  ['맹장 지휘', 'Commander aura'], ['벼락 부적', 'Lightning charm'],
+  ['관통 화살', 'Piercing arrows'], ['화차 화염탄', 'Hwacha fire shells'],
+  ['신분 스킬 재사용 대기시간 25% 단축', 'Rank skill cooldown -25%'],
+  ['채집량 +3 및 건설·업그레이드 비용 15% 할인', '+3 gathering and 15% off build & upgrade costs'],
+  ['웨이브 클리어 시 보유 금전 이자 +5%p', '+5%p gold interest on wave clear'],
+  ['어좌 최대 HP +250 및 즉시 200 회복', 'Throne max HP +250 and heal 200 now'],
+  ['정전 앞에 창병·포수 정예 2기 즉시 소환', 'Instantly summon an elite spearman and gunner at the throne'],
+  ['지휘 오라 반경 +8m · 오라 내 아군 공격력 +20%', 'Command aura radius +8m · allies in aura +20% attack'],
+  ['궁수·망루 공격력 +35%', 'Archers and towers +35% attack'],
+  ['화차·포수 공격력 +35% 및 폭발 반경 증가', 'Hwacha and gunners +35% attack, bigger blasts'],
+  ['12초간 금전·EXP·채집 2배', '12s double gold, EXP and gathering'],
+  ['가까운 아군·어좌 회복 · 건물 수에 비례한 금전', 'Heal nearby allies and the throne · gold scaled by buildings'],
+  ['푸른 초승달 세 겹 · 주변 적에게 320 피해', 'Three blue crescents · 320 damage around you'],
+  ['전방 화살비 · 광역 화염 15발', 'Arrow storm · 15 explosive volleys'],
+  ['금룡 번개로 광역 피해·넉백 · 금위군 3기 · 20초 공격력 +60%', 'Golden dragon lightning · knockback · 3 royal guards · +60% attack for 20s'],
+  ['60초간 금전·경험치 획득 2배', '2x gold and EXP for 60s'],
+  ['다음 신분으로 즉시 승급 (요건 무시)', 'Instant promotion to the next rank (requirements ignored)'],
+  ['강화된 금지 화차 1기 즉시 소환', 'Instantly summon 1 enhanced hwacha'],
+  ['웨이브 전체 적에게 큰 피해 (900)', 'Heavy damage to every foe on the field (900)'],
+  ['로블록스 수익화 구조를 체험하는 테스트 상점입니다. 실제 결제는 일어나지 않습니다.', 'Test shop for the Roblox monetization design. No real payment happens.'],
+  ['정식 로블록스 빌드에서 게임패스·개발자 상품 ID로 연결되는 자리입니다.', 'In the Roblox build these map to game passes and dev product IDs.'],
+  ['모의 결제 확인', 'Confirm test purchase'],
+  ['실제 금액은 청구되지 않습니다. 로블록스 빌드에서는 ', 'No money is charged. In the Roblox build this maps to the '],
+  [' 상품으로 연결됩니다.', ' product.'],
+  ['구매 (모의)', 'Buy (test)'], ['구매', 'Buy'], ['취소', 'Cancel'], ['닫기', 'Close'],
+  ['· 모의', '· test'],
+  ['웨이브 ', 'Wave '], ['웨이브', 'Wave'],
+  ['첫 전투!', 'First Battle!'],
+  ['기가 정문을 지킨다 · 좀비 5기 처치', 'militia hold the gate · slay 5 zombies'],
+  ['무료 의병 ', 'Free militia '],
+  ['기 소환 — 정문 앞 첫 전투 시작!', ' summoned — first fight at the gate!'],
+  ['역병 균열 개방!', 'Plague Rift Opened!'],
+  ['대광장·연못에서 ', 'at the plaza and pond '],
+  ['기 솟아납니다', 'foes rise'],
+  ['역병 균열! 내부에서 ', 'Plague Rift! Inside, '],
+  ['기 출현', 'foes appeared'],
+  ['황금 도깨비 출현!', 'Golden Goblin!'],
+  ['13초 안에 처치하면 대량 전리품', '13s to slay it for a big reward'],
+  ['황금 도깨비가 나타났다! 놓치지 마세요', 'A golden goblin appeared! Do not miss it'],
+  ['황금 도깨비를 놓쳤다…', 'The golden goblin escaped…'],
+  ['황금 도깨비 처치!', 'Golden Goblin Slain!'],
+  ['목재 +18 · 석재 +14 · EXP +', 'Wood +18 · Stone +14 · EXP +'],
+  ['창귀 대장 처치! +', 'Wraith Captain slain! +'],
+  ['전설 영웅 강림!', 'Legendary Hero!'],
+  ['1+1 대성공!', '1+1 JACKPOT!'],
+  ['3기 합성 성공! 정예 ', 'Merge complete! Elite '],
+  [' 탄생!', ' born!'],
+  [' 1기 추가 소환', ' extra unit summoned'],
+  ['으)로 승급!', ') promoted!'],
+  [' 마침내 왕좌에 올랐습니다! 금룡 천뢰로 궁궐을 수호하세요!', 'you finally take the throne! Guard the palace with the golden dragon!'],
+  ['즉시 승급', 'Instant promotion'],
+  ['어좌가 함락되었다… 재정비', 'The throne has fallen… regroup'],
+  ['10웨이브 궁궐 수호 달성! 무한 야간 방어 모드로 이어집니다!', '10 waves held! Endless night defense continues!'],
+  [' 클리어! +', ' cleared! +'],
+  [' (이자 +', ' (interest +'],
+  ['냥 환급', ' Gold refund'],
+  ['철거 · ', 'Demolished · '],
+  [' 업그레이드!', ' upgraded!'],
+  [' 건설 완료!', ' built!'],
+  ['웨이브 전체 적에게', 'all foes'],
+  ['스킬 재사용 대기 ', 'Skill cooldown '],
+  ['어명 실패… 아무 일도 일어나지 않았다', 'Edict failed… nothing happened'],
+  ['도박 성공!', 'Gamble won!'], ['냥 · 보유 금전 2배', ' Gold · your gold doubled'],
+  ['신속의 구슬 · 10초 공속 증가', 'Haste orb · +10s attack speed'],
+  ['구슬 +35냥', 'orb +35 Gold'],
+  ['비단 보따리 대박! +', 'Silk bundle jackpot! +'],
+  ['군수 보급! 목재 +18 · 석재 +14', 'Supply drop! Wood +18 · Stone +14'],
+  ['장군 부적! 20초간 아군 공격력 +60%', "General's charm! Allies +60% attack for 20s"],
+  ['화염 망루로 특화!', 'Tower specialized in fire!'],
+  ['빙결 망루로 특화!', 'Tower specialized in ice!'],
+  [' 어명 [', ' Edict ['], ['] 하달!', '] issued!'],
+  ['광화문 앞 · 해자 · 어좌', 'Gwanghwamun · moat · throne'],
+  ['억척 채집! 12초간 획득 2배', 'Grinding Gather! 2x gains for 12s'],
+  ['민생의 숨결! 아군 ', 'Breath of the People! '], ['기 회복 · +', ' allies healed · +'],
+  ['삼연월 검기! ', 'Triple Moon Slash! '], ['기 베기', ' foes cut'],
+  ['화차 일제사격! 화살비 ', 'Hwacha Volley! '],
+  ['금룡 천뢰! ', 'Golden Dragon Thunder! '], ['기 강타 · 금위군 ', ' foes struck · '],
+  ['기 · 공격력 +60%', ' guards · +60% attack'],
+  ['천벌 부적! ', "Heaven's Wrath! "], ['기 정화', ' foes purified'],
+  ['VIP · 60초간 획득 2배!', 'VIP · 2x gains for 60s!'],
+  ['포효!', 'Roar!'],
+  ['모의', 'test'], ['모의 결제', 'test payment'],
+  ['건설 터', 'build pad'], ['연못 누각', 'pond pavilion'],
+  ['금전', 'gold'], ['경험치', 'EXP'],
+  ['옥패 소환 · ', 'Jade summon · '], ['옥패 소환', 'Jade summon'],
+  ['옥패가 부족합니다', 'Not enough jade'], ['옥패', 'Jade'],
+  ['황금 변이!', 'GOLDEN!'], ['전설 강림!', 'LEGENDARY!'], ['영웅 소환!', 'EPIC SUMMON!'],
+  ['오라 +', 'aura +'], ['오라', 'aura'],
+  ['왕실위엄', 'Royal dignity'], ['왕실 위엄', 'Royal dignity'], ['왕좌', 'throne'],
+  ['해금', 'unlocked'], ['백발백중', 'Deadeye'], ['의병진', 'Militia line'], ['질주 옥새', 'Swift Seal'], ['왕실 후원', 'Royal Patron'], ['행운의 옥패', 'Lucky Jade'],
+  ['어명 ', 'edicts '], ['어명', 'edict'], ['신속 ', 'haste '],
+  ['냥', ' Gold']
+];
+EN_PAIRS.sort(function (a, b) { return b[0].length - a[0].length; });
+
+/* 숫자·기호가 붙는 표현은 정규식으로 */
+var EN_RULES = [
+  [/▶ (\d+)초/g, '▶ $1s'],
+  [/(\d+)초/g, '$1s'],
+  [/(\d+)냥/g, '$1 Gold'],
+  [/웨이브 (\d+)/g, 'Wave $1'],
+  [/(\d+)기/g, '$1 units'],
+  [/(\d+)발/g, '$1 shots'],
+  [/(\d+)회/g, '$1'],
+  [/(\d+)개/g, '$1'],
+  [/Lv\.(\d+)/g, 'Lv.$1']
+];
+
+function loc(s) {
+  if (LANG !== 'en' || s === null || s === undefined) return s;
+  var out = String(s);
+  if (!HANGUL.test(out)) return out;
+  for (var i = 0; i < EN_PAIRS.length; i++) {
+    if (out.indexOf(EN_PAIRS[i][0]) >= 0) out = out.split(EN_PAIRS[i][0]).join(EN_PAIRS[i][1]);
+  }
+  for (var j = 0; j < EN_RULES.length; j++) out = out.replace(EN_RULES[j][0], EN_RULES[j][1]);
+  return out;
+}
+function pick(o) {
+  if (!o) return '';
+  if (typeof o === 'string') return loc(o);
+  return o[LANG] || o.ko || '';
+}
+
+var SKIP_LOC = { SCRIPT: 1, STYLE: 1, CANVAS: 1, TEXTAREA: 1, NOSCRIPT: 1 };
+function locTextNode(node) {
+  if (!node || node.nodeType !== 3) return;
+  var p = node.parentNode;
+  if (p && SKIP_LOC[p.nodeName]) return;
+  var v = node.nodeValue;
+  if (!v || !HANGUL.test(v)) return;
+  var next = loc(v);
+  if (next !== v) { node.__ko = v; node.nodeValue = next; }
+}
+
+/* 한국어로 되돌리기: 번역할 때 보관해 둔 원문을 되살린다 */
+function restoreKorean(root) {
+  if (!root) return;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+  var batch = [], n;
+  while ((n = walker.nextNode())) batch.push(n);
+  for (var i = 0; i < batch.length; i++) {
+    var nd = batch[i];
+    if (nd.__ko !== undefined) { nd.nodeValue = nd.__ko; nd.__ko = undefined; }
+  }
+  if (root.querySelectorAll) {
+    var titled = root.querySelectorAll('[title]');
+    for (var k = 0; k < titled.length; k++) {
+      if (titled[k].__koTitle !== undefined) {
+        titled[k].setAttribute('title', titled[k].__koTitle);
+        titled[k].__koTitle = undefined;
+      }
+    }
+  }
+}
+function localizeSubtree(root) {
+  if (LANG !== 'en' || !root) return;
+  if (root.nodeType === 3) { locTextNode(root); return; }
+  if (root.nodeType !== 1 && root.nodeType !== 9) return;
+  if (root.nodeName && SKIP_LOC[root.nodeName]) return;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+  var batch = [], n;
+  while ((n = walker.nextNode())) batch.push(n);
+  for (var i = 0; i < batch.length; i++) locTextNode(batch[i]);
+  if (root.querySelectorAll) {
+    var titled = root.querySelectorAll('[title]');
+    for (var k = 0; k < titled.length; k++) {
+      var tv = titled[k].getAttribute('title');
+      if (tv && HANGUL.test(tv)) { titled[k].__koTitle = tv; titled[k].setAttribute('title', loc(tv)); }
+    }
+  }
+}
+var locObserver = null;
+function startLocalizer() {
+  if (LANG !== 'en') return;
+  localizeSubtree(document.body);
+  if (!window.MutationObserver) return;
+  if (locObserver) locObserver.disconnect();
+  locObserver = new MutationObserver(function (records) {
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.type === 'characterData') locTextNode(r.target);
+      else if (r.addedNodes) {
+        for (var j = 0; j < r.addedNodes.length; j++) localizeSubtree(r.addedNodes[j]);
+      }
+    }
+  });
+  locObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+
+/* ---------------------------------------------------------- 0-b. 옥패 · 소환 (사파리판)
+   로블록스판 08_Monetization / PalaceShared.GACHA 와 같은 수치를 쓴다. */
+var JADE_COST = { one: 50, five: 225 };
+var GACHA = {
+  PITY: 40, PITY_LUCKY: 30,
+  RATES: { legendary: 0.03, epic: 0.12, rare: 0.30 },
+  LEGEND_MUL_LUCKY: 1.5,
+  GOLDEN: 0.10,
+  TIERS: {
+    common: { ko: '일반', en: 'Common', col: '#b2aca0' },
+    rare: { ko: '희귀', en: 'Rare', col: '#60aaf6' },
+    epic: { ko: '영웅', en: 'Epic', col: '#ba80f6' },
+    legendary: { ko: '전설', en: 'Legendary', col: '#ffc44a' }
+  },
+  POOL: [
+    { id: 'coin120', tier: 'common', ic: '💰', nm: { ko: '금전 +120냥', en: '+120 Gold' }, kind: 'money', amount: 120 },
+    { id: 'wood30', tier: 'common', ic: '🪵', nm: { ko: '목재 +30', en: '+30 Wood' }, kind: 'wood', amount: 30 },
+    { id: 'stone24', tier: 'common', ic: '🪨', nm: { ko: '석재 +24', en: '+24 Stone' }, kind: 'stone', amount: 24 },
+    { id: 'militia2', tier: 'common', ic: '🛡️', nm: { ko: '의병 2기 소환', en: 'Summon 2 militia' }, kind: 'unit', unit: 'uibyeong', count: 2 },
+    { id: 'spear2', tier: 'rare', ic: '⚔️', nm: { ko: '창병 2기 소환', en: 'Summon 2 spearmen' }, kind: 'unit', unit: 'changbyeong', count: 2 },
+    { id: 'archer3', tier: 'rare', ic: '🏹', nm: { ko: '궁수 3기 소환', en: 'Summon 3 archers' }, kind: 'unit', unit: 'gungsu', count: 3 },
+    { id: 'coin420', tier: 'rare', ic: '💰', nm: { ko: '금전 +420냥', en: '+420 Gold' }, kind: 'money', amount: 420 },
+    { id: 'gather60', tier: 'rare', ic: '🪓', nm: { ko: '채집 2배 60초', en: '2x gathering 60s' }, kind: 'buff', buff: 'gather', dur: 60 },
+    { id: 'hwacha1', tier: 'epic', ic: '🔥', nm: { ko: '황금 화차 1대', en: '1 Golden Hwacha' }, kind: 'unit', unit: 'hwacha', count: 1 },
+    { id: 'geumwi2', tier: 'epic', ic: '👑', nm: { ko: '금위군 2기', en: '2 Royal Guards' }, kind: 'unit', unit: 'geumwi', count: 2 },
+    { id: 'coin1300', tier: 'epic', ic: '💰', nm: { ko: '금전 +1,300냥', en: '+1,300 Gold' }, kind: 'money', amount: 1300 },
+    { id: 'atk90', tier: 'epic', ic: '💥', nm: { ko: '아군 공격력 +60% 90초', en: 'Attack +60% for 90s' }, kind: 'buff', buff: 'atk', dur: 90 },
+    { id: 'storm700', tier: 'legendary', ic: '🌩️', nm: { ko: '천벌 · 적 전체 700 피해', en: "Heaven's Wrath · 700 dmg to all" }, kind: 'judgment', amount: 700 },
+    { id: 'royal3', tier: 'legendary', ic: '🐉', nm: { ko: '금위군 3기 + 공격력 +80% 120초', en: '3 Royal Guards + Attack +80% for 120s' }, kind: 'royal', count: 3, dur: 120 },
+    { id: 'coin3600', tier: 'legendary', ic: '💎', nm: { ko: '금전 +3,600냥', en: '+3,600 Gold' }, kind: 'money', amount: 3600 },
+    { id: 'jade60', tier: 'legendary', ic: '💠', nm: { ko: '옥패 60개 환급', en: '60 Jade back' }, kind: 'jade', amount: 60 }
+  ]
+};
+var SHOP_PRODUCTS = [
+  { id: 'jade100', ic: '💠', nm: { ko: '옥패 100', en: '100 Jade' }, ds: { ko: '옥패 100개 (소환 2회)', en: '100 jade (2 summons)' }, jade: 100, price: { ko: '테스트 구매', en: 'Test buy' } },
+  { id: 'jade550', ic: '💎', nm: { ko: '옥패 550', en: '550 Jade' }, ds: { ko: '옥패 500 + 보너스 50', en: '500 jade + 50 bonus' }, jade: 550, price: { ko: '테스트 구매', en: 'Test buy' } },
+  { id: 'throne', ic: '🏯', nm: { ko: '어좌 복원', en: 'Throne Restore' }, ds: { ko: '어좌 HP 50% 회복 · 최대 HP +150', en: 'Heal throne 50% · +150 max HP' }, price: { ko: '테스트 구매', en: 'Test buy' } }
+];
+var SHOP_PASSES = [
+  { id: 'speed', ic: '🏃', nm: { ko: '질주 옥새', en: 'Swift Seal' }, ds: { ko: '이동 속도 2배 (영구)', en: '2x walk speed (permanent)' } },
+  { id: 'royal', ic: '👑', nm: { ko: '왕실 후원', en: 'Royal Patron' }, ds: { ko: '금전·경험치 획득 +25% (영구)', en: '+25% gold & EXP (permanent)' } },
+  { id: 'lucky', ic: '🍀', nm: { ko: '행운의 옥패', en: 'Lucky Jade' }, ds: { ko: '소환 천장 30회 · 전설 확률 1.5배', en: 'Pity at 30 · 1.5x legendary rate' } }
+];
+
+function pityLimit() { return (G && G.passes && G.passes.lucky) ? GACHA.PITY_LUCKY : GACHA.PITY; }
+function gachaTier(roll, pity) {
+  var limit = pityLimit();
+  if (pity + 1 >= limit) return 'legendary';
+  var leg = GACHA.RATES.legendary * ((G && G.passes && G.passes.lucky) ? GACHA.LEGEND_MUL_LUCKY : 1);
+  if (roll < leg) return 'legendary';
+  if (roll < leg + GACHA.RATES.epic) return 'epic';
+  if (roll < leg + GACHA.RATES.epic + GACHA.RATES.rare) return 'rare';
+  return 'common';
+}
+function gachaPool(tier) {
+  var out = [];
+  for (var i = 0; i < GACHA.POOL.length; i++) if (GACHA.POOL[i].tier === tier) out.push(GACHA.POOL[i]);
+  return out;
+}
+function gachaReward(id) {
+  for (var i = 0; i < GACHA.POOL.length; i++) if (GACHA.POOL[i].id === id) return GACHA.POOL[i];
+  return null;
+}
+function applyGachaReward(r, golden) {
+  var mul = golden ? 2 : 1;
+  if (r.kind === 'money') { G.money += r.amount * mul; }
+  else if (r.kind === 'wood') { G.wood += r.amount * mul; }
+  else if (r.kind === 'stone') { G.stone += r.amount * mul; }
+  else if (r.kind === 'jade') { G.jade += r.amount * mul; }
+  else if (r.kind === 'unit') {
+    for (var i = 0; i < (r.count * mul); i++) {
+      spawnUnit(r.unit, player.x + 5 + i * 5, player.z + 5, { x: player.x + 5, z: player.z + 5 });
+    }
+  } else if (r.kind === 'buff') {
+    if (r.buff === 'atk') G.atkBuff = Math.max(G.atkBuff, r.dur * mul);
+    else G.gatherBuff = Math.max(G.gatherBuff, r.dur * mul);
+  } else if (r.kind === 'judgment') {
+    for (var k = 0; k < ENEMIES.length; k++) if (!ENEMIES[k].dead) damageEnemy(ENEMIES[k], r.amount * mul);
+  } else if (r.kind === 'royal') {
+    for (var m = 0; m < (r.count * mul); m++) spawnUnit('geumwi', player.x - 5 - m * 5, player.z + 5, { x: player.x - 5, z: player.z + 5 });
+    G.atkBuff = Math.max(G.atkBuff, r.dur * mul);
+  }
+}
+function doGacha(count) {
+  count = count >= 5 ? 5 : 1;
+  var cost = count >= 5 ? JADE_COST.five : JADE_COST.one;
+  if (G.jade < cost) { toast('옥패가 부족합니다', 'red'); return []; }
+  G.jade -= cost;
+  var results = [], bestRank = -1, best = null, goldenAny = false;
+  var order = { common: 0, rare: 1, epic: 2, legendary: 3 };
+  for (var i = 0; i < count; i++) {
+    var tier = gachaTier(Math.random(), G.pity || 0);
+    var pool = gachaPool(tier);
+    var reward = pool[Math.floor(Math.random() * pool.length)];
+    var golden = tier !== 'common' && Math.random() < GACHA.GOLDEN;
+    applyGachaReward(reward, golden);
+    if (tier === 'legendary') { G.pity = 0; G.gachaPower = (G.gachaPower || 0) + 1; }
+    else G.pity = (G.pity || 0) + 1;
+    results.push({ id: reward.id, tier: tier, golden: golden });
+    if (order[tier] > bestRank) { bestRank = order[tier]; best = results[results.length - 1]; }
+    if (golden) goldenAny = true;
+  }
+  G.gachaLog = results.concat(G.gachaLog || []).slice(0, 10);
+  var b = best ? gachaReward(best.id) : null;
+  if (best && best.tier === 'legendary') bigBanner('전설 강림!', (goldenAny ? '황금 변이! · ' : '') + pick(b.nm), 'jackpot', 2.2);
+  else if (best && best.tier === 'epic') bigBanner('영웅 소환!', (goldenAny ? '황금 변이! · ' : '') + pick(b.nm), 'rank', 1.8);
+  else toast('옥패 소환 · ' + pick(b.nm), bestRank >= 1 ? 'gold' : '', true);
+  if (modalOpen) openModal(shopPanel('gacha'));
+  return results;
+}function showFatalErr(msg){
   var e = document.getElementById('err');
   var v = document.getElementById('veil');
   if (v) v.classList.add('hide');
@@ -2669,7 +3117,7 @@ function movePlayer(dt) {
   var mag = Math.sqrt(ix * ix + iz * iz);
   if (mag > 1) { ix /= mag; iz /= mag; mag = 1; }
   var run = player.run || keys['ShiftLeft'] || keys['ShiftRight'];
-  var maxSpd = run ? 22 : 9.5;
+  var maxSpd = (run ? 22 : 9.5) * ((G.passes && G.passes.speed) ? 2 : 1);
   var fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   var rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
   var wx = fx * iz + rx * ix, wz = fz * iz + rz * ix;
@@ -2788,13 +3236,20 @@ function updateCamera(dt) {
 
 /* --------------------------------------------------------------- HUD */
 var ZONES = [
-  { id: 'outside', no: '성 밖', tag: '해자·다리', name: '광화문 앞 · 해자', z0: 986, z1: 1200 },
-  { id: 'gate', no: '제1구역', tag: '홍예문 3문', name: '정문 · 광화문', z0: 840, z1: 986 },
-  { id: 'plaza', no: '제2구역', tag: '품계석·석등', name: '외성 대광장', z0: 430, z1: 840 },
-  { id: 'pond', no: '제3구역', tag: '경회루 연못', name: '연못 · 누각 정원', z0: 40, z1: 430 },
-  { id: 'hall', no: '제4구역', tag: '어좌·답도', name: '정전 · 근정전', z0: -300, z1: 40 },
-  { id: 'inner', no: '제5구역', tag: '비원·침전', name: '내전 · 후원', z0: -720, z1: -300 },
-  { id: 'ridge', no: '제5구역', tag: '성곽 전망대', name: '뒷산 성곽 · 전망대', z0: -860, z1: -720 }
+  { id: 'outside', no: '성 밖', tag: '해자·다리', name: '광화문 앞 · 해자', z0: 986, z1: 1200,
+    en: { no: 'OUTSIDE', tag: 'Moat & bridge', name: 'Gwanghwamun front · moat' } },
+  { id: 'gate', no: '제1구역', tag: '홍예문 3문', name: '정문 · 광화문', z0: 840, z1: 986,
+    en: { no: 'ZONE 1', tag: 'Triple arch gates', name: 'Gate · Gwanghwamun' } },
+  { id: 'plaza', no: '제2구역', tag: '품계석·석등', name: '외성 대광장', z0: 430, z1: 840,
+    en: { no: 'ZONE 2', tag: 'Rank stones', name: 'Outer great plaza' } },
+  { id: 'pond', no: '제3구역', tag: '경회루 연못', name: '연못 · 누각 정원', z0: 40, z1: 430,
+    en: { no: 'ZONE 3', tag: 'Gyeonghoeru pond', name: 'Pond pavilion garden' } },
+  { id: 'hall', no: '제4구역', tag: '어좌·답도', name: '정전 · 근정전', z0: -300, z1: 40,
+    en: { no: 'ZONE 4', tag: 'Throne walk', name: 'Throne hall' } },
+  { id: 'inner', no: '제5구역', tag: '비원·침전', name: '내전 · 후원', z0: -720, z1: -300,
+    en: { no: 'ZONE 5', tag: 'Secret garden', name: 'Inner court' } },
+  { id: 'ridge', no: '제5구역', tag: '성곽 전망대', name: '뒷산 성곽 · 전망대', z0: -860, z1: -720,
+    en: { no: 'ZONE 5', tag: 'Rampart lookout', name: 'Ridge rampart' } }
 ];
 var zoneEls = {
   no: document.getElementById('zoneNo'), tag: document.getElementById('zoneTag'),
@@ -2812,13 +3267,14 @@ function updateZone() {
     curZone = name;
     for (var j = 0; j < ZONES.length; j++) {
       if (ZONES[j].id === name) {
-        zoneEls.no.textContent = ZONES[j].no;
-        zoneEls.tag.textContent = ZONES[j].tag;
-        zoneEls.name.textContent = ZONES[j].name;
+        var zz = (LANG === 'en' && ZONES[j].en) ? ZONES[j].en : ZONES[j];
+        zoneEls.no.textContent = zz.no;
+        zoneEls.tag.textContent = zz.tag;
+        zoneEls.name.textContent = zz.name;
       }
     }
   }
-  zoneEls.coord.innerHTML = 'X <b>' + Math.round(player.x) + '</b> · Z <b>' + Math.round(player.z) + '</b> · 해발 <b>' + Math.round(player.y) + 'm</b>';
+  zoneEls.coord.innerHTML = 'X <b>' + Math.round(player.x) + '</b> · Z <b>' + Math.round(player.z) + '</b> · ' + (LANG === 'en' ? 'alt' : '해발') + ' <b>' + Math.round(player.y) + 'm</b>';
 }
 
 /* 미니맵 */
@@ -3189,6 +3645,7 @@ var ET = {
 
 var G = {
   money: 150, exp: 0, wood: 16, stone: 10, rank: 0,
+  jade: 50, pity: 0, gachaPower: 0, gachaLog: [], passes: {},
   throneMax: 1000, throneHp: 1000,
   wave: 0, waveOn: false, cd: 15, spawnQ: [], spawnT: 0,
   vip: 0, gatherBuff: 0, atkBuff: 0,
@@ -3410,6 +3867,7 @@ function gainMul() {
   var m = 1;
   if (G.vip > 0) m *= 2;
   if (G.gatherBuff > 0) m *= 2;
+  if (G.passes && G.passes.royal) m *= 1.25;
   return m;
 }
 function addMoney(n, silent) {
@@ -5110,7 +5568,8 @@ function hud() {
     chips.push('<span class="schip" data-a="synergy">⚔️ 오라 +' + Math.round(auraAtkBonus() * 100) + '%</span>');
     sr.innerHTML = chips.join('');
   }
-  el('moneyTxt').textContent = Math.round(G.money).toLocaleString() + '냥';
+  el('moneyTxt').textContent = loc(Math.round(G.money).toLocaleString() + '냥');
+  el('jadeTxt').textContent = (LANG === 'en' ? '💠 ' + Math.round(G.jade) : '💠 옥패 ' + Math.round(G.jade));
   el('resTxt').textContent = '🪵 ' + G.wood + ' · 🪨 ' + G.stone;
   var r = RANKS[G.rank];
   var next = RANKS[G.rank + 1];
@@ -5148,7 +5607,7 @@ function setGuide(step) {
   if (!g || G.guideDismissed) { box.classList.add('off'); return; }
   box.classList.remove('off');
   el('guideIc').textContent = g.ic;
-  el('guideTx').innerHTML = g.tx;
+  el('guideTx').innerHTML = loc(g.tx);
   el('guideBtn').textContent = g.btn;
   el('guideBtn').setAttribute('data-act', g.act);
 }
@@ -5190,7 +5649,7 @@ function gather() {
 var modalOpen = false;
 function openModal(html) {
   var m = el('modal');
-  m.innerHTML = '<div class="mbox">' + html + '<button class="mclose" data-a="close">✕</button></div>';
+  m.innerHTML = '<div class="mbox">' + loc(html) + '<button class="mclose" data-a="close">✕</button></div>';
   m.classList.add('on');
   modalOpen = true;
 }
@@ -5288,25 +5747,81 @@ function buildingPanel(b) {
   return html;
 }
 
-var SHOP = [
-  { id: 'vip', ic: '💎', nm: '금전·EXP 2배 (VIP)', ds: '60초간 금전·경험치 획득 2배', price: '₩1,200' },
-  { id: 'rank', ic: '⬆️', nm: '즉시 신분 승급', ds: '다음 신분으로 즉시 승급 (요건 무시)', price: '₩3,300' },
-  { id: 'hwacha', ic: '🔥', nm: '황금 화차 소환', ds: '강화된 금지 화차 1기 즉시 소환', price: '₩2,200' },
-  { id: 'bolt', ic: '⚡', nm: '천벌 부적', ds: '웨이브 전체 적에게 큰 피해 (900)', price: '₩1,000' }
-];
-function shopPanel() {
-  var html = '<h3>💎 상점 <span style="font-size:11px;color:#e0b871">모의 결제</span></h3>' +
-    '<p class="sub">로블록스 수익화 구조를 체험하는 <b>테스트 상점</b>입니다. 실제 결제는 일어나지 않습니다.</p>';
-  for (var i = 0; i < SHOP.length; i++) {
-    var s = SHOP[i];
-    html += '<div class="card"><div class="ico">' + s.ic + '</div><div class="tx">' +
-      '<div class="nm">' + s.nm + '</div><div class="ds">' + s.ds + '</div>' +
-      '<div class="cost">' + s.price + ' · 모의</div></div>' +
-      '<button class="buy" data-a="buy" data-v="' + s.id + '">구매</button></div>';
+/* ---------------------------------------------------------- 17-b. 상점 · 옥패 소환 (사파리판)
+   로블록스 08_Monetization 과 같은 구성: 옥패 상품 · 게임패스 · 옥패 소환(1회/5회 · 천장)
+   새 화면은 처음부터 두 언어로 쓴다 (S(한국어, English) — 사전 번역을 거치지 않아 문장이 자연스럽다) */
+var shopTab = 'shop';
+function S(ko, en) { return LANG === 'en' ? en : ko; }
+
+function shopTabBtn(id, ko, en) {
+  return '<button class="stab' + (shopTab === id ? ' on' : '') + '" data-a="shoptab" data-v="' + id + '">' + S(ko, en) + '</button>';
+}
+
+function gachaResultRows() {
+  var log = G.gachaLog || [];
+  var html = '<p class="sub" style="margin:10px 0 6px"><b>' + S('최근 소환 결과', 'Latest summons') + '</b></p>';
+  if (!log.length) {
+    return html + '<div class="card"><div class="ico">🎴</div><div class="tx"><div class="nm">' +
+      S('아직 소환하지 않았습니다', 'No summons yet') + '</div><div class="ds">' +
+      S('첫 소환은 옥패 50 · 일반 55% · 희귀 30% · 영웅 12% · 전설 3%',
+        'A pull costs 50 jade · Common 55% · Rare 30% · Epic 12% · Legendary 3%') + '</div></div></div>';
   }
-  html += '<p class="note">정식 로블록스 빌드에서 게임패스·개발자 상품 ID로 연결되는 자리입니다.</p>';
+  for (var i = 0; i < log.length; i++) {
+    var r = log[i], t = GACHA.TIERS[r.tier] || GACHA.TIERS.common, it = gachaReward(r.id);
+    var col = r.golden ? '#ffd660' : t.col;
+    html += '<div class="card" style="border-color:' + col + '55"><div class="ico" style="filter:drop-shadow(0 0 6px ' + col + ')">' + (it ? it.ic : '✨') + '</div>' +
+      '<div class="tx"><div class="nm" style="color:' + col + '">' + (it ? pick(it.nm) : r.id) + '</div>' +
+      '<div class="ds">' + pick(t) + (r.golden ? ' · ' + S('황금 변이', 'GOLDEN VARIANT') : '') + '</div></div></div>';
+  }
   return html;
 }
+
+function gachaPanelBody() {
+  var limit = pityLimit(), pity = G.pity || 0, left = Math.max(limit - pity, 0);
+  var rates = G.passes && G.passes.lucky
+    ? S('전설 4.5% · 영웅 12% · 희귀 30% · 일반 53.5%', 'Legendary 4.5% · Epic 12% · Rare 30% · Common 53.5%')
+    : S('전설 3% · 영웅 12% · 희귀 30% · 일반 55%', 'Legendary 3% · Epic 12% · Rare 30% · Common 55%');
+  var html = '<div class="card"><div class="ico">🎰</div><div class="tx">' +
+    '<div class="nm">' + S('천장 ' + pity + ' / ' + limit, 'Pity ' + pity + ' / ' + limit) + '</div>' +
+    '<div class="ds">' + S('다음 ' + left + '회 안에 전설 확정 · ' + rates,
+      'Legendary within ' + left + ' more pulls · ' + rates) + '</div></div></div>';
+  html += '<div class="mrow"><button class="buy" data-a="gacha" data-v="1">' +
+    S('1회 소환 · 옥패 50', 'Summon x1 · 50 jade') + '</button>' +
+    '<button class="buy alt" data-a="gacha" data-v="5">' +
+    S('5회 소환 · 옥패 225', 'Summon x5 · 225 jade') + '</button></div>';
+  html += gachaResultRows();
+  return html;
+}
+
+function shopPanel(tab) {
+  if (tab === 'shop' || tab === 'gacha') shopTab = tab;
+  var html = '<h3>💎 ' + S('상점 · 옥패', 'Shop · Jade') + '</h3>' +
+    '<div class="stabs">' + shopTabBtn('shop', '상점', 'Shop') + shopTabBtn('gacha', '옥패 소환', 'Jade Summon') + '</div>' +
+    '<p class="sub">' + S('옥패 ' + Math.round(G.jade) + ' 보유 · 실제 결제 없이 체험하는 테스트 상점',
+      'You have ' + Math.round(G.jade) + ' jade · test shop, no real payment') + '</p>';
+  if (shopTab === 'gacha') return html + gachaPanelBody();
+
+  html += '<p class="sub" style="margin-top:6px"><b>' + S('옥패 · 어좌 상품', 'Jade & throne products') + '</b></p><div class="shopGrid">';
+  for (var i = 0; i < SHOP_PRODUCTS.length; i++) {
+    var p = SHOP_PRODUCTS[i];
+    html += '<div class="card"><div class="ico">' + p.ic + '</div><div class="tx">' +
+      '<div class="nm">' + pick(p.nm) + '</div><div class="ds">' + pick(p.ds) + '</div></div>' +
+      '<button class="buy" data-a="dobuy" data-v="' + p.id + '">' + S('테스트 구매', 'Test buy') + '</button></div>';
+  }
+  html += '</div><p class="sub" style="margin-top:10px"><b>' + S('게임패스 (영구)', 'Game passes (permanent)') + '</b></p><div class="shopGrid">';
+  for (var k = 0; k < SHOP_PASSES.length; k++) {
+    var g = SHOP_PASSES[k], owned = !!(G.passes && G.passes[g.id]);
+    html += '<div class="card"><div class="ico">' + g.ic + '</div><div class="tx">' +
+      '<div class="nm">' + pick(g.nm) + '</div><div class="ds">' + pick(g.ds) + '</div></div>' +
+      (owned ? '<button class="buy dim">' + S('보유 중', 'Owned') + '</button>'
+        : '<button class="buy" data-a="dobuy" data-v="' + g.id + '">' + S('테스트 구매', 'Test buy') + '</button>') + '</div>';
+  }
+  html += '</div>';
+  html += '<p class="note">' + S('웹 테스트 모드 · 실제 금액은 청구되지 않습니다. 로블록스 빌드에서는 PalaceShared 의 상품 ID 로 연결됩니다.',
+    'Web test mode · no money is charged. In the Roblox build these map to product IDs in PalaceShared.') + '</p>';
+  return html;
+}
+
 function rankPanel() {
   var html = '<h3>⬆ 신분 상승</h3><p class="sub">금전과 경험치를 모으면 다음 신분으로 승급합니다. 승급 시 금전이 소모됩니다.</p>';
   for (var i = 0; i < RANKS.length; i++) {
@@ -5365,17 +5880,6 @@ function openAugmentModal() {
   }
   openModal(html);
 }
-function confirmBuy(id) {
-  var s = null;
-  for (var i = 0; i < SHOP.length; i++) if (SHOP[i].id === id) s = SHOP[i];
-  if (!s) return;
-  openModal('<h3>' + s.ic + ' ' + s.nm + '</h3>' +
-    '<p class="sub">' + s.ds + '</p>' +
-    '<div class="card"><div class="ico">🧾</div><div class="tx"><div class="nm">모의 결제 확인</div>' +
-    '<div class="ds">실제 금액은 청구되지 않습니다. 로블록스 빌드에서는 ' + s.price + ' 상품으로 연결됩니다.</div></div></div>' +
-    '<div class="mrow"><button class="buy dim" data-a="shop">취소</button>' +
-    '<button class="buy" data-a="dobuy" data-v="' + id + '">구매 (모의)</button></div>');
-}
 function applyShop(id) {
   if (id === 'vip') { G.vip = 60; toast('VIP · 60초간 획득 2배!', 'gold'); }
   else if (id === 'rank') {
@@ -5394,6 +5898,49 @@ function applyShop(id) {
     burst(player.x, 3, player.z, 0x9ad8ff, 50, 12);
   }
 }
+
+
+function bindModal() {
+  el('modal').addEventListener('click', function (ev) {
+    if (ev.target === el('modal')) { closeModal(); return; }
+    var b = ev.target.closest ? ev.target.closest('[data-a]') : null;
+    if (!b) return;
+    var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
+    handleAction(a, v);
+  });
+}
+
+function applyShop(id) {
+  if (id === 'jade100') { G.jade += 100; toast('옥패 +100', 'gold'); }
+  else if (id === 'jade550') { G.jade += 550; toast('옥패 +550', 'gold'); }
+  else if (id === 'throne') {
+    G.throneMax += 150;
+    G.throneHp = Math.min(G.throneMax, G.throneHp + Math.max(120, G.throneMax * 0.5));
+    toast('어좌 복원! HP 50% 회복 · 최대 HP +150', 'gold');
+  }
+  else if (id === 'speed') { G.passes.speed = 1; toast('게임패스 해금: 질주 옥새 · 이동 속도 2배', 'gold'); }
+  else if (id === 'royal') { G.passes.royal = 1; toast('게임패스 해금: 왕실 후원 · 획득 +25%', 'gold'); }
+  else if (id === 'lucky') { G.passes.lucky = 1; toast('게임패스 해금: 행운의 옥패 · 천장 30회', 'gold'); }
+  /* 예전 테스트 상점 id (GAME.buy 호환) */
+  else if (id === 'vip') { G.vip = 60; toast('VIP · 60초간 획득 2배!', 'gold'); }
+  else if (id === 'rank') {
+    if (G.rank >= 4) { toast('이미 왕입니다', 'gold'); }
+    else { var old = G.rank; doRankUp(true); toast(RANKS[old].ic + ' → ' + RANKS[G.rank].n + ' 즉시 승급', 'gold'); }
+  } else if (id === 'hwacha') {
+    var sp = spawnUnit('hwacha', player.x + 6, player.z + 6, { x: player.x, z: player.z });
+    if (sp) { sp.maxHp = 900; sp.hp = 900; sp.t = { nm: '황금 화차', hp: 900, atk: 72, rng: 38, spd: 3.0, cd: 2.0, ranged: true, aoe: 9, big: true }; toast('황금 화차 소환!', 'gold'); }
+  } else if (id === 'bolt') {
+    var n = 0;
+    for (var i = ENEMIES.length - 1; i >= 0; i--) {
+      if (ENEMIES[i].dead) continue;
+      damageEnemy(ENEMIES[i], 900); n++;
+    }
+    toast('천벌 부적! ' + n + '기 정화', 'gold');
+    burst(player.x, 3, player.z, 0x9ad8ff, 50, 12);
+  } else return;
+  if (modalOpen) openModal(shopPanel());
+}
+
 
 /* 모달 액션 */
 function bindModal() {
@@ -5528,8 +6075,10 @@ function handleAction(a, v) {
     openModal(buildingPanel(curBuilding));
     return;
   }
-  if (a === 'buy') { confirmBuy(v); return; }
+  if (a === 'buy') { applyShop(v); return; }
   if (a === 'dobuy') { applyShop(v); closeModal(); return; }
+  if (a === 'shoptab') { shopTab = (v === 'gacha') ? 'gacha' : 'shop'; openModal(shopPanel()); return; }
+  if (a === 'gacha') { doGacha(parseInt(v, 10) >= 5 ? 5 : 1); return; }
   if (a === 'shop') { openModal(shopPanel()); return; }
   if (a === 'dorank') { if (doRankUp(false)) { openModal(rankPanel()); } return; }
   if (a === 'shoptip') { openModal(shopPanel()); return; }
@@ -5805,6 +6354,7 @@ function bindUI() {
     openBuildAt(pad || nearestPadEmpty(player.x, player.z));
   });
   el('bShop').addEventListener('click', function () { openModal(shopPanel()); });
+  el('bLang').addEventListener('click', function () { setLang(LANG === 'en' ? 'ko' : 'en'); });
   el('bSkill').addEventListener('click', function () { useSkill(); });
   el('bGather').addEventListener('click', function () { gather(); });
   el('bSound').addEventListener('click', function () {
@@ -5833,6 +6383,7 @@ function bindUI() {
     if (e.code === 'KeyR') openModal(rankPanel());
     if (e.code === 'KeyT') openModal(shopPanel());
     if (e.code === 'KeyG') startWave();
+    if (e.code === 'KeyL') setLang(LANG === 'en' ? 'ko' : 'en');
     if (e.code === 'Escape') closeModal();
   });
 }
@@ -5882,6 +6433,28 @@ hud();
 setGuide(0);
 bindModal();
 bindUI();
+setLang(LANG === 'ko' ? 'ko' : 'en');
+
+function setLang(next) {
+  if (next !== 'ko' && next !== 'en') return;
+  LANG = next;
+  var chip = el('bLang');
+  if (chip) {
+    chip.textContent = (LANG === 'en') ? 'KR' : 'EN';
+    chip.setAttribute('title', LANG === 'en' ? '한국어로 보기' : 'View in English');
+  }
+  curZone = '';
+  if (LANG === 'ko') {
+    if (locObserver) { locObserver.disconnect(); locObserver = null; }
+    restoreKorean(document.body);
+  } else {
+    startLocalizer();
+  }
+  updateZone();
+  hud();
+  if (G.guideStep !== undefined) setGuide(G.guideStep);
+  if (modalOpen) openModal(shopPanel());
+}
 
 /* 인트로 시작 버튼 후 가이드 */
 (function () {
@@ -5950,7 +6523,14 @@ window.GAME = {
   setRank: function (r) { G.rank = Math.max(0, Math.min(4, r)); applyRankLook(); },
   rankUp: doRankUp,
   openBuild: function () { var pad = padAt(player.x, player.z, 16); openBuildAt(pad || nearestPadEmpty(player.x, player.z)); },
-  openShop: function () { openModal(shopPanel()); },
+  openShop: function (tab) { openModal(shopPanel(tab || 'shop')); },
+  lang: function () { return LANG; },
+  setLang: function (l) { setLang(l); return LANG; },
+  jade: function () { return Math.round(G.jade); },
+  addJade: function (n) { G.jade += n; },
+  setJade: function (n) { G.jade = Math.max(0, n); },
+  gacha: function (n) { return doGacha(n); },
+  pity: function () { return { pity: G.pity, limit: pityLimit() }; },
   openRank: function () { openModal(rankPanel()); },
   close: closeModal,
   autoStart: function () { G.started = true; setGuide(0); startHook(); },

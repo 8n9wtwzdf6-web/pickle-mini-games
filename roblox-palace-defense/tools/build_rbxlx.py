@@ -26,6 +26,8 @@ SCRIPTS = [
      "RBX00000000000000000000000000000030"),
     ("07_UnitMerge", "Script", "ServerScriptService", "ServerScriptService/07_UnitMerge.server.lua",
      "RBX00000000000000000000000000000031"),
+    ("08_Monetization", "Script", "ServerScriptService", "ServerScriptService/08_Monetization.server.lua",
+     "RBX00000000000000000000000000000032"),
     ("04_PalaceClientHUD", "LocalScript", "StarterPlayerScripts",
      "StarterPlayerScripts/04_PalaceClientHUD.client.lua", None),
 ]
@@ -55,7 +57,40 @@ def item_block(name):
 """
 
 
+def verify():
+    """만들어진 .rbxlx 를 다시 읽어 .lua 원본과 한 글자도 다르지 않은지 확인한다."""
+    xml = open(RBXLX, encoding="utf-8").read()
+    root = ET.fromstring(xml)
+    sources = {}
+    for item in root.iter("Item"):
+        props = item.find("Properties")
+        if props is None:
+            continue
+        name = props.find("string[@name='Name']")
+        src = props.find("ProtectedString[@name='Source']")
+        if name is not None and src is not None:
+            sources[name.text] = src.text or ""
+    problems = []
+    for name, cls, parent, path, _ref in SCRIPTS:
+        want = read(path)
+        got = sources.get(name)
+        if got is None:
+            problems.append(f"{name} is missing from the rbxlx")
+        elif got != want:
+            problems.append(f"{name} Source differs from {path}")
+    if '<bool name="StreamingEnabled">true</bool>' not in xml:
+        problems.append("Workspace.StreamingEnabled is not true")
+    if '<token name="Technology">4</token>' not in xml:
+        problems.append("Lighting.Technology is not 4 (Future)")
+    print(f"{len(SCRIPTS)} scripts checked, {len(problems)} problems")
+    for p in problems:
+        print("FAIL", p)
+    return 0 if not problems else 1
+
+
 def main():
+    if "--verify" in sys.argv:
+        return verify()
     check_only = "--check" in sys.argv
     xml = open(RBXLX, encoding="utf-8").read()
     changed = []

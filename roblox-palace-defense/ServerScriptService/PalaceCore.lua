@@ -116,6 +116,7 @@ function Core.newData()
 		money = Shared.CFG.START_MONEY,
 		wood = Shared.CFG.START_WOOD,
 		stone = Shared.CFG.START_STONE,
+		jade = Shared.CFG.START_JADE or 50,   -- V4 옥패: 첫 소환 1회 체험분
 		exp = 0,
 		rank = 0,
 		skillCd = 0,
@@ -131,6 +132,12 @@ function Core.newData()
 		legends = 0,        -- 전설 영웅 소환 수
 		lateGoblins = 0,    -- 놓친 황금 도깨비
 		post = nil,         -- 4인 코옵 담당 자리 id
+		-- V4 수익화
+		gachaPity = 0,      -- 전설이 나오지 않은 소환 수 (천장 계산)
+		gachaPower = 0,     -- 전설 소환 누적 (영구 소환 가호)
+		passes = {},        -- 보유 게임패스 (08_Monetization 이 채운다)
+		royalBonus = 0,     -- 게임패스 VIPRoyal : 획득 +25%
+		purchases = 0,      -- 이번 판 처리한 결제 수
 	}
 end
 
@@ -148,6 +155,7 @@ function Core.gainMul(pd)
 	local m = 1
 	if pd.vip > 0 then m = m * 2 end
 	if pd.gatherBuff > 0 then m = m * 2 end
+	if (pd.royalBonus or 0) > 0 then m = m * (1 + pd.royalBonus) end
 	return m
 end
 
@@ -299,6 +307,10 @@ local function snapshot(player)
 		money = math.floor(pd.money),
 		wood = pd.wood,
 		stone = pd.stone,
+		jade = math.floor(pd.jade or 0),
+		gachaPity = pd.gachaPity or 0,
+		gachaPower = pd.gachaPower or 0,
+		passes = pd.passes or {},
 		exp = math.floor(pd.exp),
 		rank = pd.rank,
 		rankName = Shared.rankName(pd.rank),

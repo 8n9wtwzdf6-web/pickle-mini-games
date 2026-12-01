@@ -24,7 +24,8 @@ Shared.REMOTES = {
 	BANNER = "PalaceBanner",   -- 서버 → 클라이언트 (화면 중앙 대형 금빛 배너: 승급·잭팟·균열)
 	ARENA = "PalaceArena",     -- V7 클라이언트 ↔ 10_PvPArena (결투장 정보 · 도전 · 대결 연출)
 	V9 = "PalaceV9",           -- V9 클라이언트 ↔ 11_WorldBossRaid (광장 · 동상 · 월드 보스 · 환생 · 탑 · 거래 · 한정 · 초대)
-	V10 = "PalaceV10",         -- V10 클라이언트 ↔ 12_V10Progression (직업 · 성장 · 강화 · 보석 · 사방신 · 출석 · 버프 · AI)
+	V10 = "PalaceV10",         -- V10 클라이언트 ↔ 12_V10Progression
+	V11 = "PalaceV11",         -- V11 클라이언트 ↔ 13_V11Endgame (직업 · 성장 · 강화 · 보석 · 사방신 · 출석 · 버프 · AI)
 }
 
 Shared.CFG = {
@@ -2845,5 +2846,238 @@ function V10.zoneName(id, lang)
 end
 
 function V10.version() return "10.0" end
+
+
+--[[ ============================================================
+  V11 — 이벤트 던전 · 문파(길드) · 개인 상점 · Lv.10 단위 장비 · 1~3차 차수 강화
+  · 서버(13_V11Endgame)와 클라이언트가 같은 표를 본다.
+  · 문파/노점처럼 여러 사람이 함께 쓰는 값은 13_V11Endgame 이 DataStore UpdateAsync 로 다룬다.
+  ============================================================ ]]
+Shared.V11_VERSION = "11.0"
+Shared.V11 = {}
+local V11 = Shared.V11
+
+V11.DUNGEONS = {
+	exp = { id = "exp", ko = "경험치 던전", en = "EXP Dungeon", icon = "🌀",
+		tickets = 3, dur = 60, waves = 3, per = 6, xpMul = 6, goldMul = 2,
+		bonusXp = 4200, bonusGold = 6000, bonusJade = 20, bonusGem = { t = "ruby", g = 2 } },
+	rush = { id = "rush", ko = "3분 무한 웨이브", en = "3-Minute Endless Rush", icon = "⏱️",
+		tickets = 5, dur = 180, interval = 0.9, pack = 3, xpMul = 3, goldMul = 1.6,
+		bestGem = { t = "diamond", g = 3 } },
+	boss = { id = "boss", ko = "필드 월드 보스", en = "Field World Boss", icon = "🐲",
+		respawn = 180, warn = 30, hpMul = 26, expMul = 9, jade = 80, gold = 90000, gems = 4, gear = 1 },
+}
+V11.DUNGEON_ORDER = { "exp", "rush", "boss" }
+
+V11.FIELD_BOSSES = {
+	{ id = "gwangya", ko = "들판의 창귀", en = "Field Warden", tier = 1 },
+	{ id = "hwangryong", ko = "황룡 수호자", en = "Gold Dragon Warden", tier = 2 },
+	{ id = "mawang", ko = "마계 대장군", en = "Demon Warlord", tier = 3 },
+}
+
+V11.GUILD_LEVELS = {
+	{ lv = 1, need = 0 }, { lv = 2, need = 500 }, { lv = 3, need = 1500 }, { lv = 4, need = 3500 },
+	{ lv = 5, need = 7000 }, { lv = 6, need = 12000 }, { lv = 7, need = 20000 }, { lv = 8, need = 32000 },
+	{ lv = 9, need = 50000 }, { lv = 10, need = 75000 }, { lv = 11, need = 110000 }, { lv = 12, need = 160000 },
+}
+V11.GUILD_CREATE_COST = 50000
+
+V11.GUILDS = {
+	{ id = "cheonha", ko = "천하제일", en = "Cheonha Jeil", crest = "🦁", power = 2345678, members = 48, cap = 50, contrib = 7850, rating = 1180 },
+	{ id = "baiho", ko = "백호무문", en = "White Tiger Sect", crest = "🐯", power = 3120450, members = 50, cap = 50, contrib = 14200, rating = 1310 },
+	{ id = "cheongryong", ko = "청룡회", en = "Azure Dragon Guild", crest = "🐉", power = 1980220, members = 42, cap = 50, contrib = 6100, rating = 1040 },
+}
+V11.GUILD_BY_ID = {}
+for _, g in ipairs(V11.GUILDS) do V11.GUILD_BY_ID[g.id] = g end
+
+V11.GUILD_SHOP = {
+	{ id = "g_ruby4", kind = "gem", gem = { t = "ruby", g = 4 }, coins = 900, needLv = 3, ko = "루비 4등급", en = "Ruby Grade 4", icon = "♦️" },
+	{ id = "g_sapp4", kind = "gem", gem = { t = "sapphire", g = 4 }, coins = 900, needLv = 3, ko = "사파이어 4등급", en = "Sapphire Grade 4", icon = "♦" },
+	{ id = "g_dia4", kind = "gem", gem = { t = "diamond", g = 4 }, coins = 900, needLv = 3, ko = "다이아 4등급", en = "Diamond Grade 4", icon = "♦" },
+	{ id = "g_scroll", kind = "buff", coins = 500, needLv = 1, ko = "문파 비급 · 경험치 카드", en = "Sect Scroll · EXP Card", icon = "📜" },
+	{ id = "g_gear60", kind = "gear", gear = "t60_weapon", coins = 1400, needLv = 5, ko = "금군의 검 (Lv.60)", en = "Royal Guard Sword (Lv.60)", icon = "⚔️" },
+	{ id = "g_gear100", kind = "gear", gear = "t100_weapon", coins = 2600, needLv = 8, ko = "장수의 검 (Lv.100)", en = "General Sword (Lv.100)", icon = "🗡️" },
+	{ id = "g_jade", kind = "jade", jade = 120, coins = 1200, needLv = 4, ko = "옥패 120", en = "Jade 120", icon = "💠" },
+}
+V11.GUILD_SHOP_BY_ID = {}
+for _, it in ipairs(V11.GUILD_SHOP) do V11.GUILD_SHOP_BY_ID[it.id] = it end
+
+V11.GUILD_WAR = { openHour = 20, openMinute = 0, minutes = 30, rounds = 5,
+	winCoins = 320, winJade = 60, loseCoins = 110, loseJade = 20 }
+
+-- Lv.10 단위 장비 20단계 × 3종 (무기 · 갑주 · 옥구슬)
+V11.TIER_ROOTS = {
+	{ lv = 10, ko = "무명", en = "Nameless" }, { lv = 20, ko = "의병", en = "Militia" },
+	{ lv = 30, ko = "별초", en = "Night Raid" }, { lv = 40, ko = "정예", en = "Elite" },
+	{ lv = 50, ko = "절도", en = "Command" }, { lv = 60, ko = "금군", en = "Royal Guard" },
+	{ lv = 70, ko = "선봉", en = "Vanguard" }, { lv = 80, ko = "맹호", en = "Fierce Tiger" },
+	{ lv = 90, ko = "백전", en = "Veteran" }, { lv = 100, ko = "장수", en = "General" },
+	{ lv = 110, ko = "설원", en = "Snowfield" }, { lv = 120, ko = "용문", en = "Dragon Gate" },
+	{ lv = 130, ko = "천검", en = "Heaven Sword" }, { lv = 140, ko = "귀신", en = "Revenant" },
+	{ lv = 150, ko = "마계", en = "Demon Realm" }, { lv = 160, ko = "뇌제", en = "Thunder Lord" },
+	{ lv = 170, ko = "성왕", en = "Holy King" }, { lv = 180, ko = "천존", en = "Heavenly Lord" },
+	{ lv = 190, ko = "신룡", en = "Divine Dragon" }, { lv = 200, ko = "천상", en = "Celestial" },
+}
+V11.TIER_KINDS = {
+	{ id = "weapon", slot = "weapon", icon = "⚔️", model = "sword", ko = "검", en = "Sword" },
+	{ id = "armor", slot = "hat", icon = "🛡️", model = "helm", ko = "갑주", en = "Armor" },
+	{ id = "accessory", slot = "aura", icon = "🔮", model = "charm", ko = "옥구슬", en = "Jade Orb" },
+}
+
+function V11.tierRarity(idx)
+	if idx < 5 then return "rare" elseif idx < 11 then return "epic" elseif idx < 17 then return "legendary" end
+	return "mythic"
+end
+
+function V11.tierValue(idx) return 3000 + idx * 2600 end
+
+function V11.tierStats(kind, idx)
+	if kind == "weapon" then return { atk = 12 + idx * 9, crit = idx >= 10 and math.floor((idx - 9) * 0.8) or 0 } end
+	if kind == "armor" then return { atk = 4 + idx * 4, rng = 2 + idx * 2 } end
+	return { crit = 4 + idx, spd = math.floor(4 + idx * 1.5 + 0.5) }
+end
+
+-- Lv.10 단위 장비를 Shared.GEAR 에 실제로 넣는다 (Core.grantGear · 장착 · 3D 가 그대로 쓴다)
+V11.TIERS = {}
+V11.TIER_GEAR = {}
+V11.TIER_BY_ID = {}
+do
+	for i, root in ipairs(V11.TIER_ROOTS) do
+		local row = { lv = root.lv, idx = i - 1, ko = root.ko, en = root.en, rarity = V11.tierRarity(i - 1), items = {} }
+		for _, kind in ipairs(V11.TIER_KINDS) do
+			local st = V11.tierStats(kind.id, i - 1)
+			local item = {
+				id = "t" .. root.lv .. "_" .. kind.id, slot = kind.slot, rarity = row.rarity,
+				icon = kind.icon, model = kind.model, tierLv = root.lv, tierKind = kind.id,
+				ko = root.ko .. "의 " .. kind.ko, en = root.en .. " " .. kind.en,
+			}
+			for k, v in pairs(st) do item[k] = v end
+			table.insert(row.items, item)
+			table.insert(V11.TIER_GEAR, item)
+			V11.TIER_BY_ID[item.id] = item
+			-- 기본 장비 18종 표(#Shared.GEAR)는 그대로 두고, Lv.10 장비는 ID 표에만 넣는다.
+			-- (Core.grantGear · equipGear 는 GEAR_BY_ID 로 찾으므로 그대로 동작한다)
+			if not Shared.GEAR_BY_ID[item.id] then
+				Shared.GEAR_BY_ID[item.id] = item
+			end
+		end
+		table.insert(V11.TIERS, row)
+	end
+end
+
+-- 1차 파랑 → 2차 빨강 → 3차 보라
+V11.CHASU = {
+	{ n = 0, col = "#9fb4d6", atkPct = 0, critAdd = 0, stars = 0, gold = 0, jade = 0 },
+	{ n = 1, col = "#3b82f6", atkPct = 10, critAdd = 3, stars = 10, gold = 24000, jade = 60 },
+	{ n = 2, col = "#ef4444", atkPct = 22, critAdd = 7, stars = 25, gold = 72000, jade = 150 },
+	{ n = 3, col = "#a855f7", atkPct = 38, critAdd = 12, stars = 40, gold = 180000, jade = 320 },
+}
+V11.CHASU_MAX = 3
+
+function V11.chasuDef(n)
+	n = math.max(0, math.min(V11.CHASU_MAX, math.floor(tonumber(n) or 0)))
+	return V11.CHASU[n + 1]
+end
+
+function V11.chasuBonus(n)
+	local d = V11.chasuDef(n)
+	return { n = d.n, atkPct = d.atkPct, critAdd = d.critAdd, col = d.col }
+end
+
+function V11.chasuCost(n)
+	local nextN = math.floor(tonumber(n) or 0) + 1
+	if nextN > V11.CHASU_MAX then return nil end
+	local d = V11.CHASU[nextN + 1]
+	return { n = nextN, gold = d.gold, jade = d.jade, stars = d.stars, atkPct = d.atkPct, col = d.col }
+end
+
+function V11.guildLevel(contrib)
+	contrib = math.max(0, tonumber(contrib) or 0)
+	local lv = 1
+	for _, row in ipairs(V11.GUILD_LEVELS) do if contrib >= row.need then lv = row.lv end end
+	return lv
+end
+
+function V11.guildNeedNext(contrib)
+	contrib = math.max(0, tonumber(contrib) or 0)
+	for _, row in ipairs(V11.GUILD_LEVELS) do if contrib < row.need then return row.need end end
+	return V11.GUILD_LEVELS[#V11.GUILD_LEVELS].need
+end
+
+function V11.guildWarWindow(now)
+	local t = now or os.time()
+	local d = os.date("*t", t)
+	local start = os.time({ year = d.year, month = d.month, day = d.day, hour = V11.GUILD_WAR.openHour, min = V11.GUILD_WAR.openMinute, sec = 0 })
+	local finish = start + V11.GUILD_WAR.minutes * 60
+	return { open = t >= start and t <= finish, start = start, finish = finish }
+end
+
+-- 보석/장비 시세 (개인 상점용)
+V11.GEM_VALUE = { ruby = { 800, 2400, 6500, 16000, 40000 }, sapphire = { 800, 2400, 6500, 16000, 40000 },
+	emerald = { 800, 2400, 6500, 16000, 40000 }, diamond = { 900, 2600, 7000, 17000, 42000 } }
+
+function V11.gemValue(gemType, grade)
+	local row = V11.GEM_VALUE[gemType] or V11.GEM_VALUE.ruby
+	return row[math.max(1, math.min(5, math.floor(tonumber(grade) or 1)))] or 800
+end
+
+function V11.itemValue(kind, ref)
+	if kind == "gem" then
+		local t, g = string.match(tostring(ref or ""), "^(%a+):(%d+)$")
+		return V11.gemValue(t or "ruby", tonumber(g) or 1)
+	end
+	local item = V11.TIER_BY_ID[ref] or Shared.GEAR_BY_ID[ref]
+	if not item then return 3000 end
+	if item.tierLv then return V11.tierValue(item.tierLv / 10 - 1) end
+	local rar = { common = 900, rare = 2400, epic = 6500, legendary = 16000, mythic = 40000 }
+	return rar[item.rarity] or 900
+end
+
+-- 장비 처치 드랍: 레벨에 맞는 Lv.10 단계 (보스는 한 단계 위)
+function V11.tierDropId(level, bonus, rng)
+	local idx = math.max(0, math.min(#V11.TIERS - 1, math.floor(((tonumber(level) or 1) - 1) / 10)))
+	idx = idx + (tonumber(bonus) or 0)
+	if rng and rng:NextNumber(0, 1) < 0.45 then idx = idx + 1 end
+	idx = math.max(0, math.min(#V11.TIERS - 1, idx))
+	local row = V11.TIERS[idx + 1]
+	return row.items[math.random(1, #row.items)].id
+end
+
+-- 차수까지 반영한 전투 보정치 (V10 화면 보정 위에 곱해 쓴다)
+function V11.mods(state, equipped)
+	state = state or {}
+	local chasu = state.chasu or {}
+	local equippedList = equipped or {}
+	local atkPct, critAdd, top = 0, 0, 0
+	for _, id in pairs(equippedList) do
+		local n = math.max(0, math.min(V11.CHASU_MAX, math.floor(tonumber(chasu[id]) or 0)))
+		if n > top then top = n end
+		atkPct = atkPct + V11.chasuDef(n).atkPct
+		critAdd = critAdd + V11.chasuDef(n).critAdd
+	end
+	return { chasu = top, atkPct = atkPct, critAdd = critAdd, col = V11.chasuDef(top).col }
+end
+
+function V11.dayKey(t)
+	return os.date("%Y-%m-%d", t or os.time())
+end
+
+function V11.newState()
+	return {
+		version = 11,
+		day = "",
+		tickets = { exp = V11.DUNGEONS.exp.tickets, rush = V11.DUNGEONS.rush.tickets },
+		runs = { exp = 0, rush = 0 },
+		rushBest = { score = 0, kills = 0 },
+		boss = { nextAt = 0, kills = 0, last = nil },
+		guild = { id = "", name = "무명 문파", created = false, contrib = 0, coins = 0, members = 1,
+			shop = {}, pvp = { wins = 0, losses = 0, rating = 1000, played = 0, last = nil } },
+		tiers = {}, chasu = {},
+		stall = { listings = {}, nextId = 1, sold = {}, bought = {} },
+		drops = 0, lastDrop = nil,
+	}
+end
+
+function V11.version() return "11.0" end
 
 return Shared

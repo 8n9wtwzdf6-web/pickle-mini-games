@@ -1321,6 +1321,113 @@ check("v10.zoneName", V10.zoneName("z5", "en") == "Dark Demon Palace", V10.zoneN
 return res
 """
 
+V11_TEST = r"""
+local Core = require("Core")
+local Shared = require("Shared")
+local V11 = Shared.V11
+local V10 = Shared.V10
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+check("v11.version", Shared.V11_VERSION == "11.0" and V11.version() == "11.0", tostring(Shared.V11_VERSION))
+check("v11.remote", Shared.REMOTES.V11 == "PalaceV11", tostring(Shared.REMOTES.V11))
+
+-- 1) 이벤트 던전 3종
+check("v11.dungeons3", #V11.DUNGEON_ORDER == 3 and V11.DUNGEONS.exp and V11.DUNGEONS.rush and V11.DUNGEONS.boss, "")
+check("v11.expTickets", V11.DUNGEONS.exp.tickets == 3 and V11.DUNGEONS.exp.waves == 3 and V11.DUNGEONS.exp.xpMul == 6, "")
+check("v11.rushDur", V11.DUNGEONS.rush.dur == 180 and V11.DUNGEONS.rush.pack >= 2, tostring(V11.DUNGEONS.rush.dur))
+check("v11.bossRespawn", V11.DUNGEONS.boss.respawn == 180 and V11.DUNGEONS.boss.hpMul >= 20, tostring(V11.DUNGEONS.boss.respawn))
+check("v11.fieldBosses", #V11.FIELD_BOSSES == 3 and V11.FIELD_BOSSES[3].tier == 3, tostring(#V11.FIELD_BOSSES))
+
+-- 2) 문파
+check("v11.guildLevels", #V11.GUILD_LEVELS == 12 and V11.guildLevel(0) == 1 and V11.guildLevel(1550) == 3, tostring(V11.guildLevel(1550)))
+check("v11.guildNext", V11.guildNeedNext(1550) == 3500 and V11.guildNeedNext(200000) == 160000, tostring(V11.guildNeedNext(1550)))
+check("v11.guilds3", #V11.GUILDS == 3 and V11.GUILD_BY_ID.cheonha.power > 2000000, "")
+check("v11.guildShop", #V11.GUILD_SHOP == 7 and V11.GUILD_SHOP_BY_ID.g_gear100.needLv == 8, tostring(#V11.GUILD_SHOP))
+check("v11.guildWar", V11.GUILD_WAR.rounds == 5 and V11.GUILD_WAR.winCoins == 320 and V11.GUILD_WAR.winJade == 60, "")
+local win = V11.guildWarWindow(os.time())
+check("v11.warWindow", type(win.open) == "boolean" and win.finish > win.start, tostring(win.open))
+
+-- 3) Lv.10 단위 장비 20단계 × 3종
+check("v11.tiers20", #V11.TIERS == 20 and V11.TIERS[1].lv == 10 and V11.TIERS[20].lv == 200, tostring(#V11.TIERS))
+local allThree = true
+for _, row in ipairs(V11.TIERS) do if #row.items ~= 3 then allThree = false end end
+check("v11.tierKinds", allThree, "")
+local w10 = V11.TIERS[1].items[1].atk
+local w200 = V11.TIERS[20].items[1].atk
+check("v11.tierScale", w200 > w10 * 10 and V11.TIERS[20].rarity == "mythic", tostring(w10) .. "/" .. tostring(w200))
+check("v11.tierGear60", #V11.TIER_GEAR == 60 and V11.TIER_BY_ID.t100_armor.slot == "hat", tostring(#V11.TIER_GEAR))
+check("v11.tierInGearTable", Shared.GEAR_BY_ID.t40_weapon ~= nil and Shared.GEAR_BY_ID.t40_weapon.atk > 0, "")
+local dropId = V11.tierDropId(105, 0, nil)
+check("v11.tierDrop", V11.TIER_BY_ID[dropId] ~= nil and string.find(dropId, "^t1") ~= nil, tostring(dropId))
+
+-- 4) 차수 강화
+check("v11.chasu3", V11.CHASU_MAX == 3 and V11.CHASU[2].col == "#3b82f6" and V11.CHASU[3].col == "#ef4444" and V11.CHASU[4].col == "#a855f7", "")
+check("v11.chasuBonus", V11.chasuBonus(3).atkPct == 38 and V11.chasuBonus(3).critAdd == 12 and V11.chasuBonus(1).atkPct == 10, "")
+local c1 = V11.chasuCost(0)
+check("v11.chasuCost", c1.n == 1 and c1.stars == 10 and c1.gold == 24000 and V11.chasuCost(3) == nil, tostring(c1.stars))
+local mods = V11.mods({ chasu = { t40_weapon = 1, t60_armor = 3 } }, { weapon = "t40_weapon", hat = "t60_armor", aura = "iron_sword" })
+check("v11.chasuMods", mods.chasu == 3 and mods.atkPct == 48 and mods.critAdd == 15 and mods.col == "#a855f7",
+  tostring(mods.atkPct) .. "/" .. tostring(mods.chasu))
+
+-- 5) 개인 상점 시세
+check("v11.itemValueGem", V11.itemValue("gem", "ruby:4") == 16000 and V11.itemValue("gem", "diamond:5") == 42000, "")
+check("v11.itemValueGear", V11.itemValue("gear", "t100_weapon") == V11.tierValue(9), tostring(V11.itemValue("gear", "t100_weapon")))
+
+-- 6) 상태 · 저장 · 복원
+local st = V11.newState()
+check("v11.newState", st.version == 11 and st.tickets.exp == 3 and st.guild.pvp.rating == 1000 and type(st.chasu) == "table", "")
+local pd = Core.newData()
+pd.v11 = V11.newState()
+pd.v11.tickets.exp = 1
+pd.v11.chasu.t40_weapon = 2
+pd.v11.tiers.t40_weapon = 1
+pd.v11.guild.id = "cheonha"
+pd.v11.guild.contrib = 1550
+pd.v11.stall.listings = { { id = 1, kind = "gem", ref = "ruby:3", price = 9000 } }
+pd.v11.rushBest = { score = 720, kills = 60 }
+local snap = Core.buildSave(pd, {})
+check("v11.saveFields", snap.v11 ~= nil and snap.v11Version == 11 and snap.v11.tickets.exp == 1, tostring(snap.v11Version))
+local back = Core.newData()
+Core.applySave(back, snap)
+check("v11.restore", back.v11 ~= nil and back.v11.chasu.t40_weapon == 2 and back.v11.guild.id == "cheonha" and
+  back.v11.guild.contrib == 1550 and back.v11.rushBest.score == 720, back.v11 and tostring(back.v11.guild.id) or "nil")
+check("v11.restoreStall", back.v11 and #back.v11.stall.listings == 1 and back.v11.stall.listings[1].price == 9000, "")
+
+-- 7) 13_V11Endgame 훅
+check("v11.killHook", Core.progress.v11Kill ~= nil, "")
+check("v11.hooks", type(Core.hooks) == "table", "")
+
+-- 필드 드랍: 여러 번 죽여 보석/장비가 한 번이라도 나오는지
+local pd2 = Core.getData({ UserId = 9101, Name = "브이일레븐" })
+pd2.v10 = V10.newState()
+pd2.v10.xp = V10.CUM[60]
+pd2.v11 = V11.newState()
+local gotGem, gotGear = false, false
+for i = 1, 80 do
+  local r = Core.progress.v11Kill(pd2, { kind = "zombie", t = { exp = 10 } })
+  if r and #r.gems > 0 then gotGem = true end
+  if r and r.gear then gotGear = true end
+end
+check("v11.fieldDrop", gotGem and gotGear, tostring(gotGem) .. "/" .. tostring(gotGear))
+local tierOwned = 0
+for _ in pairs(pd2.v11.tiers) do tierOwned = tierOwned + 1 end
+check("v11.dropCount", (pd2.v11.drops or 0) > 0 and tierOwned > 0, tostring(pd2.v11.drops) .. "/" .. tostring(tierOwned))
+
+-- 필드 보스 처치 보상
+local before = { jade = pd2.jade or 0, kills = pd2.v11.boss.kills or 0 }
+local bossRes = Core.progress.v11Kill(pd2, { kind = "boss", v11boss = true, t = { exp = 60 } })
+check("v11.bossReward", bossRes.boss == true and (pd2.jade or 0) >= before.jade + 80 and
+  (pd2.v11.boss.kills or 0) == before.kills + 1, tostring(bossRes.gear))
+check("v11.bossTimer", (pd2.v11.boss.nextAt or 0) > os.time() + 100, tostring(pd2.v11.boss.nextAt))
+
+-- Lv.10 장비 지급 → 자동 장착 (차수 없는 장비)
+pd2.v11.chasu = {}
+local g = Core.grantGear(pd2, "t150_weapon", true)
+check("v11.grantTier", g ~= nil and g.dup == false and Core.gearOf(pd2).owned.t150_weapon == true, "")
+return res
+"""
+
 CORE_TEST = r"""
 local Core = require("Core")
 local Shared = require("Shared")
@@ -1437,6 +1544,19 @@ def main():
         print("FAIL 12_V10Progression does not load:", exc)
         return 1
 
+    # 13: V11 이벤트 던전 · 문파 · 개인 상점 · Lv.10 장비 · 차수 강화
+    v11_src = open(os.path.join(ROOT, "ServerScriptService/13_V11Endgame.server.lua"), encoding="utf-8").read()
+    v11_body = v11_src.replace(
+        'local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))',
+        'local Shared = require("Shared")').replace(
+        'local Core = require(script.Parent:WaitForChild("PalaceCore"))',
+        'local Core = require("Core")')
+    try:
+        lua.execute("(function()\n" + v11_body + "\nend)();")
+    except LuaError as exc:
+        print("FAIL 13_V11Endgame does not load:", exc)
+        return 1
+
     # 10: V7 결투장 (전투력 · 상대 · 서버 대결 · 보상)
     arena_src = open(os.path.join(ROOT, "ServerScriptService/10_PvPArena.server.lua"), encoding="utf-8").read()
     arena_body = arena_src.replace(
@@ -1457,6 +1577,7 @@ def main():
     v7res = lua.execute(V7_TEST)
     extra = lua.execute(CORE_TEST)
     v10res = lua.execute(V10_TEST)
+    v11res = lua.execute(V11_TEST)
     i18n = lua.execute(I18N_TEST)
     monetize = lua.execute(MONETIZE_TEST)
     results = lua.execute(MERGE_TEST)
@@ -1465,7 +1586,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, progress, v6res, v7res, v8res, v9res, v10res, extra, monetize, results):
+    for block in (i18n, progress, v6res, v7res, v8res, v9res, v10res, v11res, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

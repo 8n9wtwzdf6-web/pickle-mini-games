@@ -546,6 +546,7 @@ function Core.buildSave(pd, data)
 	}
 	out = Core.v9SaveInto(out, pd)
 	out = Core.v10SaveInto(out, pd)
+	out = Core.v11SaveInto(out, pd)
 	return out
 end
 
@@ -600,6 +601,7 @@ function Core.applySave(pd, data)
 	end
 	Core.v9ApplyFrom(pd, data)
 	Core.v10ApplyFrom(pd, data)
+	Core.v11ApplyFrom(pd, data)
 	return true
 end
 
@@ -1094,6 +1096,46 @@ function Core.v10ApplyFrom(pd, data)
 	base.sp = math.max(0, tonumber(base.sp) or 0)
 	base.cape = v10clamp(tonumber(base.cape) or 1, 1, 10)
 	pd.v10 = base
+	return true
+end
+
+-- ---------------------------------------------------------------- V11 저장
+-- 13_V11Endgame 이 채우는 pd.v11 (던전 입장권 · 문파 · 노점 · 차수 · Lv.10 장비 보유)을 저장본에 담는다.
+function Core.v11SaveInto(out, pd)
+	local s = pd.v11
+	if type(s) ~= "table" then return out end
+	out.v11 = {
+		day = s.day, tickets = s.tickets, runs = s.runs, rushBest = s.rushBest,
+		boss = s.boss, guild = s.guild, tiers = s.tiers, chasu = s.chasu,
+		stall = s.stall and { listings = s.stall.listings, nextId = s.stall.nextId, sold = s.stall.sold, bought = s.stall.bought } or nil,
+		drops = s.drops, lastDrop = s.lastDrop,
+	}
+	out.v11Version = 11
+	return out
+end
+
+function Core.v11ApplyFrom(pd, data)
+	if type(data) ~= "table" or type(data.v11) ~= "table" then return false end
+	local V11 = Shared.V11
+	if not V11 then return false end
+	local base = V11.newState()
+	local d = data.v11
+	for k, v in pairs(d) do
+		if base[k] ~= nil then base[k] = v end
+	end
+	if type(base.tickets) ~= "table" then base.tickets = { exp = 3, rush = 5 } end
+	if type(base.runs) ~= "table" then base.runs = { exp = 0, rush = 0 } end
+	if type(base.boss) ~= "table" then base.boss = { nextAt = 0, kills = 0 } end
+	if type(base.guild) ~= "table" then base.guild = V11.newState().guild end
+	if type(base.guild.pvp) ~= "table" then base.guild.pvp = { wins = 0, losses = 0, rating = 1000 } end
+	if type(base.guild.shop) ~= "table" then base.guild.shop = {} end
+	if type(base.tiers) ~= "table" then base.tiers = {} end
+	if type(base.chasu) ~= "table" then base.chasu = {} end
+	if type(base.stall) ~= "table" then base.stall = { listings = {}, nextId = 1, sold = {}, bought = {} } end
+	base.stall.listings = base.stall.listings or {}
+	base.stall.sold = base.stall.sold or {}
+	base.stall.bought = base.stall.bought or {}
+	pd.v11 = base
 	return true
 end
 

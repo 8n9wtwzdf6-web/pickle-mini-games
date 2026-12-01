@@ -1038,6 +1038,7 @@ local function spawnOrb(x, z, kind)
 	table.insert(orbs, { part = part, halo = halo, x = x, z = z, kind = kind, life = CFG.ORB_LIFE, spin = 0 })
 end
 Core.hooks.spawnOrb = spawnOrb
+Core.hooks.spawnEnemy = spawnEnemy   -- V11 이벤트 던전·필드 보스가 쓴다
 
 local function updateOrbs(dt)
 	if #orbs == 0 then return end
@@ -1226,6 +1227,8 @@ local function damageEnemy(e, dmg, owner, crit)
 		Core.progress.bump("kill20", 1)
 		-- V10: 처치 경험치(캐릭터 Lv) + 보석 드롭 + 일일 퀘스트
 		if Core.progress.v10Kill then Core.progress.v10Kill(pd, e) end
+		-- V11: Lv.10 장비·보석 필드 드랍 + 필드 월드 보스 보상
+		if Core.progress.v11Kill then Core.progress.v11Kill(pd, e) end
 		burst(e.x, 2.4 * (e.scale or 1), e.z, COL.gold, e.kind == "boss" and 26 or 10, e.kind == "boss" and 10 or 5)
 		-- 분열 귀신: 소형 2기로 갈라진다
 		if e.t.splits and spawnEnemy then

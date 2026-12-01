@@ -114,8 +114,7 @@
       '.v10off .row{display:flex;justify-content:space-between;font-size:10px;padding:5px 2px;border-bottom:1px dashed rgba(120,160,255,.2)}',
       /* 직업 선택 */
       '.v10job{display:grid;grid-template-columns:1fr;gap:7px}',
-      '.v10job .card{border-radius:12px;padding:9px 10px;border:1px solid rgba(120,160,255,.28);background:linear-gradient(150deg,rgba(22,34,60,.97),rgba(8,13,24,.97));cursor:pointer;color:#e9eefb}',
-      '.v10job .card.on{border-color:#ffd670;box-shadow:0 0 16px rgba(255,200,90,.3)}'
+      '.v10job .v10card{cursor:pointer}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -245,7 +244,8 @@
         '<div class="v10stat"><span>' + S('공격력 ', 'ATK ') + '+' + pct(bonus.atkPct) + '</span>' +
         (bonus.critAdd ? '<span>CRIT +' + bonus.critAdd + '%</span>' : '') +
         '<span>' + S('강화 비용 ', 'cost ') + num(cost.gold) + S('냥', 'g') + '</span>' +
-        '<span>' + S('보호 강화 ', 'safe ') + Math.round(chance * 100) + '%</span></div>' +
+        (st >= 50 ? '<span>' + S('★ 최대', 'MAX ★') + '</span>'
+          : '<span>' + S('보호 강화 ', 'safe ') + Math.round(chance * 100) + '%</span>') + '</div>' +
         '<div class="v10row">' + act('enh', [g.id], '강화', 'Enhance', '') +
         act('enhp', [g.id], '보호 강화 · 💠20', 'Safe · 20 jade', 'alt') +
         '<span style="margin-left:auto;display:flex;gap:4px;align-items:center">' +

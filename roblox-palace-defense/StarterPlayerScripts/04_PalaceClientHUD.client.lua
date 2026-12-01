@@ -2280,6 +2280,503 @@ task.spawn(function()
 	end
 end)
 
+
+-- ================================================================ V10 클라이언트
+-- 직업 · Lv.200 · 사냥터 · 50성 강화 · 보석 · 사방신 · 출석 · 버프 · AI · 오프라인
+local V10REMOTE = nil
+do
+	local ok, r = pcall(function() return ReplicatedStorage:WaitForChild(Shared.REMOTES.V10, 10) end)
+	if ok and r then V10REMOTE = r end
+end
+local V10 = Shared.V10
+local v10 = { data = nil, tab = "jobs" }
+
+local function v10fire(action, a, b, c)
+	if V10REMOTE then V10REMOTE:FireServer(action, a, b, c) end
+end
+local function v10txt(ko, en) return (lang == "en") and en or ko end
+local function hexColor(hex)
+	hex = tostring(hex or "#ffffff"):gsub("#", "")
+	local n = tonumber(hex, 16) or 0xffffff
+	return Color3.fromRGB(bit32.band(bit32.rshift(n, 16), 255), bit32.band(bit32.rshift(n, 8), 255), bit32.band(n, 255))
+end
+local function v10fmt(n)
+	n = math.floor(tonumber(n) or 0)
+	local s = tostring(n)
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	out = out:gsub("^,", "")
+	return out
+end
+
+-- 테마 사냥터 조명 (서버가 보낸 light/tint 를 그대로 쓴다)
+local function applyV10Zone(zoneId)
+	if not V10 then return end
+	local z = V10.ZONE_BY_ID[zoneId]
+	if not z then return end
+	if z.light == "night" then
+		Lighting.ClockTime = 22.0
+		Lighting.Brightness = 1.0
+	elseif z.light == "golden" then
+		Lighting.ClockTime = 17.8
+		Lighting.Brightness = 2.0
+	else
+		Lighting.ClockTime = 14.2
+		Lighting.Brightness = 2.6
+	end
+	local tint = hexColor(z.tint)
+	Lighting.OutdoorAmbient = tint
+end
+
+if V10REMOTE then
+	V10REMOTE.OnClientEvent:Connect(function(payload)
+		if type(payload) ~= "table" then return end
+		if payload.kind == "v10Result" then
+			local r = payload.result
+			if r and r.ok then
+				if r.action == "Enhance" or r.action == "EnhanceSafe" then
+					showBanner((r.success and ("+" .. tostring(r.stars) .. "★") or "강화 실패"), (r.success and "강화 성공" or "별은 그대로"), r.success and "jackpot" or "wave")
+				end
+				if r.action == "BuyPackage" then showToast("💠 패키지 결제창", "gold") end
+			elseif r and not r.ok then
+				local reason = r.reason
+				if reason == "gold" then showToast(v10txt("금전이 부족합니다", "Not enough gold"), "warn")
+				elseif reason == "jade" then showToast(v10txt("옥패가 부족합니다", "Not enough jade"), "warn")
+				elseif reason == "level" then showToast(v10txt("레벨이 부족합니다", "Level too low"), "warn")
+				elseif reason == "max" then showToast(v10txt("이미 최대입니다", "Already at max"), "warn")
+				elseif reason == "mats" then showToast(v10txt("보석 3개가 필요합니다", "Need 3 gems"), "warn") end
+			end
+			if payload.state then
+				v10.data = payload.state
+				if modal.Visible and modalMode == "v10" then renderV10Modal() end
+			end
+			return
+		end
+		if payload.kind == "v10" then
+			v10.data = payload
+			applyV10Zone(payload.zone)
+			if modal.Visible and modalMode == "v10" then renderV10Modal() end
+		end
+	end)
+end
+
+local function v10TabRow(index, items)
+	local row = buildRow(index, 34)
+	row.BackgroundTransparency = 1
+	local lay = Instance.new("UIListLayout")
+	lay.FillDirection = Enum.FillDirection.Horizontal
+	lay.Padding = UDim.new(0, 5)
+	lay.Parent = row
+	for i, it in ipairs(items) do
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.Size = UDim2.new(1 / #items, -4, 1, 0)
+		cell.LayoutOrder = i
+		cell.Parent = row
+		local active = (v10.tab == it.id)
+		local b = button(cell, "Tab", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), it.text,
+			active and UI.goldDark or UI.bg2, function()
+			        v10.tab = it.id
+			        renderV10Modal()
+			end)
+		b.TextSize = 13
+		b.TextColor3 = active and Color3.fromRGB(255, 240, 210) or UI.dim
+	end
+	return row
+end
+
+local function v10StatRow(index, text, color)
+	local row = buildRow(index, 26)
+	row.BackgroundTransparency = 1
+	label(row, "T", UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 1, 0), text, color or UI.dim, 14)
+	return row
+end
+
+local function renderV10Jobs(index)
+	local d = v10.data
+	for _, j in ipairs(d.jobs or {}) do
+		index = index + 1
+		local row = buildRow(index, 78)
+		local active = d.job == j.id
+		label(row, "Icon", UDim2.new(0, 8, 0, 18), UDim2.new(0, 40, 0, 34), j.icon, UI.text, 26)
+		label(row, "Name", UDim2.new(0, 52, 0, 4), UDim2.new(1, -190, 0, 24),
+			(lang == "en") and j.en or j.ko, active and UI.gold or UI.text, 19)
+		label(row, "Tag", UDim2.new(0, 52, 0, 26), UDim2.new(1, -190, 0, 18),
+			(lang == "en") and j.tagEn or j.tagKo, UI.dim, 13)
+		label(row, "Stats", UDim2.new(0, 52, 0, 46), UDim2.new(1, -190, 0, 16),
+			string.format("ATK %.2f · HP %.2f · SPD %.2f · CRIT %d%% · RNG %dm", j.atk, j.hp, j.spd, math.floor(j.crit * 100), j.rng),
+			UI.dim, 12)
+		button(row, "Pick", UDim2.new(1, -118, 0, 21), UDim2.new(0, 108, 0, 32),
+			active and T("lobby.selected") or v10txt("선택", "Select"), active and UI.bg2 or UI.goldDark, function()
+				if not active then v10fire("Job", j.id) end
+			end)
+	end
+	-- 스킬 트리 (현재 직업)
+	index = index + 1
+	v10StatRow(index, "🌳 " .. v10txt("스킬 트리 · 보유 SP " .. tostring(d.sp or 0), "Skill tree · SP " .. tostring(d.sp or 0)), UI.gold)
+	for _, sk in ipairs(d.skills or {}) do
+		index = index + 1
+		local row = buildRow(index, 62)
+		local kind = (sk.kind == "active") and "⚡" or "🛡"
+		label(row, "K", UDim2.new(0, 6, 0, 16), UDim2.new(0, 30, 0, 26), kind, UI.text, 20)
+		label(row, "Name", UDim2.new(0, 40, 0, 4), UDim2.new(1, -170, 0, 22),
+			(lang == "en") and sk.en or sk.ko, sk.unlocked and UI.text or UI.dim, 16)
+		label(row, "Lv", UDim2.new(0, 40, 0, 24), UDim2.new(1, -170, 0, 16),
+			string.format("Lv.%d/%d · %s %d", sk.lv, sk.max, v10txt("요구 Lv", "req Lv"), sk.reqLv), UI.dim, 12)
+		label(row, "Desc", UDim2.new(0, 40, 0, 40), UDim2.new(1, -170, 0, 16),
+			(lang == "en") and sk.descEn or sk.descKo, UI.dim, 11)
+		local can = sk.canLearn
+		button(row, "Learn", UDim2.new(1, -108, 0, 14), UDim2.new(0, 98, 0, 32),
+			sk.maxed and "MAX" or (can and (v10txt("배우기 · 1SP", "Learn · 1SP")) or "🔒"), can and UI.goldDark or UI.bg2,
+			function()
+				if can then v10fire("Learn", sk.id) end
+			end)
+	end
+	return index
+end
+
+local function renderV10Zones(index)
+	local d = v10.data
+	for _, z in ipairs(d.zones or {}) do
+		index = index + 1
+		local row = buildRow(index, 74)
+		label(row, "Icon", UDim2.new(0, 8, 0, 16), UDim2.new(0, 40, 0, 30), z.icon, UI.text, 24)
+		label(row, "Name", UDim2.new(0, 52, 0, 4), UDim2.new(1, -190, 0, 22),
+			(lang == "en") and z.en or z.ko, z.current and UI.gold or UI.text, 18)
+		label(row, "Range", UDim2.new(0, 52, 0, 26), UDim2.new(1, -190, 0, 16),
+			string.format("Lv.%d~%d · EXP x%.1f · 🪙 x%.1f · 💎 x%.1f", z.lvMin, z.lvMax, z.xpMul, z.goldMul, z.dropMul), UI.dim, 12)
+		label(row, "Desc", UDim2.new(0, 52, 0, 44), UDim2.new(1, -190, 0, 16),
+			(lang == "en") and z.descEn or z.descKo, UI.dim, 11)
+		button(row, "Go", UDim2.new(1, -118, 0, 19), UDim2.new(0, 108, 0, 32),
+			z.current and v10txt("사냥 중", "Hunting") or (z.unlocked and v10txt("이동", "Travel") or ("🔒 Lv." .. tostring(z.need))),
+			z.current and UI.bg2 or UI.goldDark, function()
+				if not z.current and z.unlocked then v10fire("Zone", z.id) end
+			end)
+	end
+	return index
+end
+
+local function renderV10Gear(index)
+	local d = v10.data
+	index = index + 1
+	v10StatRow(index, v10txt("별을 올릴수록 장비가 강해집니다 · 실패해도 별은 떨어지지 않습니다",
+		"Stars never drop on failure · 50 stars max"), UI.dim)
+	for _, g in ipairs((d.gear and d.gear.owned) or {}) do
+		index = index + 1
+		local row = buildRow(index, 74)
+		label(row, "Icon", UDim2.new(0, 8, 0, 14), UDim2.new(0, 36, 0, 30), g.icon or "⚔️", UI.text, 22)
+		label(row, "Name", UDim2.new(0, 48, 0, 4), UDim2.new(1, -196, 0, 22),
+			((lang == "en") and g.en or g.ko) .. "  " .. ((lang == "en") and (g.rarityEn or "") or (g.rarityKo or "")),
+			UI.text, 16)
+		label(row, "Stars", UDim2.new(0, 48, 0, 26), UDim2.new(1, -196, 0, 18),
+			string.format("+%d★ · %s %d%% · 🪙 %s", g.stars or 0, v10txt("성공", "odds"), math.floor((g.chance or 0) * 100), v10fmt(g.cost or 0)),
+			UI.gold, 13)
+		local socks = g.sockets or {}
+		local sockText = ""
+		for i = 1, (d.socketMax or 2) do
+			local gm = socks[i]
+			if gm then
+				local t = V10.GEM_BY_ID[gm.t]
+				sockText = sockText .. (t and t.icon or "♦") .. tostring(gm.g) .. " "
+			else
+				sockText = sockText .. "＋ "
+			end
+		end
+		label(row, "Sock", UDim2.new(0, 48, 0, 50), UDim2.new(1, -196, 0, 16), sockText, UI.dim, 12)
+		button(row, "Enh", UDim2.new(1, -196, 0, 20), UDim2.new(0, 88, 0, 30), v10txt("강화", "Enhance"), UI.goldDark, function()
+			v10fire("Enhance", g.id)
+		end)
+		button(row, "Safe", UDim2.new(1, -102, 0, 20), UDim2.new(0, 94, 0, 30), v10txt("보호 💠20", "Safe 💠20"), UI.bg2, function()
+			v10fire("EnhanceSafe", g.id)
+		end)
+	end
+	return index
+end
+
+local function renderV10Gems(index)
+	local d = v10.data
+	index = index + 1
+	local weapon = nil
+	for _, g in ipairs((d.gear and d.gear.owned) or {}) do
+		if g.equipped and g.slot == "weapon" then weapon = g end
+	end
+	v10StatRow(index, v10txt("보석 3개를 합성하면 상위 등급이 됩니다 · 장착 무기에 홈 2칸",
+		"Fuse 3 gems into the next grade · 2 sockets on the weapon"), UI.dim)
+	for _, t in ipairs(d.gems or {}) do
+		index = index + 1
+		local row = buildRow(index, 62)
+		label(row, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22),
+			t.icon .. " " .. ((lang == "en") and t.en or t.ko) .. "  " .. ((lang == "en") and t.statEn or t.statKo), UI.text, 16)
+		for gi, grade in ipairs(t.grades or {}) do
+			local canSynth = grade.n >= 3 and gi < 5
+			button(row, "G" .. gi, UDim2.new(0, 10 + (gi - 1) * 0.19, 0, 30), UDim2.new(0.18, -4, 0, 28),
+				"G" .. gi .. "·" .. tostring(grade.n), canSynth and UI.goldDark or UI.bg2, function()
+					if canSynth then v10fire("Synth", t.id, gi) end
+				end)
+		end
+		if weapon then
+			local n = #(weapon.sockets or {})
+			if n < (d.socketMax or 2) then
+				button(row, "Soc", UDim2.new(1, -92, 0, 30), UDim2.new(0, 86, 0, 28), v10txt("장착", "Socket"), UI.bg2, function()
+					v10fire("Socket", weapon.id, t.id, 1)
+				end)
+			end
+		end
+	end
+	if weapon and #(weapon.sockets or {}) > 0 then
+		index = index + 1
+		local row = buildRow(index, 34)
+		for i, gm in ipairs(weapon.sockets) do
+			button(row, "Un" .. i, UDim2.new(0, 6 + (i - 1) * 0.34, 0, 4), UDim2.new(0.32, -6, 0, 26),
+				(v10txt("빼기 ", "Remove ")) .. tostring(gm.t) .. tostring(gm.g), UI.bg2, function()
+					v10fire("Unsocket", weapon.id, i)
+				end)
+		end
+	end
+	return index
+end
+
+local function renderV10Pets(index)
+	local d = v10.data
+	for _, p in ipairs(d.pets or {}) do
+		index = index + 1
+		local row = buildRow(index, 70)
+		label(row, "Icon", UDim2.new(0, 8, 0, 14), UDim2.new(0, 40, 0, 32), p.icon, UI.text, 26)
+		label(row, "Name", UDim2.new(0, 50, 0, 4), UDim2.new(1, -190, 0, 22),
+			((lang == "en") and p.en or p.ko) .. "  Lv." .. tostring(p.lv), p.active and UI.gold or UI.text, 17)
+		label(row, "Aura", UDim2.new(0, 50, 0, 26), UDim2.new(1, -190, 0, 16),
+			(lang == "en") and p.auraEn or p.auraKo, UI.dim, 12)
+		label(row, "Need", UDim2.new(0, 50, 0, 44), UDim2.new(1, -190, 0, 16),
+			p.unlocked and (v10txt("해금됨", "Unlocked")) or ("🔒 Lv." .. tostring(p.lvReq)), UI.dim, 12)
+		button(row, "Pick", UDim2.new(1, -196, 0, 20), UDim2.new(0, 88, 0, 30),
+			p.active and v10txt("동행 중", "Active") or v10txt("선택", "Select"), p.active and UI.bg2 or UI.goldDark, function()
+				if p.unlocked and not p.active then v10fire("Pet", p.id) end
+			end)
+		button(row, "Up", UDim2.new(1, -102, 0, 20), UDim2.new(0, 94, 0, 30),
+			v10txt("강화 💠", "Up 💠") .. tostring(p.upJade), UI.bg2, function()
+				if p.unlocked then v10fire("PetUp", p.id) end
+			end)
+	end
+	-- 망토
+	index = index + 1
+	local row = buildRow(index, 60)
+	local cape = d.cape or { lv = 1, tier = V10.CAPE_TIERS[1] }
+	local tier = cape.tier or V10.CAPE_TIERS[1]
+	label(row, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -20, 0, 22),
+		"🧣 " .. ((lang == "en") and tier.en or tier.ko) .. "  Lv." .. tostring(cape.lv), UI.text, 16)
+	label(row, "Stat", UDim2.new(0, 10, 0, 28), UDim2.new(1, -20, 0, 18),
+		string.format("%s +%d%% · %s +%d%%", v10txt("공격", "ATK"), cape.atkPct or 0, v10txt("체력", "HP"), cape.hpPct or 0), UI.dim, 12)
+	button(row, "Up", UDim2.new(1, -112, 0, 14), UDim2.new(0, 104, 0, 32),
+		v10txt("망토 강화", "Upgrade"), UI.goldDark, function() v10fire("CapeUp") end)
+	return index
+end
+
+local function renderV10Buffs(index)
+	local d = v10.data
+	index = index + 1
+	v10StatRow(index, string.format("%s +%d%% / %d%%", v10txt("경험치 버프", "EXP buff"), (d.buffs and d.buffs.pct) or 0,
+		(d.buffs and d.buffs.cap) or 50), UI.gold)
+	for _, b in ipairs((d.buffs and d.buffs.list) or {}) do
+		index = index + 1
+		local row = buildRow(index, 44)
+		label(row, "Name", UDim2.new(0, 10, 0, 6), UDim2.new(1, -120, 0, 22),
+			b.icon .. " " .. ((lang == "en") and b.en or b.ko) .. (b.active and (string.format(" · %d%s", math.floor((b.left or 0) / 60), v10txt("분", "m"))) or ""),
+			b.active and UI.gold or UI.text, 15)
+		button(row, "Buy", UDim2.new(1, -96, 0, 6), UDim2.new(0, 86, 0, 30), "💠" .. tostring(b.jade), UI.goldDark, function()
+			v10fire("BuyBuff", b.id)
+		end)
+	end
+	index = index + 1
+	v10StatRow(index, "🤖 " .. v10txt("AI 자동사냥 · 무한패스", "AI auto-hunt & infinite pass"), UI.gold)
+	local ai = d.ai or {}
+	for _, item in ipairs(ai.items or {}) do
+		index = index + 1
+		local owned = (item.id == "aihunt" and ai.owned) or (item.id == "aipass" and ai.pass)
+		local row = buildRow(index, 46)
+		label(row, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -120, 0, 22),
+			item.icon .. " " .. ((lang == "en") and item.en or item.ko), owned and UI.gold or UI.text, 15)
+		label(row, "Desc", UDim2.new(0, 10, 0, 24), UDim2.new(1, -120, 0, 16),
+			(lang == "en") and item.descEn or item.descKo, UI.dim, 11)
+		button(row, "Buy", UDim2.new(1, -96, 0, 8), UDim2.new(0, 86, 0, 30),
+			owned and (item.id == "aihunt" and (ai.autoHunt and v10txt("켜짐", "ON") or v10txt("꺼짐", "OFF")) or "✅") or ("💠" .. tostring(item.jade)),
+			owned and UI.bg2 or UI.goldDark, function()
+				if item.id == "aihunt" and ai.owned then
+					v10fire("AutoHunt", not ai.autoHunt)
+				elseif not owned then
+					v10fire("BuyAi", item.id)
+				end
+			end)
+	end
+	index = index + 1
+	local off = ai.offline or {}
+	local row = buildRow(index, 60)
+	label(row, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -120, 0, 22), "🌙 " .. v10txt("오프라인 사냥", "Offline hunting"), UI.text, 15)
+	label(row, "Desc", UDim2.new(0, 10, 0, 24), UDim2.new(1, -120, 0, 30),
+		off.ok and string.format("%s %.1f%s · EXP %s · 🪙 %s", v10txt("쌓임", "banked"), off.hours or 0, v10txt("시간", "h"), v10fmt(off.xp), v10fmt(off.gold))
+			or (ai.pass and v10txt("아직 쌓인 보상이 없습니다", "Nothing banked yet") or v10txt("무한패스권이 필요합니다", "Infinite pass required")),
+		UI.dim, 11)
+	button(row, "Get", UDim2.new(1, -96, 0, 16), UDim2.new(0, 86, 0, 30), v10txt("받기", "Claim"), off.ok and UI.goldDark or UI.bg2, function()
+		if off.ok then v10fire("Offline") end
+	end)
+	return index
+end
+
+local function renderV10Daily(index)
+	local d = v10.data
+	local att = d.attend or { grid = {} }
+	index = index + 1
+	local row = buildRow(index, 40)
+	label(row, "T", UDim2.new(0, 10, 0, 8), UDim2.new(1, -120, 0, 24),
+		string.format("📅 %s %d · %s %d", v10txt("연속", "Streak"), att.streak or 0, v10txt("다음", "Next"), att.day or 1), UI.gold, 15)
+	button(row, "Claim", UDim2.new(1, -110, 0, 4), UDim2.new(0, 100, 0, 32),
+		att.claimedToday and v10txt("완료", "Done") or v10txt("출석 받기", "Claim"), att.claimedToday and UI.bg2 or UI.goldDark, function()
+			if not att.claimedToday then v10fire("Attend") end
+		end)
+	index = index + 1
+	local gridRow = buildRow(index, 64)
+	for gi = 1, math.min(10, #(att.grid or {})) do
+		local cell = att.grid[gi]
+		if cell then
+			local col = cell.claimed and Color3.fromRGB(40, 70, 50) or (cell.today and UI.goldDark or UI.bg2)
+			local b = pill(gridRow, "D" .. gi, UDim2.new((gi - 1) * 0.1, 1, 0, 4), UDim2.new(0.1, -2, 0, 54),
+				"D" .. tostring(cell.d) .. "\n" .. tostring(cell.n), col, 12)
+			b.UIStroke.Color = cell.milestone and Color3.fromRGB(255, 160, 220) or UI.gold
+		end
+	end
+	index = index + 1
+	v10StatRow(index, "📜 " .. v10txt("자동 일일 퀘스트", "Auto daily quests"), UI.gold)
+	for _, q in ipairs((d.quests and d.quests.list) or {}) do
+		index = index + 1
+		local row2 = buildRow(index, 42)
+		label(row2, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -130, 0, 20),
+			(lang == "en") and q.en or q.ko, UI.text, 14)
+		label(row2, "Prog", UDim2.new(0, 10, 0, 22), UDim2.new(1, -130, 0, 16),
+			string.format("%d / %d · 🪙%s 💠%d", q.cur, q.goal, v10fmt(q.gold), q.jade), UI.dim, 11)
+		button(row2, "Get", UDim2.new(1, -104, 0, 5), UDim2.new(0, 94, 0, 30),
+			q.claimed and "✅" or v10txt("받기", "Claim"), (q.done and not q.claimed) and UI.goldDark or UI.bg2, function()
+				if q.done and not q.claimed then v10fire("QuestClaim", q.id) end
+			end)
+	end
+	index = index + 1
+	v10StatRow(index, "🎖️ " .. v10txt("Lv.50 신규 패스", "Level 50 pass"), UI.gold)
+	for _, r in ipairs((d.pass50 and d.pass50.rows) or {}) do
+		index = index + 1
+		local row3 = buildRow(index, 40)
+		label(row3, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -130, 0, 24),
+			string.format("Lv.%d · 💠%d · 🪙%s", r.lv, r.jade, v10fmt(r.gold)), r.unlocked and UI.text or UI.dim, 14)
+		button(row3, "Get", UDim2.new(1, -104, 0, 4), UDim2.new(0, 94, 0, 30),
+			r.claimed and "✅" or (r.unlocked and v10txt("받기", "Claim") or ("🔒 Lv." .. tostring(r.lv))),
+			(r.unlocked and not r.claimed) and UI.goldDark or UI.bg2, function()
+				if r.unlocked and not r.claimed then v10fire("PassClaim", r.lv) end
+			end)
+	end
+	index = index + 1
+	v10StatRow(index, "💠 " .. v10txt("옥패 5종 패키지 (Developer Product)", "Jade packages (Developer Product)"), UI.gold)
+	for _, p in ipairs(d.packs or {}) do
+		index = index + 1
+		local row4 = buildRow(index, 40)
+		label(row4, "Name", UDim2.new(0, 10, 0, 6), UDim2.new(1, -130, 0, 22),
+			p.icon .. " " .. ((lang == "en") and p.en or p.ko) .. (p.bonus > 0 and (" (+" .. p.bonus .. ")") or ""), UI.text, 14)
+		button(row4, "Buy", UDim2.new(1, -104, 0, 4), UDim2.new(0, 94, 0, 30), "R$" .. tostring(p.robux), UI.goldDark, function()
+			v10fire("BuyPackage", p.id)
+		end)
+	end
+	return index
+end
+
+function renderV10Modal()
+	clearRows()
+	local d = v10.data
+	if not d then
+		modalTitle.Text = "V10"
+		modalSub.Text = v10txt("불러오는 중…", "Loading…")
+		return
+	end
+	modalTitle.Text = "V10 · " .. ((lang == "en") and d.jobEn or d.jobKo) .. " Lv." .. tostring(d.lv)
+	local pctNum = 0
+	if (d.need or 0) > 0 then pctNum = math.floor(math.min(1, (d.xp or 0) / d.need) * 100) end
+	modalSub.Text = string.format("EXP %d%% · SP %d · 💠 %s · 🪙 %s", pctNum, d.sp or 0, v10fmt(d.jade), v10fmt(d.money))
+	local index = 0
+	index = v10TabRow(index + 1, {
+		{ id = "jobs", text = "🥋 " .. v10txt("직업", "Jobs") },
+		{ id = "zones", text = "🗺️ " .. v10txt("사냥터", "Zones") },
+		{ id = "gear", text = "⚒️ " .. v10txt("강화", "Gear") },
+		{ id = "gems", text = "💎 " .. v10txt("보석", "Gems") },
+		{ id = "pets", text = "🐲 " .. v10txt("사방신", "Pets") },
+		{ id = "buffs", text = "🔥 " .. v10txt("버프·AI", "Buffs") },
+		{ id = "daily", text = "📅 " .. v10txt("출석·패스", "Daily") },
+	})
+	if v10.tab == "zones" then
+		index = renderV10Zones(index)
+	elseif v10.tab == "gear" then
+		index = renderV10Gear(index)
+		index = renderV10Gems(index)
+	elseif v10.tab == "gems" then
+		index = renderV10Gems(index)
+	elseif v10.tab == "pets" then
+		index = renderV10Pets(index)
+	elseif v10.tab == "buffs" then
+		index = renderV10Buffs(index)
+	elseif v10.tab == "daily" then
+		index = renderV10Daily(index)
+	else
+		index = renderV10Jobs(index)
+	end
+	finishRows()
+end
+
+function openV10Modal(tab)
+	v10.tab = tab or v10.tab or "jobs"
+	modalMode = "v10"
+	modal.Visible = true
+	modalTitle.Text = "V10"
+	modalSub.Text = v10txt("불러오는 중…", "Loading…")
+	v10fire("Info")
+	if v10.data then renderV10Modal() end
+end
+
+-- V10 타격감: 블룸 + 색보정 (스킬·치명타 순간 잠깐 더 밝아진다)
+local v10Bloom = Lighting:FindFirstChild("V10Bloom")
+if not v10Bloom then
+	v10Bloom = Instance.new("BloomEffect")
+	v10Bloom.Name = "V10Bloom"
+	v10Bloom.Intensity = 0.45
+	v10Bloom.Size = 26
+	v10Bloom.Threshold = 0.94
+	v10Bloom.Parent = Lighting
+end
+local v10Color = Lighting:FindFirstChild("V10Color")
+if not v10Color then
+	v10Color = Instance.new("ColorCorrectionEffect")
+	v10Color.Name = "V10Color"
+	v10Color.Brightness = 0.015
+	v10Color.Contrast = 0.06
+	v10Color.Saturation = 0.08
+	v10Color.TintColor = Color3.fromRGB(255, 248, 236)
+	v10Color.Parent = Lighting
+end
+local v10FlashT = 0
+local function v10Flash(power)
+	v10FlashT = math.clamp(power or 0.3, 0.1, 1)
+end
+IMPACT.OnClientEvent:Connect(function(_, strength)
+	v10Flash(math.min(0.8, (tonumber(strength) or 0.2) * 1.6))
+end)
+RunService.RenderStepped:Connect(function(dt)
+	if v10FlashT > 0 then
+		v10FlashT = math.max(0, v10FlashT - dt * 1.8)
+		v10Bloom.Intensity = 0.45 + v10FlashT * 1.2
+		v10Color.Brightness = 0.015 + v10FlashT * 0.05
+	else
+		v10Bloom.Intensity = 0.45
+		v10Color.Brightness = 0.015
+	end
+end)
+
+-- 좌측 버튼 · 서랍 바로가기
+addLeftButton("🏯 V10 " .. v10txt("성장", "Growth"), Color3.fromRGB(90, 62, 18), function()
+	openV10Modal("jobs")
+end)
+
 -- ---------------------------------------------------------------- 시작
 task.delay(0.6, function()
 	ACTION:FireServer("Info")

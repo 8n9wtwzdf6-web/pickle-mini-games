@@ -32,7 +32,12 @@
 | `fairy-catch/preview-fairy-dressup.png` | 새 가구(피아노·욕조·텐트·책장·화장대·목마·디저트 진열장)와 코디한 요정들이 함께 있는 미리보기 |
 | `fairy-catch/preview-fairy-dress.png` | 요정 꾸미기(코디) 화면 — 라이브 프리뷰·슬롯 칩·아이템 목록 |
 | `roblox-fairy-catch/` | 매직 하트핑 Roblox 스타터 키트 (가이드·Luau 4개·아이콘/썸네일) |
-| `palace-world/index.html` | 🏯 궁궐 신분상승 디펜스 **V9** — 5구역 궁궐 · 건설 터 45곳 · 노비→왕 5신분 · 4방위 웨이브 · 영구 도감·덱 4칸+**황금 5번째 칸** · 2배속·자동 웨이브 · 코드·임무·스테이지 · **위인 8인(신화2·전설3·영웅3) 전용 스킬·소환 컷신** · **인연 시너지 4종** · **전용 장비 매칭 5종** · **병사 각성** · 1대1 PvP 결투장 · **2026 모던 HUD·크레스트 리본 배너** · 4칸 장비 실제 3D 장착 · KO/EN (Three.js) |
+| `palace-world/index.html` | 🏯 궁궐 신분상승 디펜스 **V10** — V9(광장·월드 보스·황금 동상·환생·100층 탑·거래소·위인 전직) 위에 **5직업(무사·신궁·도사·암살자·창기병) · Lv.1~200 · Lv.50 패스 · 테마 사냥터 5종 · 장비 1~50성 강화 · 4색 보석 홈/합성 · 사방신 펫 4종+망토 · 30일 출석부 · 옥패 5종 패키지 · 경험치 버프 중첩(+50%) · AI 자동사냥/오프라인 무한패스 · 자동 일일 퀘스트 · 히트스톱·카메라 흔들림** — 로직·화면은 `js/v10-*.js` 모듈로 분리, KO/EN (Three.js) |
+| `palace-world/js/v10-data.js` | V10 데이터 표 (5직업·스킬 트리·사냥터 5종·4색 보석·사방신·30일 출석·옥패 패키지·버프·AI) |
+| `palace-world/js/v10-core.js` | V10 성장 로직 (Lv.200 곡선·강화 확률·보석 합성·펫 오라·버프 중첩·오프라인 보상·퀘스트·전투 보정치) |
+| `palace-world/js/v10-ui.js` | V10 화면 (9탭 패널·오프라인/직업 선택 모달·HUD 칩) |
+| `palace-world/js/v10-fx.js` | V10 타격감 (히트스톱·카메라 흔들림·무기 궤적 파라미터) |
+| `palace-world/tests_v10.py` | 궁궐 디펜스 V10 브라우저 검증 (5직업·Lv.200·사냥터·50성·보석·사방신·출석·패키지·버프 중첩·오프라인·퀘스트·EN 한글 0·영구 보관, 183 checks) |
 | `palace-world/tests_v9.py` | 궁궐 디펜스 V9 브라우저 검증 (광장/전투 분리·월드 보스 레이드·황금 동상·환생·100층 탑·주간 한정·거래소·친구 초대·기간제 이용권·위인 전직·확정 HUD·웨이브 지도·PVP 피규어, 97/107/13 checks) |
 | `palace-world/tests_v8.py` | 궁궐 디펜스 V8 브라우저 검증 (위인 8인·황금 5번째 칸·시너지 4종·전용 장비 매칭·각성·컷신·모던 HUD/배너·KO/EN, 152 checks) |
 | `palace-world/tests_v7.py` | 궁궐 디펜스 V7 브라우저 검증 (결투장 탭·전투력 공식·상대 매칭·대결 연출·보상·등급·영구 보관·KO/EN, 92 checks) |
@@ -40,7 +45,7 @@
 | `palace-world/tests_v5.py` | 궁궐 디펜스 V5 브라우저 검증 (도감·덱·2배속·코드·임무·스테이지·리그·KO/EN, 69 checks) |
 | `palace-world/tests_v4.py` | 궁궐 디펜스 V4 회귀 검증 (옥패·소환·상점, 42 checks) |
 | `palace-world/shots_v4.py` | 궁궐 디펜스 화면 캡처 (영어 HUD·상점·소환, 데스크톱) |
-| `roblox-palace-defense/` | 궁궐 디펜스 Roblox 판 **V9**(`PalaceShared.VERSION = "9.0"` — 광장 로비↔전투 스테이지·월드 보스 레이드·황금 동상·환생·100층 시련의 탑·주간 한정·거래소·친구 초대·기간제 이용권(1일/7일)·위인 1~5차 전직) — 모던 크레스트 배너·컴팩트 HUD · 위인 8인 스킬·소환 컷신 · **황금 5번째 칸(DataStore)** · 인연 시너지 4종 · 전용 장비 매칭 5종 · 병사 각성 · 장비 4칸(DataStore·3D 장착) · 1대1 결투장 · 도감·덱·코드·임무·스테이지·2배속 ([안내](roblox-palace-defense/README.md)) |
+| `roblox-palace-defense/` | 궁궐 디펜스 Roblox 판 **V10**(`PalaceShared.V10_VERSION = "10.0"` — 5직업·Lv.200·사냥터 5종·50성 강화·4색 보석·사방신·30일 출석·옥패 5종 Developer Product·경험치 버프 중첩·AI 자동사냥/오프라인·자동 퀘스트·Bloom/ColorCorrection) + V9(`PalaceShared.VERSION = "9.0"` — 광장 로비↔전투 스테이지·월드 보스 레이드·황금 동상·환생·100층 시련의 탑·주간 한정·거래소·친구 초대·기간제 이용권(1일/7일)·위인 1~5차 전직) — 모던 크레스트 배너·컴팩트 HUD · 위인 8인 스킬·소환 컷신 · **황금 5번째 칸(DataStore)** · 인연 시너지 4종 · 전용 장비 매칭 5종 · 병사 각성 · 장비 4칸(DataStore·3D 장착) · 1대1 결투장 · 도감·덱·코드·임무·스테이지·2배속 ([안내](roblox-palace-defense/README.md)) |
 | `turret-defense/index.html` | 🍀 운빨·조합 터렛 디펜스 — **4인 협동 4레인** + 중앙 넥서스 · 랜덤 뽑기 · 합성 진화(신화 ★3) · 보스 공성 · 유물 3지선다 (Three.js 3D) |
 | `turret-defense/three.min.js` | Three.js 로컬 번들 (CDN 의존 없음) |
 | `turret-defense/preview-turret-defense.png` | 터렛 디펜스 미리보기 (390×844) |

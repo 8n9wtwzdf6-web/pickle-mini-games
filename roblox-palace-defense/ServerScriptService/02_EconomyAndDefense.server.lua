@@ -1224,6 +1224,8 @@ local function damageEnemy(e, dmg, owner, crit)
 		end
 		Core.world.kills = Core.world.kills + 1
 		Core.progress.bump("kill20", 1)
+		-- V10: 처치 경험치(캐릭터 Lv) + 보석 드롭 + 일일 퀘스트
+		if Core.progress.v10Kill then Core.progress.v10Kill(pd, e) end
 		burst(e.x, 2.4 * (e.scale or 1), e.z, COL.gold, e.kind == "boss" and 26 or 10, e.kind == "boss" and 10 or 5)
 		-- 분열 귀신: 소형 2기로 갈라진다
 		if e.t.splits and spawnEnemy then
@@ -1704,12 +1706,14 @@ local function updateZones(dt)
 end
 
 -- ---------------------------------------------------------------- 웨이브
-local function startWave(player)
+local startWave
+Core.startWave = function(player) return startWave(player) end
+startWave = function(player)
 	if Core.world.waveOn then return false, "이미 웨이브가 진행 중입니다" end
 	Core.world.wave = Core.world.wave + 1
 	Core.world.waveOn = true
 	Core.world.retry = false
-	Core.world.spawnQueue = Shared.waveQueue(Core.world.wave, Core.rng)
+	Core.world.spawnQueue = Shared.waveQueue(Core.world.wave, Core.rng, Core.world.v10zone)
 	Core.world.waveTotal = #Core.world.spawnQueue
 	Core.world.riftDone = 0
 	Core.world.spawnT = 0.5
@@ -1844,6 +1848,7 @@ local function updateWave(dt)
 						local jadeGain = math.floor((3 + math.floor(w.wave / 3)) * goldMul * synJade + 0.5)
 						Core.addMoney(pd, math.floor(rm * synGold + 0.5))
 						Core.addExp(pd, re)
+						if Core.progress.v10Wave then Core.progress.v10Wave(pd, w.wave) end
 						pd.jade = math.floor((pd.jade or 0) + jadeGain)
 						Core.notify(player, "웨이브 " .. w.wave .. " 클리어! +" .. math.floor(rm * synGold + 0.5) .. "냥 · 옥패 +" .. jadeGain .. " · +" .. re .. "EXP", "gold")
 						-- V8: 50웨이브 달성 시 황금 5번째 칸 자동 해금

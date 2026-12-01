@@ -545,6 +545,7 @@ function Core.buildSave(pd, data)
 		arenaVersion = 7,
 	}
 	out = Core.v9SaveInto(out, pd)
+	out = Core.v10SaveInto(out, pd)
 	return out
 end
 
@@ -598,6 +599,7 @@ function Core.applySave(pd, data)
 		pd.arena.losses = math.max(0, tonumber(data.arena.losses) or 0)
 	end
 	Core.v9ApplyFrom(pd, data)
+	Core.v10ApplyFrom(pd, data)
 	return true
 end
 
@@ -1043,6 +1045,55 @@ function Core.v9ApplyFrom(pd, data)
 	pd.inviteFriends = math.max(0, tonumber(data.inviteFriends) or 0)
 	if type(data.inviteUsed) == "table" then pd.inviteUsed = data.inviteUsed end
 	if type(data.marketBought) == "table" then pd.marketBought = data.marketBought end
+	return true
+end
+
+
+local function v10clamp(v, lo, hi)
+	v = tonumber(v) or lo
+	if v < lo then return lo end
+	if v > hi then return hi end
+	return v
+end
+
+-- ---------------------------------------------------------------- V10 저장
+-- 12_V10Progression 이 채우는 pd.v10 을 DataStore 저장본에 담는다.
+function Core.v10SaveInto(out, pd)
+	local s = pd.v10
+	if type(s) ~= "table" then return out end
+	out.v10 = {
+		job = s.job, xp = s.xp, sp = s.sp, zone = s.zone,
+		skillLv = s.skillLv, enhance = s.enhance, sockets = s.sockets, gems = s.gems,
+		pets = s.pets, pet = s.pet, cape = s.cape, attend = s.attend,
+		buffs = s.buffs, own = s.own, autoHunt = s.autoHunt, passClaimed = s.passClaimed,
+		lastLogoutAt = s.lastLogoutAt, quests = s.quests, totalKills = s.totalKills,
+	}
+	out.v10Version = 10
+	return out
+end
+
+function Core.v10ApplyFrom(pd, data)
+	if type(data) ~= "table" or type(data.v10) ~= "table" then return false end
+	local V10 = Shared.V10
+	if not V10 then return false end
+	local base = V10.newState()
+	local d = data.v10
+	for k, v in pairs(d) do
+		if base[k] ~= nil then base[k] = v end
+	end
+	if type(base.skillLv) ~= "table" then base.skillLv = {} end
+	if type(base.enhance) ~= "table" then base.enhance = {} end
+	if type(base.sockets) ~= "table" then base.sockets = {} end
+	if type(base.gems) ~= "table" then base.gems = {} end
+	if type(base.pets) ~= "table" then base.pets = {} end
+	if type(base.own) ~= "table" then base.own = { aihunt = false, aipass = false } end
+	if type(base.buffs) ~= "table" then base.buffs = { cardUntil = 0, hotUntil = 0 } end
+	if V10.JOB_BY_ID[base.job] == nil then base.job = "warrior" end
+	if V10.ZONE_BY_ID[base.zone] == nil then base.zone = "z1" end
+	base.xp = math.max(0, tonumber(base.xp) or 0)
+	base.sp = math.max(0, tonumber(base.sp) or 0)
+	base.cape = v10clamp(tonumber(base.cape) or 1, 1, 10)
+	pd.v10 = base
 	return true
 end
 

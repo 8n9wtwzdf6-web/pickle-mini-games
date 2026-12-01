@@ -24,6 +24,7 @@ Shared.REMOTES = {
 	BANNER = "PalaceBanner",   -- 서버 → 클라이언트 (화면 중앙 대형 금빛 배너: 승급·잭팟·균열)
 	ARENA = "PalaceArena",     -- V7 클라이언트 ↔ 10_PvPArena (결투장 정보 · 도전 · 대결 연출)
 	V9 = "PalaceV9",           -- V9 클라이언트 ↔ 11_WorldBossRaid (광장 · 동상 · 월드 보스 · 환생 · 탑 · 거래 · 한정 · 초대)
+	V10 = "PalaceV10",         -- V10 클라이언트 ↔ 12_V10Progression (직업 · 성장 · 강화 · 보석 · 사방신 · 출석 · 버프 · AI)
 }
 
 Shared.CFG = {
@@ -351,7 +352,15 @@ end
 
 -- ---------------------------------------------------------------- 웨이브 규칙
 -- Each inner list is an atomic spawn beat. Late waves admit all three lanes or wait for capacity.
-function Shared.waveQueue(n, rng)
+function Shared.waveQueue(n, rng, zoneId)
+	-- V10: 테마 사냥터가 있으면 잡몹 일부를 그 사냥터 몬스터로 바꾼다 (특수 몬스터는 유지)
+	local zone = zoneId and Shared.V10 and Shared.V10.ZONE_BY_ID[zoneId] or nil
+	local function zoneKind(kind)
+		if not zone or not zone.pool then return kind end
+		if kind ~= "zombie" and kind ~= "runner" and kind ~= "armor" and kind ~= "caster" then return kind end
+		if rng:NextNumber(0, 1) >= 0.55 then return kind end
+		return Shared.V10.zonePoolPick(zoneId, rng) or kind
+	end
 	local batches = {}
 	local routeCount = #Shared.ROUTES
 	local front = n <= Shared.CFG.FRONT_WAVES
@@ -375,7 +384,7 @@ function Shared.waveQueue(n, rng)
 			-- 1~3웨이브는 정문 한 곳에 전선을 압축하고, 4웨이브부터 동문·서문·북문까지 벌린다.
 			local route = 1
 			if not front then route = ((i - 1) % routeCount) + 1 end
-			batches[i] = { { kind = kind, route = route } }
+			batches[i] = { { kind = zoneKind(kind), route = route } }
 		end
 	else
 		local pool = { "zombie", "runner", "armor", "caster", "wisp", "wisp", "bull", "split" }
@@ -391,7 +400,7 @@ function Shared.waveQueue(n, rng)
 				elseif n >= 12 and i == 7 and slot == 1 then
 					kind = "boss"
 				end
-				batch[slot] = { kind = kind, route = ((offset + slot + i - 2) % routeCount) + 1 }
+				batch[slot] = { kind = zoneKind(kind), route = ((offset + slot + i - 2) % routeCount) + 1 }
 			end
 			batches[i] = batch
 		end
@@ -2382,5 +2391,459 @@ local V9_PHRASES = {
 for _, pair in ipairs(V9_PHRASES) do
 	table.insert(Shared.PHRASES, pair)
 end
+
+
+--[[ ============================================================
+  V10 — 거상 RPG 확장 (5직업 · Lv.1~200 · 50성 강화 · 4색 보석 · 사방신 펫 ·
+  30일 출석 · 옥패 5종 패키지 · 경험치 버프 중첩 · AI 자동사냥/오프라인)
+  서버(12_V10Progression)와 클라이언트(04_PalaceClientHUD)가 같은 수치를 본다.
+  사파리판 palace-world/js/v10-data.js · v10-core.js 와 같은 표를 쓴다.
+  ============================================================ ]]
+
+local function v10clamp(v, lo, hi)
+	v = tonumber(v) or lo
+	if v < lo then return lo end
+	if v > hi then return hi end
+	return v
+end
+
+Shared.V10_VERSION = "10.0"
+Shared.V10 = {}
+local V10 = Shared.V10
+
+V10.LEVEL_CAP = 200
+V10.ENHANCE_MAX = 50
+V10.SOCKETS_PER_GEAR = 2
+V10.PET_MAX_LV = 20
+V10.XP_BUFF_CAP = 50
+V10.OFFLINE_CAP = 12 * 3600      -- 초
+
+-- ---------------------------------------------------------------- 직업 5종
+V10.JOBS = {
+	{ id = "warrior", icon = "⚔️", ko = "무사", en = "Warrior",
+		descKo = "정면 돌파 · 높은 체력과 안정적인 근접 화력", descEn = "Front-line bruiser · high HP, steady melee",
+		atk = 1.18, hp = 1.28, spd = 1.00, crit = 0.10, rng = 7, weapon = "sword",
+		tagKo = "근접 · 탱커", tagEn = "Melee · Tank" },
+	{ id = "archer", icon = "🏹", ko = "신궁", en = "Archer",
+		descKo = "초장거리 저격 · 치명타와 사거리 특화", descEn = "Long-range sniper · crit and reach",
+		atk = 1.02, hp = 0.90, spd = 1.10, crit = 0.16, rng = 22, weapon = "bow",
+		tagKo = "원거리 · 치명", tagEn = "Ranged · Crit" },
+	{ id = "mage", icon = "🔮", ko = "도사", en = "Mage",
+		descKo = "광역 술법 · 마나가 많고 범위 피해에 강하다", descEn = "Area spells · big mana and splash",
+		atk = 1.24, hp = 0.86, spd = 0.96, crit = 0.12, rng = 16, weapon = "staff",
+		tagKo = "광역 · 마법", tagEn = "AoE · Magic" },
+	{ id = "assassin", icon = "🗡️", ko = "암살자", en = "Assassin",
+		descKo = "초고속 연격 · 최고의 치명타 확률", descEn = "Blazing combos · highest crit",
+		atk = 1.06, hp = 0.84, spd = 1.28, crit = 0.26, rng = 7, weapon = "dagger",
+		tagKo = "근접 · 폭딜", tagEn = "Melee · Burst" },
+	{ id = "lancer", icon = "🔱", ko = "창기병", en = "Lancer",
+		descKo = "긴 사거리 관통 · 기동과 방어의 균형", descEn = "Long piercing reach · mobile and sturdy",
+		atk = 1.12, hp = 1.16, spd = 1.06, crit = 0.09, rng = 12, weapon = "spear",
+		tagKo = "관통 · 균형", tagEn = "Pierce · Balanced" },
+}
+V10.JOB_BY_ID = {}
+for _, j in ipairs(V10.JOBS) do V10.JOB_BY_ID[j.id] = j end
+V10.JOB_ORDER = { "warrior", "archer", "mage", "assassin", "lancer" }
+
+-- ---------------------------------------------------- 직업별 스킬 트리 (6노드)
+local function v10node(id, kind, lv, max, ko, en, dko, den, eff)
+	return { id = id, kind = kind, lv = lv, max = max, ko = ko, en = en, descKo = dko, descEn = den, eff = eff }
+end
+V10.SKILL_TREES = {
+	warrior = {
+		v10node("w_slash", "active", 5, 5, "일격 필살", "One Strike", "전방 3기 강타 · 레벨당 +18%", "Strike 3 foes · +18%/lv", { dmg = 180, targets = 3 }),
+		v10node("w_iron", "passive", 10, 5, "철갑", "Iron Skin", "체력 +6% · 방어 +4%", "HP +6% · DEF +4%", { hpPct = 6, defPct = 4 }),
+		v10node("w_rage", "passive", 20, 5, "분노", "Rage", "공격력 +5%", "ATK +5%", { atkPct = 5 }),
+		v10node("w_whirl", "active", 35, 5, "회전 베기", "Whirlwind", "주변 8기 · 레벨당 +20%", "8 nearby foes · +20%/lv", { dmg = 220, targets = 8 }),
+		v10node("w_master", "passive", 100, 5, "검성", "Sword Saint", "공격·체력 +4%", "ATK & HP +4%", { atkPct = 4, hpPct = 4 }),
+		v10node("w_dragon", "active", 140, 5, "용살", "Dragon Slayer", "전장 강타 · 레벨당 +30%", "Field smash · +30%/lv", { dmg = 320, targets = 12 }),
+	},
+	archer = {
+		v10node("a_shot", "active", 5, 5, "관통 사격", "Piercing Shot", "직선 4기 · 레벨당 +18%", "4 in a line · +18%/lv", { dmg = 170, targets = 4 }),
+		v10node("a_eye", "passive", 10, 5, "매의 눈", "Hawk's Eye", "치명타 +3%", "Crit +3%", { critAdd = 3 }),
+		v10node("a_step", "passive", 20, 5, "경보", "Light Step", "이동 +4% · 사거리 +6%", "Move +4% · Range +6%", { spdPct = 4, rngPct = 6 }),
+		v10node("a_rain", "active", 35, 5, "화살비", "Arrow Rain", "광역 6기 · 레벨당 +20%", "6 foes · +20%/lv", { dmg = 200, targets = 6 }),
+		v10node("a_master", "passive", 100, 5, "신궁", "Divine Bow", "사거리 +8% · 치명 피해 +8%", "Range +8% · crit dmg +8%", { rngPct = 8, critDmg = 8 }),
+		v10node("a_storm", "active", 140, 5, "폭풍 궁", "Storm Bow", "화살 폭풍 · 레벨당 +28%", "Arrow storm · +28%/lv", { dmg = 300, targets = 12 }),
+	},
+	mage = {
+		v10node("m_orb", "active", 5, 5, "진언", "Mantra", "주변 5기 · 레벨당 +18%", "5 foes · +18%/lv", { dmg = 190, targets = 5 }),
+		v10node("m_mana", "passive", 10, 5, "기운", "Inner Qi", "마나 +8%", "Mana +8%", { manaPct = 8 }),
+		v10node("m_ward", "passive", 20, 5, "결계", "Ward", "방어 +5% · 체력 +4%", "DEF +5% · HP +4%", { defPct = 5, hpPct = 4 }),
+		v10node("m_thunder", "active", 35, 5, "뇌법", "Thunder Rite", "번개 7기 · 레벨당 +20%", "7 foes · +20%/lv", { dmg = 210, targets = 7 }),
+		v10node("m_master", "passive", 100, 5, "도통", "Enlightenment", "공격력 +6%", "ATK +6%", { atkPct = 6 }),
+		v10node("m_heaven", "active", 140, 5, "천뢰", "Heavenly Thunder", "천둥 폭풍 · 레벨당 +30%", "Thunder storm · +30%/lv", { dmg = 330, targets = 12 }),
+	},
+	assassin = {
+		v10node("s_shadow", "active", 5, 5, "그림자 찌르기", "Shadow Stab", "후방 3기 · 레벨당 +20%", "3 foes · +20%/lv", { dmg = 200, targets = 3 }),
+		v10node("s_quiet", "passive", 10, 5, "은신", "Stealth", "이동 +5%", "Move +5%", { spdPct = 5 }),
+		v10node("s_venom", "passive", 20, 5, "독침", "Venom", "치명타 +4%", "Crit +4%", { critAdd = 4 }),
+		v10node("s_dance", "active", 35, 5, "연격", "Blade Dance", "6기 연속 · 레벨당 +18%", "6 hits · +18%/lv", { dmg = 190, targets = 6 }),
+		v10node("s_master", "passive", 100, 5, "암왕", "Shadow King", "공격 +5% · 치명 +2%", "ATK +5% · crit +2%", { atkPct = 5, critAdd = 2 }),
+		v10node("s_reap", "active", 140, 5, "야습", "Night Raid", "전장 암습 · 레벨당 +32%", "Raid · +32%/lv", { dmg = 340, targets = 12 }),
+	},
+	lancer = {
+		v10node("l_thrust", "active", 5, 5, "찌르기", "Thrust", "관통 4기 · 레벨당 +18%", "Pierce 4 · +18%/lv", { dmg = 185, targets = 4 }),
+		v10node("l_reach", "passive", 10, 5, "장창", "Long Reach", "사거리 +7%", "Range +7%", { rngPct = 7 }),
+		v10node("l_mount", "passive", 20, 5, "기마", "Cavalry", "이동 +4% · 체력 +4%", "Move +4% · HP +4%", { spdPct = 4, hpPct = 4 }),
+		v10node("l_sweep", "active", 35, 5, "휩쓸기", "Sweep", "부채꼴 7기 · 레벨당 +20%", "Arc of 7 · +20%/lv", { dmg = 205, targets = 7 }),
+		v10node("l_master", "passive", 100, 5, "창신", "Spear God", "공격 +5% · 사거리 +4%", "ATK +5% · range +4%", { atkPct = 5, rngPct = 4 }),
+		v10node("l_heaven", "active", 140, 5, "천룡창", "Dragon Spear", "창 폭풍 · 레벨당 +30%", "Spear storm · +30%/lv", { dmg = 325, targets = 12 }),
+	},
+}
+
+-- --------------------------------------------------------- 테마 사냥터 5종
+V10.ZONES = {
+	{ id = "z1", order = 1, icon = "🏯", ko = "초보 연병장", en = "Recruit Yard", lvMin = 1, lvMax = 30,
+		xpMul = 1.0, goldMul = 1.0, dropMul = 1.0, light = "day", tint = "#cfe2ff",
+		descKo = "궁궐 앞 연병장 · 좀비와 도깨비", descEn = "Parade ground · zombies and imps",
+		pool = { zombie = 10, runner = 3, armor = 1 } },
+	{ id = "z2", order = 2, icon = "🌲", ko = "남산 도깨비 숲", en = "Namsan Imp Forest", lvMin = 31, lvMax = 70,
+		xpMul = 1.7, goldMul = 1.5, dropMul = 1.3, light = "golden", tint = "#ffd9a0",
+		descKo = "안개 숲 · 분열 귀신과 술사", descEn = "Foggy woods · splitters and casters",
+		pool = { zombie = 5, runner = 6, caster = 4, split = 3, armor = 2 } },
+	{ id = "z3", order = 3, icon = "⚓", ko = "한강 왜구 선착장", en = "Han River Raider Dock", lvMin = 71, lvMax = 110,
+		xpMul = 2.5, goldMul = 2.1, dropMul = 1.6, light = "day", tint = "#a8ccff",
+		descKo = "왜구 상륙지 · 공성 우마왕", descEn = "Raider landing · siege bulls",
+		pool = { runner = 6, caster = 5, armor = 4, bull = 3, split = 2 } },
+	{ id = "z4", order = 4, icon = "🏔️", ko = "백두산 설원 요새", en = "Baekdu Snow Fortress", lvMin = 111, lvMax = 150,
+		xpMul = 3.6, goldMul = 3.0, dropMul = 2.0, light = "day", tint = "#e8f4ff",
+		descKo = "눈보라 요새 · 요괴 정예", descEn = "Blizzard fortress · elite fiends",
+		pool = { armor = 6, caster = 5, bull = 4, wisp = 4, split = 3 } },
+	{ id = "z5", order = 5, icon = "🌑", ko = "암흑 마계 궁궐", en = "Dark Demon Palace", lvMin = 151, lvMax = 200,
+		xpMul = 5.4, goldMul = 4.6, dropMul = 2.8, light = "night", tint = "#8f6bff",
+		descKo = "뒤집힌 궁궐 · 창귀 대장", descEn = "The inverted palace · warlords",
+		pool = { wisp = 6, bull = 5, split = 4, boss = 1, caster = 3 } },
+}
+V10.ZONE_BY_ID = {}
+V10.ZONE_ORDER = {}
+for _, z in ipairs(V10.ZONES) do
+	V10.ZONE_BY_ID[z.id] = z
+	V10.ZONE_ORDER[#V10.ZONE_ORDER + 1] = z.id
+end
+
+-- ------------------------------------------------------- 4색 보석 (등급 1~5)
+V10.GEM_TYPES = {
+	{ id = "ruby", icon = "♦️", ko = "루비", en = "Ruby", stat = "atk", statKo = "공격력", statEn = "Attack",
+		per = { 4, 8, 14, 22, 35 } },
+	{ id = "sapphire", icon = "♦", ko = "사파이어", en = "Sapphire", stat = "crit", statKo = "치명타·마나", statEn = "Crit · Mana",
+		per = { 3, 5, 8, 12, 18 }, perMp = { 4, 7, 11, 16, 24 } },
+	{ id = "emerald", icon = "♦", ko = "에메랄드", en = "Emerald", stat = "spd", statKo = "속도·사거리", statEn = "Speed · Range",
+		per = { 3, 5, 8, 12, 18 }, perRng = { 2, 4, 6, 9, 13 } },
+	{ id = "diamond", icon = "♦", ko = "다이아", en = "Diamond", stat = "hp", statKo = "체력·방어", statEn = "HP · DEF",
+		per = { 4, 8, 14, 22, 35 }, perDef = { 3, 6, 10, 16, 25 } },
+}
+V10.GEM_BY_ID = {}
+V10.GEM_ORDER = {}
+for _, g in ipairs(V10.GEM_TYPES) do
+	V10.GEM_BY_ID[g.id] = g
+	V10.GEM_ORDER[#V10.GEM_ORDER + 1] = g.id
+end
+V10.GEM_GRADE_COLOR = { "#c9d4e4", "#7cc0ff", "#b98bff", "#ffd05e", "#ff6ad5" }
+
+-- --------------------------------------------------- 사방신 펫 4종 + 망토
+V10.PETS = {
+	{ id = "qinglong", icon = "🐉", ko = "청룡", en = "Azure Dragon", tierKo = "전설", tierEn = "Legendary",
+		lvReq = 1, aura = { atkPct = 8, spdPct = 4 }, auraKo = "공격 +8% · 이동 +4%", auraEn = "ATK +8% · Move +4%",
+		capeKo = "청룡의 비늘 망토", capeEn = "Azure Scale Cape", skill = "azure_breath", color = "#4fd8ff" },
+	{ id = "baihu", icon = "🐯", ko = "백호", en = "White Tiger", tierKo = "영웅", tierEn = "Heroic",
+		lvReq = 30, aura = { critAdd = 8, atkPct = 4 }, auraKo = "치명 +8% · 공격 +4%", auraEn = "Crit +8% · ATK +4%",
+		capeKo = "백호의 포효 망토", capeEn = "White Tiger Cape", skill = "tiger_pounce", color = "#e8f2ff" },
+	{ id = "zhuque", icon = "🔥", ko = "주작", en = "Vermilion Bird", tierKo = "신화", tierEn = "Mythic",
+		lvReq = 60, aura = { atkPct = 12, critDmg = 10 }, auraKo = "공격 +12% · 치명 피해 +10%", auraEn = "ATK +12% · crit dmg +10%",
+		capeKo = "주작의 화염 망토", capeEn = "Vermilion Flame Cape", skill = "phoenix_wave", color = "#ff7a48" },
+	{ id = "xuanwu", icon = "🐢", ko = "현무", en = "Black Tortoise", tierKo = "희귀", tierEn = "Rare",
+		lvReq = 100, aura = { hpPct = 12, defPct = 10 }, auraKo = "체력 +12% · 방어 +10%", auraEn = "HP +12% · DEF +10%",
+		capeKo = "현무의 대지 망토", capeEn = "Tortoise Earth Cape", skill = "turtle_bulwark", color = "#6de0a8" },
+}
+V10.PET_BY_ID = {}
+V10.PET_ORDER = {}
+for _, p in ipairs(V10.PETS) do
+	V10.PET_BY_ID[p.id] = p
+	V10.PET_ORDER[#V10.PET_ORDER + 1] = p.id
+end
+V10.CAPE_TIERS = {
+	{ lv = 1, ko = "낡은 망토", en = "Worn Cape", color = "#8a7f70" },
+	{ lv = 3, ko = "비단 망토", en = "Silk Cape", color = "#c86a6a" },
+	{ lv = 5, ko = "금실 망토", en = "Gold-thread Cape", color = "#ffcf5e" },
+	{ lv = 7, ko = "용문 망토", en = "Dragon Cape", color = "#6ad4ff" },
+	{ lv = 10, ko = "사방신 망토", en = "Four Gods Cape", color = "#c98bff" },
+}
+
+-- ------------------------------------------------------- 30일 출석부
+V10.ATTENDANCE = {
+	{ d = 1, kind = "gold", n = 800 }, { d = 2, kind = "jade", n = 10 }, { d = 3, kind = "xp", n = 300 },
+	{ d = 4, kind = "gold", n = 1200 }, { d = 5, kind = "gem", n = 1, gem = "ruby" }, { d = 6, kind = "jade", n = 15 },
+	{ d = 7, kind = "jade", n = 60, milestone = true }, { d = 8, kind = "gold", n = 2000 }, { d = 9, kind = "xp", n = 600 },
+	{ d = 10, kind = "gem", n = 1, gem = "sapphire" }, { d = 11, kind = "gold", n = 2400 }, { d = 12, kind = "jade", n = 20 },
+	{ d = 13, kind = "gold", n = 3000 }, { d = 14, kind = "gem", n = 2, gem = "emerald", milestone = true },
+	{ d = 15, kind = "jade", n = 30 }, { d = 16, kind = "xp", n = 1200 }, { d = 17, kind = "gold", n = 4000 },
+	{ d = 18, kind = "gem", n = 1, gem = "diamond" }, { d = 19, kind = "jade", n = 35 }, { d = 20, kind = "gold", n = 5000 },
+	{ d = 21, kind = "jade", n = 100, milestone = true }, { d = 22, kind = "gem", n = 2, gem = "ruby" }, { d = 23, kind = "xp", n = 2000 },
+	{ d = 24, kind = "gold", n = 6500 }, { d = 25, kind = "jade", n = 45 }, { d = 26, kind = "gem", n = 2, gem = "sapphire" },
+	{ d = 27, kind = "gold", n = 8000 }, { d = 28, kind = "jade", n = 150, milestone = true },
+	{ d = 29, kind = "gem", n = 3, gem = "diamond" }, { d = 30, kind = "jade", n = 300, milestone = true },
+}
+
+-- --------------------------------------------- 옥패 5종 패키지 (개발자 상품)
+-- id = 0 은 자리표시자다. Creator Hub 에서 발행한 Developer Product ID 를 넣으면 실제 결제가 열린다.
+V10.PACKAGES = {
+	{ id = "jade10", productId = 0, jade = 10, bonus = 0, robux = 49, icon = "💠", ko = "옥패 10", en = "Jade 10" },
+	{ id = "jade100", productId = 0, jade = 100, bonus = 5, robux = 249, icon = "💠", ko = "옥패 100", en = "Jade 100" },
+	{ id = "jade200", productId = 0, jade = 200, bonus = 15, robux = 449, icon = "🔷", ko = "옥패 200", en = "Jade 200" },
+	{ id = "jade500", productId = 0, jade = 500, bonus = 60, robux = 1099, icon = "🔶", ko = "옥패 500", en = "Jade 500", best = true },
+	{ id = "jade1000", productId = 0, jade = 1000, bonus = 180, robux = 1999, icon = "👑", ko = "옥패 1000", en = "Jade 1000" },
+}
+V10.PACKAGE_BY_ID = {}
+V10.PACKAGE_ORDER = {}
+for _, p in ipairs(V10.PACKAGES) do
+	V10.PACKAGE_BY_ID[p.id] = p
+	V10.PACKAGE_ORDER[#V10.PACKAGE_ORDER + 1] = p.id
+end
+
+-- ------------------------------------------ 경험치 버프(중첩) · AI 이용권
+V10.XP_BUFFS = {
+	{ id = "card2h", kind = "card", hours = 2, pct = 20, jade = 60, icon = "🎴", ko = "경험치 카드 · 2시간", en = "EXP Card · 2h" },
+	{ id = "card1d", kind = "card", hours = 24, pct = 20, jade = 180, icon = "🎴", ko = "경험치 카드 · 1일", en = "EXP Card · 1 day" },
+	{ id = "card30d", kind = "card", hours = 720, pct = 20, jade = 1200, icon = "🎴", ko = "경험치 카드 · 30일", en = "EXP Card · 30 days" },
+	{ id = "hotblood", kind = "hot", hours = 2, pct = 30, jade = 100, icon = "🔥", ko = "열혈권 · 2시간", en = "Hot-Blood Ticket · 2h" },
+}
+V10.BUFF_BY_ID = {}
+for _, b in ipairs(V10.XP_BUFFS) do V10.BUFF_BY_ID[b.id] = b end
+
+V10.AI_ITEMS = {
+	{ id = "aihunt", jade = 300, productId = 0, icon = "🤖", ko = "AI 자동사냥권", en = "AI Auto-Hunt License",
+		descKo = "AI 가 자동으로 사냥·웨이브를 이어갑니다 (영구)", descEn = "AI hunts and starts waves for you (permanent)" },
+	{ id = "aipass", jade = 800, productId = 0, icon = "♾️", ko = "AI 무한패스권", en = "AI Infinite Pass",
+		descKo = "접속을 꺼도 최대 12시간 오프라인 사냥 보상 (영구)", descEn = "Up to 12h offline hunting rewards (permanent)" },
+}
+V10.AI_BY_ID = {}
+for _, a in ipairs(V10.AI_ITEMS) do V10.AI_BY_ID[a.id] = a end
+
+-- ------------------------------------------------------- Lv.50 신규 패스
+V10.PASS50 = {
+	{ lv = 10, jade = 50, gold = 2000 },
+	{ lv = 20, jade = 80, gold = 4000, gem = { t = "ruby", g = 1 } },
+	{ lv = 30, jade = 120, gold = 6000 },
+	{ lv = 40, jade = 180, gold = 9000, gem = { t = "sapphire", g = 2 } },
+	{ lv = 50, jade = 300, gold = 15000, gem = { t = "diamond", g = 5 }, big = true },
+}
+
+-- ------------------------------------------------------- 자동 일일 퀘스트
+V10.QUESTS = {
+	{ id = "q_kill", goal = 30, gold = 1500, jade = 10, ko = "적 30기 처치", en = "Defeat 30 foes" },
+	{ id = "q_enh", goal = 1, gold = 900, jade = 8, ko = "장비 강화 1회", en = "Enhance gear once" },
+	{ id = "q_wave", goal = 3, gold = 1200, jade = 10, ko = "웨이브 3회 완료", en = "Clear 3 waves" },
+}
+
+-- ------------------------------------------------------------ 경험치 곡선
+function V10.xpNeed(lv)
+	lv = v10clamp(tonumber(lv) or 1, 1, V10.LEVEL_CAP)
+	if lv >= V10.LEVEL_CAP then return 0 end
+	return math.floor(36 + 14 * lv + 2.2 * lv * lv + 0.5)
+end
+
+local v10cum = { [1] = 0 }
+do
+	local acc = 0
+	for lv = 1, V10.LEVEL_CAP - 1 do
+		v10cum[lv] = acc
+		acc = acc + V10.xpNeed(lv)
+	end
+	v10cum[V10.LEVEL_CAP] = acc
+end
+V10.CUM = v10cum
+
+function V10.levelFromXp(total)
+	total = math.max(0, tonumber(total) or 0)
+	for lv = V10.LEVEL_CAP, 1, -1 do
+		if total >= v10cum[lv] then return lv end
+	end
+	return 1
+end
+
+-- --------------------------------------------------------- 강화 규칙 (1~50성)
+function V10.enhanceChance(stars)
+	stars = v10clamp(tonumber(stars) or 0, 0, V10.ENHANCE_MAX)
+	if stars < 15 then return 0.95 - stars * 0.012 end
+	if stars < 30 then return 0.62 - (stars - 15) * 0.012 end
+	if stars < 40 then return 0.40 - (stars - 30) * 0.010 end
+	return 0.25 - (stars - 40) * 0.010
+end
+
+local V10_RARITY = { common = 0, rare = 1, epic = 2, legendary = 3, mythic = 4 }
+function V10.enhanceCost(stars, rarity)
+	stars = v10clamp(tonumber(stars) or 0, 0, V10.ENHANCE_MAX)
+	local r = V10_RARITY[rarity] or 0
+	return math.floor((140 + stars * stars * 46 + stars * 220) * (1 + r * 0.35) + 0.5)
+end
+
+function V10.starBonus(stars)
+	stars = v10clamp(tonumber(stars) or 0, 0, V10.ENHANCE_MAX)
+	return {
+		atkPct = stars * 2.5,
+		critAdd = stars >= V10.ENHANCE_MAX and 10 or 0,
+		tier = stars >= 50 and 5 or stars >= 40 and 4 or stars >= 30 and 3 or stars >= 20 and 2 or stars >= 10 and 1 or 0,
+	}
+end
+
+-- ------------------------------------------------------------- 보석 효과
+function V10.gemValue(gemType, grade)
+	local t = V10.GEM_BY_ID[gemType]
+	if not t then return {} end
+	grade = v10clamp(tonumber(grade) or 1, 1, 5)
+	local v = t.per[grade] or 0
+	if t.id == "ruby" then return { atkPct = v } end
+	if t.id == "sapphire" then return { critAdd = v, manaPct = t.perMp and t.perMp[grade] or 0 } end
+	if t.id == "emerald" then return { spdPct = v, rngPct = t.perRng and t.perRng[grade] or 0 } end
+	return { hpPct = v, defPct = t.perDef and t.perDef[grade] or 0 }
+end
+
+function V10.gemSynth(count)
+	return (tonumber(count) or 0) >= 3
+end
+
+-- ------------------------------------------------------------- 펫 · 망토
+function V10.petAura(petId, lv)
+	local p = V10.PET_BY_ID[petId]
+	if not p then return {} end
+	lv = v10clamp(tonumber(lv) or 1, 1, V10.PET_MAX_LV)
+	local scale = 1 + (lv - 1) * 0.08
+	local out = {}
+	for k, v in pairs(p.aura) do out[k] = math.floor(v * scale * 10 + 0.5) / 10 end
+	return out
+end
+
+function V10.capeTier(lv)
+	lv = v10clamp(tonumber(lv) or 1, 1, 10)
+	local tier = V10.CAPE_TIERS[1]
+	for _, t in ipairs(V10.CAPE_TIERS) do if lv >= t.lv then tier = t end end
+	return tier
+end
+
+-- ------------------------------------------------------- 경험치 버프 합산
+function V10.buffPct(buffs, now)
+	buffs = buffs or {}
+	now = now or os.time()
+	local p = 0
+	if (tonumber(buffs.cardUntil) or 0) > now then p = p + 20 end
+	if (tonumber(buffs.hotUntil) or 0) > now then p = p + 30 end
+	return math.min(V10.XP_BUFF_CAP, p)
+end
+
+-- ----------------------------------------------- 오프라인 사냥 보상 (순수 함수)
+function V10.offlineReward(state, now)
+	state = state or {}
+	now = now or os.time()
+	local last = tonumber(state.lastLogoutAt) or 0
+	if last <= 0 then return { ok = false, reason = "fresh" } end
+	local sec = v10clamp(now - last, 0, V10.OFFLINE_CAP)
+	local hours = math.floor(sec / 360) / 10
+	if hours < 0.2 then return { ok = false, reason = "short", hours = hours } end
+	if not state.aipass then return { ok = false, reason = "pass", hours = hours } end
+	local lv = v10clamp(tonumber(state.lv) or 1, 1, V10.LEVEL_CAP)
+	local z = V10.ZONE_BY_ID[state.zone] or V10.ZONES[1]
+	local xp = math.floor(hours * (lv * 62 + 340) * z.xpMul)
+	local gold = math.floor(hours * (lv * 48 + 260) * z.goldMul)
+	local gems = v10clamp(math.floor(hours / 3 * z.dropMul), 0, 10)
+	return { ok = true, hours = hours, sec = sec, capped = V10.OFFLINE_CAP,
+		xp = xp, gold = gold, gems = gems, zone = z.id }
+end
+
+-- ------------------------------------------------------- 사냥터 몬스터 풀
+-- 기본 웨이브 구성의 잡몹 일부만 사냥터 풀에서 다시 뽑는다 (특수 몬스터는 유지)
+function V10.zonePoolPick(zoneId, rng)
+	local z = V10.ZONE_BY_ID[zoneId]
+	if not z or not z.pool then return nil end
+	local total = 0
+	for _, w in pairs(z.pool) do total = total + w end
+	if total <= 0 then return nil end
+	local roll = (rng and rng:NextNumber(0, total)) or (math.random() * total)
+	local acc = 0
+	for kind, w in pairs(z.pool) do
+		acc = acc + w
+		if roll <= acc then return kind end
+	end
+	return nil
+end
+
+-- ------------------------------------------------------------- 신분 보정치
+function V10.mods(state)
+	state = state or {}
+	local job = V10.JOB_BY_ID[state.job] or V10.JOBS[1]
+	local atkPct, hpPct, defPct, spdPct, rngPct, critAdd = 0, 0, 0, 0, 0, 0
+	for id, lv in pairs(state.skillLv or {}) do
+		for _, node in ipairs(V10.SKILL_TREES[state.job] or {}) do
+			if node.id == id and node.kind == "passive" then
+				local e = node.eff or {}
+				atkPct = atkPct + (e.atkPct or 0) * lv
+				hpPct = hpPct + (e.hpPct or 0) * lv
+				defPct = defPct + (e.defPct or 0) * lv
+				spdPct = spdPct + (e.spdPct or 0) * lv
+				rngPct = rngPct + (e.rngPct or 0) * lv
+				critAdd = critAdd + (e.critAdd or 0) * lv
+			end
+		end
+	end
+	local aura = V10.petAura(state.pet or "qinglong", (state.pets or {})[state.pet or "qinglong"] or 1)
+	atkPct = atkPct + (aura.atkPct or 0)
+	hpPct = hpPct + (aura.hpPct or 0)
+	defPct = defPct + (aura.defPct or 0)
+	spdPct = spdPct + (aura.spdPct or 0)
+	critAdd = critAdd + (aura.critAdd or 0)
+	local capeLv = v10clamp(tonumber(state.cape) or 1, 1, 10)
+	atkPct = atkPct + capeLv * 2
+	hpPct = hpPct + capeLv * 1
+	-- 보석
+	for _, socks in pairs(state.sockets or {}) do
+		for _, gem in ipairs(socks) do
+			local v = V10.gemValue(gem.t, gem.g)
+			atkPct = atkPct + (v.atkPct or 0)
+			hpPct = hpPct + (v.hpPct or 0)
+			defPct = defPct + (v.defPct or 0)
+			spdPct = spdPct + (v.spdPct or 0)
+			rngPct = rngPct + (v.rngPct or 0)
+			critAdd = critAdd + (v.critAdd or 0)
+		end
+	end
+	return {
+		job = job.id,
+		atkMul = job.atk * (1 + atkPct / 100),
+		hpMul = job.hp * (1 + hpPct / 100),
+		defMul = 1 + defPct / 100,
+		spdMul = job.spd * (1 + spdPct / 100),
+		rngMul = 1 + rngPct / 100,
+		crit = job.crit + critAdd / 100,
+		parts = { atkPct = atkPct, hpPct = hpPct, defPct = defPct, spdPct = spdPct, rngPct = rngPct, critAdd = critAdd },
+	}
+end
+
+-- ------------------------------------------------------------- 신규 상태
+function V10.newState()
+	return {
+		job = "warrior", xp = 0, sp = 0, zone = "z1",
+		skillLv = {}, enhance = {}, sockets = {}, gems = {},
+		pets = {}, pet = "qinglong", cape = 1,
+		attend = { total = 0, last = "", streak = 0 },
+		buffs = { cardUntil = 0, hotUntil = 0 },
+		own = { aihunt = false, aipass = false },
+		autoHunt = true, passClaimed = {},
+		lastLogoutAt = 0,
+		quests = { date = "", kills = 0, enh = 0, waves = 0, claimed = {} },
+	}
+end
+
+function V10.jobName(idOrState, lang)
+	local st = type(idOrState) == "table" and idOrState or { job = idOrState }
+	local j = V10.JOB_BY_ID[st.job or "warrior"] or V10.JOBS[1]
+	return lang == "en" and j.en or j.ko
+end
+
+function V10.zoneName(id, lang)
+	local z = V10.ZONE_BY_ID[id] or V10.ZONES[1]
+	return lang == "en" and z.en or z.ko
+end
+
+function V10.version() return "10.0" end
 
 return Shared

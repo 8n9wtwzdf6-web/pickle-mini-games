@@ -1593,6 +1593,11 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<!-- V10 모듈 (데이터 · 성장 로직 · 타격 연출 · 화면) — index.html 은 이어 붙이는 역할만 한다 -->
+<script src="js/v10-data.js"></script>
+<script src="js/v10-core.js"></script>
+<script src="js/v10-fx.js"></script>
+<script src="js/v10-ui.js"></script>
 <script>
 "use strict";
 
@@ -1611,6 +1616,8 @@ var LANG = (function () {
   } catch (e) { return 'en'; }
 })();
 var HANGUL = /[가-힣]/;
+/* V10 모듈(js/v10-*.js)이 현재 언어를 읽는 곳 — setLang 에서 함께 바뀐다 */
+window.PALACE_LANG = LANG;
 
 /* 긴 문장이 먼저 적용되도록 길이순으로 정렬해 쓴다 */
 var EN_PAIRS = [
@@ -6431,6 +6438,12 @@ function updateCamera(dt) {
   var fz2 = tz - Math.cos(camYaw) * cp2 * d;
   if (fy2 < player.y + 1.0) fy2 = player.y + 1.0;
   camera.position.lerp(new THREE.Vector3(fx2, fy2, fz2), Math.min(1, dt * 12));
+  /* V10 타격감: 치명타·스킬 순간의 짧은 흔들림 */
+  if (v10ShakeX || v10ShakeY || v10ShakeZ) {
+    camera.position.x += v10ShakeX;
+    camera.position.y += v10ShakeY;
+    camera.position.z += v10ShakeZ;
+  }
   camTarget.lerp(new THREE.Vector3(tx, ty, tz), Math.min(1, dt * 14));
   camera.lookAt(camTarget);
 }
@@ -8036,6 +8049,24 @@ function makeWave(n) {
   if (n >= 3) { add('armor', Math.min(n - 1, 18)); add('caster', Math.min(n - 2, 16)); }
   if (n >= 5) { add('wisp', Math.min(n - 4, 16)); add('bull', Math.min(n - 5, 10)); add('split', Math.min(n - 4, 10)); }
   if (n >= 10) add('boss', Math.min(Math.floor((n - 7) / 3), 5));
+  /* V10: 테마 사냥터의 몬스터 풀 — 기본 웨이브 구성을 지킨 채 일부만 사냥터 몬스터로 바꾼다 */
+  var v10pool = (window.PalaceV10 && window.PalaceV10.zonePool && window.PalaceV10.state().zone !== 'z1')
+    ? window.PalaceV10.zonePool() : null;
+  if (v10pool) {
+    var vkeys = [], vsum = 0, vk;
+    for (vk in v10pool) if (v10pool[vk] > 0) { vkeys.push(vk); vsum += v10pool[vk]; }
+    if (vkeys.length) {
+      var v10basic = { zombie: 1, runner: 1, armor: 1, caster: 1 };
+      for (var vi = 0; vi < tail.length; vi++) {
+        /* 특수 몬스터(분열·도깨비불·우마왕·보스)는 그대로 두고 잡몹만 사냥터 색으로 바꾼다 */
+        if (!v10basic[tail[vi]]) continue;
+        if (Math.random() >= 0.55) continue;
+        var vroll = Math.random() * vsum, vacc = 0, vpick = tail[vi];
+        for (var vj = 0; vj < vkeys.length; vj++) { vacc += v10pool[vkeys[vj]]; if (vroll <= vacc) { vpick = vkeys[vj]; break; } }
+        tail[vi] = vpick;
+      }
+    }
+  }
   for (var i = tail.length - 1; i > 0; i--) {
     var j = Math.floor(Math.random() * (i + 1)), tmp = tail[i];
     tail[i] = tail[j]; tail[j] = tmp;
@@ -8128,6 +8159,8 @@ function enemyNearestUnit(e, range) {
 
 function damageEnemy(e, dmg, crit) {
   if (e.dead) return;
+  /* V10 타격감: 치명타 순간 짧은 히트스톱 + 카메라 흔들림 */
+  if (crit && window.PalaceV10FX) window.PalaceV10FX.kick('crit');
   /* V8 결사 항전(+35%) · 전용 장비(+30%) — 보스에게만 적용 */
   if (e.kind === 'boss') {
     var bm = synNow().boss * (1 + exNow().boss);
@@ -8141,9 +8174,16 @@ function damageEnemy(e, dmg, crit) {
     e.dead = true;
     world.remove(e.mesh);
     if (e.kind === 'caster') addZone('poison', e.x, e.z, 9, 4.5, e.atk * 0.33);
-    var g = e.t.gold * (1 + (G.wave - 1) * 0.05);
+    var v10zm = 1;
+    if (window.PalaceV10) {
+      var vz = PALACE_V10_DATA.ZONE_BY_ID[window.PalaceV10.state().zone];
+      if (vz) v10zm = vz.goldMul;
+    }
+    var g = e.t.gold * (1 + (G.wave - 1) * 0.05) * v10zm;
     addMoney(Math.round(g));
     addExp(e.t.exp);
+    /* V10: 경험치(EV 커브·버프) + 보석 드롭 + 퀘스트 */
+    if (window.PalaceV10) window.PalaceV10.onKill(e);
     G.kills++;
     G.meta.totalKills++;
     missionAdd('kill20', 1);
@@ -8152,6 +8192,7 @@ function damageEnemy(e, dmg, crit) {
     if (e.kind === 'goblin') { if (typeof goblinLoot === 'function') goblinLoot(e); }
     else if (typeof maybeDropOrb === 'function' && Math.random() < 0.12) maybeDropOrb(e);
     if (e.kind === 'boss') {
+      if (window.PalaceV10FX) window.PalaceV10FX.kick('boss');
       toast('창귀 대장 처치! +' + Math.round(g) + '냥', 'gold');
       /* V6: 보스 처치 시 장비 드롭 (전설 60% · 신화 25%) */
       if (Math.random() < 0.85) rollGearDrop(Math.random() < 0.25 ? 'mythic' : 'legendary');
@@ -10104,7 +10145,10 @@ function codesPanel() {
 
 function shopPanel(tab) {
   if (tab && (V5_TABS.indexOf(tab) >= 0 || V9_TABS.indexOf(tab) >= 0)) shopTab = tab;
-  var tabs = v5Tabs() + v9Tabs();
+  /* V10 패널 (직업·스킬트리·사냥터·강화·보석·사방신·출석·퀘스트·Lv.50패스·옥패) */
+  if (tab && window.PalaceV10UI && window.PalaceV10UI.isTab(tab)) shopTab = tab;
+  if (window.PalaceV10UI && window.PalaceV10UI.isTab(shopTab)) return window.PalaceV10UI.panel(shopTab);
+  var tabs = v5Tabs() + v9Tabs() + (window.PalaceV10UI ? '<div class="stabs">' + window.PalaceV10UI.tabBar('') + '</div>' : '');
   /* ---- V9 패널 ---- */
   if (shopTab === 'plaza') return '<h3>🏛️ ' + S('광장 로비 · 황금 동상', 'Plaza Lobby · Golden Statue') + '</h3>' + tabs + v9PlazaPanel();
   if (shopTab === 'boss') return '<h3>👹 ' + S('월드 보스 레이드', 'World Boss Raid') + '</h3>' + tabs + v9BossPanel();
@@ -10298,6 +10342,8 @@ function bindModal() {
 }
 function handleAction(a, v) {
   if (a === 'close') { closeModal(); return; }
+  /* V10 액션 (data-a="v10" data-v="명령|인자") → js/v10-ui.js */
+  if (a === 'v10') { if (window.PalaceV10UI) window.PalaceV10UI.action(a, v); return; }
   if (a === 'augpick') {
     G.augs[v] = (G.augs[v] || 0) + 1;
     var aug = null; for (var i = 0; i < AUGMENTS.length; i++) if (AUGMENTS[i].id === v) aug = AUGMENTS[i];
@@ -10663,6 +10709,7 @@ function updateWave(dt) {
       /* 웨이브 클리어 */
       G.waveOn = false;
       G.cleared++;
+      if (window.PalaceV10) window.PalaceV10.onWave(G.wave);
       var stg = stageCfg();
       if ((V5.best[V5.stage] || 0) < G.wave) { V5.best[V5.stage] = G.wave; v5saveRun(); }
       var rm = (70 + 28 * G.wave) * stg.gold, re = (90 + 50 * G.wave) * stg.gold;
@@ -10799,6 +10846,12 @@ function tick(dt) {
   if (!G.started) { hudSlow(); return; }
   /* V5: 2배속 — 적 이동·공격·투사체·웨이브 타이머가 같은 dt 를 쓰므로 한 곳에서 곱한다 */
   dt = dt * (V5.speed || 1);
+  /* V10: 히트스톱(전투 시간만 느려짐) + 카메라 흔들림 */
+  if (window.PalaceV10FX) {
+    var v10f = window.PalaceV10FX.sample(dt);
+    if (v10f.hitstop) dt *= v10f.scale;
+    v10ShakeX = v10f.sx; v10ShakeY = v10f.sy; v10ShakeZ = v10f.sz;
+  }
   /* V9: 광장 로비 — 전투(적·유닛·투사체·웨이브)를 얼리고 동상·레이드 연출만 돌린다 */
   if (V9.mode === 'plaza') {
     v9tick(dt);
@@ -10809,6 +10862,7 @@ function tick(dt) {
     if (cutsceneT > 0) { cutsceneT -= dt; if (cutsceneT <= 0) hideCutscene(); }
     if (G.skillCd > 0) G.skillCd -= dt;
     if (G.heroBurstCd > 0) G.heroBurstCd -= dt;
+    v10PetTick(dt);
     updateBars(); hudSlow(); return;
   }
   /* 히트스톱: 치명타·폭발 순간 짧게 얼어붙는다 */
@@ -10907,6 +10961,9 @@ function tick(dt) {
       if (bb) bb.className = '';
     }
   }
+  /* V10: 사방신 동반 + AI 자동사냥 */
+  v10PetTick(dt);
+  v10AiTick(dt);
   hudSlow();
 }
 
@@ -10915,6 +10972,7 @@ var hudAcc = 0;
 function hudSlow() {
   hudAcc += 1;
   if (hudAcc % 4 === 0) hud();
+  if (hudAcc % 16 === 0 && typeof v10HudSync === 'function') v10HudSync();
 }
 
 /* ---------------------------------------------------------- 19. 입력 */
@@ -11034,6 +11092,7 @@ v9renderPlazaHud();
 function setLang(next) {
   if (next !== 'ko' && next !== 'en') return;
   LANG = next;
+  window.PALACE_LANG = LANG;
   var chip = el('bLang');
   if (chip) {
     chip.textContent = (LANG === 'en') ? 'KR' : 'EN';
@@ -12013,7 +12072,9 @@ function v9buyPotions(kind, n) {
   return { ok: true, kind: kind, left: V9.potions[kind], cost: cost };
 }
 function v9playerAttack() {
-  var best = null, bd = 22 * 22;
+  var v10m = window.PalaceV10 ? window.PalaceV10.mods() : null;
+  var reach = v10m ? v10m.rng + 8 : 22;
+  var best = null, bd = reach * reach;
   for (var i = 0; i < ENEMIES.length; i++) {
     var e = ENEMIES[i];
     if (e.dead) continue;
@@ -12023,11 +12084,24 @@ function v9playerAttack() {
   var yaw = player.yaw;
   crescentFx(player.x, player.y + 1.1, player.z, yaw, 8.5, 0xffe0a0, 0);
   v9fxRing(player.x + Math.sin(yaw) * 6, 0.3, player.z + Math.cos(yaw) * 6, 1.2, 3.4, 0xffd66a, 0.45);
+  if (v10m) {
+    var jd = window.PalaceV10.jobDef(window.PalaceV10.state().job);
+    var tr = window.PalaceV10FX ? window.PalaceV10FX.trail(jd.wpn.kind) : null;
+    trailFx(player.x + Math.sin(yaw) * 1.6, player.y + 1.2, player.z + Math.cos(yaw) * 1.6, yaw,
+      tr ? tr.col : 0xffd670, tr ? tr.life : 0.2, tr ? tr.len : 2.4);
+  }
   if (!best) { toast(S('주변에 적이 없습니다', 'No enemy nearby'), ''); return { ok: false, reason: 'none' }; }
   var dmg = (26 + G.rank * 30) * atkBuffMul();
-  damageEnemy(best, dmg);
+  var crit = false;
+  if (v10m) {
+    dmg *= v10m.atkMul * (1 + v10m.lv * 0.004);
+    crit = Math.random() < Math.max(0.03, v10m.crit);
+    if (crit) dmg *= v10m.critDmg;
+  }
+  damageEnemy(best, dmg, crit);
+  if (crit) { critText(best.x, (best.y || 0) + 3.6 * best.scale, best.z, Math.round(dmg) + '!'); }
   burst(best.x, 1.4, best.z, 0xffe0a0, 10, 8);
-  return { ok: true, dmg: Math.round(dmg), target: best.kind };
+  return { ok: true, dmg: Math.round(dmg), target: best.kind, crit: crit };
 }
 function v9hudSync() {
   var pill = document.getElementById('pillWave');
@@ -12128,7 +12202,11 @@ function v9buildCleanHud() {
     '<button class="drBtn" data-a="shoptab" data-v="tower">🗼 ' + S('시련의 탑', 'Trial tower') + '</button>' +
     '<button class="drBtn" data-a="shoptab" data-v="trade">🤝 ' + S('거래소', 'Exchange') + '</button>' +
     '<button class="drBtn" data-a="shoptab" data-v="weekly">🎴 ' + S('한정 소환', 'Limited summon') + '</button>' +
-    '<button class="drBtn" data-a="mapbig">🗺 ' + S('지도 크게 보기', 'Big map') + '</button>';
+    '<button class="drBtn" data-a="mapbig">🗺 ' + S('지도 크게 보기', 'Big map') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="jobs">🥋 ' + S('직업·성장', 'Jobs & growth') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="strong">⚒ ' + S('강화·보석', 'Enhance & gems') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="pets">🐲 ' + S('사방신 펫', 'Guardian pets') + '</button>' +
+    '<button class="drBtn" data-a="shoptab" data-v="zones">🗺 ' + S('테마 사냥터', 'Hunting grounds') + '</button>';
   body.appendChild(quick);
   var syn = document.getElementById('synRow');
   if (syn) {
@@ -12154,6 +12232,311 @@ function refreshDeckHeroRows() { if (modalOpen) openModal(shopPanel(shopTab)); }
 
 /* 확정 HUD 는 모든 정의가 끝난 뒤 한 번만 세운다 */
 v9buildCleanHud();
+
+/* =========================================================================
+   V10 · 거상 RPG 확장 — 5직업 · Lv.200 · 50성 강화 · 4색 보석 · 사방신 펫 ·
+   30일 출석 · Lv.50 패스 · 옥패 패키지 · 경험치 버프 · AI 자동사냥 · 오프라인 사냥
+   표·규칙·화면은 js/v10-data.js · v10-core.js · v10-ui.js · v10-fx.js 가 맡고,
+   이 블록은 그것들을 3D 세계(G·player·ENEMIES·아바타)에 이어 붙인다.
+   ========================================================================= */
+var V10C = window.PalaceV10, V10UI = window.PalaceV10UI, V10FX = window.PalaceV10FX;
+var v10ZoneTint = null, v10ZoneNow = '';
+var v10PetMesh = null, v10PetNow = '';
+var v10JobWeapon = null, v10JobWeaponId = '';
+var v10AiT = 1.4, v10SkillCd = 0, v10OfflineShown = false;
+var v10ShakeX = 0, v10ShakeY = 0, v10ShakeZ = 0;
+
+/* 장비 목록 (보유·장착·등급 이름까지) — V10 강화 패널이 쓴다 */
+function v10GearList() {
+  var out = [];
+  for (var i = 0; i < GEAR.length; i++) {
+    var it = GEAR[i], rar = GEAR_RARITY[it.rarity] || GEAR_RARITY.common;
+    out.push({ id: it.id, slot: it.slot, rarityKey: it.rarity, rarity: S(rar.ko, rar.en), col: rar.col,
+      ic: it.ic, name: pick(it.nm), owned: gearOwned(it.id), equipped: V6.eq[it.slot] === it.id, st: it.st });
+  }
+  return out;
+}
+window.PALACE_GEAR_LIST = v10GearList;
+
+function v10HudSync() { if (V10UI) { try { V10UI.hudSync(); } catch (e) {} } }
+function v10Refresh() {
+  if (modalOpen && (V10UI && V10UI.isTab(shopTab))) { try { openModal(shopPanel(shopTab)); } catch (e) {} }
+  v10HudSync();
+}
+function v10Banner(title, sub, cls, hold) { bigBanner(title, sub, cls || 'gold', hold || 2.8); }
+
+/* ---------------------------------------------------- 직업별 3D 무기 */
+function v10BuildJobWeapon(job) {
+  var g = new THREE.Group();
+  var col = job.wpn.col, glow = job.wpn.glow, kind = job.wpn.kind;
+  if (kind === 'bow') {
+    var arc = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.04, 6, 16, Math.PI * 1.02),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.5, emissive: glow, emissiveIntensity: 0.35 }));
+    arc.rotation.z = -Math.PI * 0.5;
+    arc.position.set(0, 0.2, 0);
+    g.add(arc);
+    g.add(gearCube(0.015, 1.0, 0.015, 0.26, 0.2, 0, 0xf6fbff, { metal: 0.1, rough: 0.8 }));
+  } else if (kind === 'staff') {
+    g.add(gearCube(0.05, 1.5, 0.05, 0, 0.6, 0, 0x4a3a6a, { metal: 0.3, rough: 0.6 }));
+    var orb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10),
+      new THREE.MeshStandardMaterial({ color: col, emissive: glow, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0.2 }));
+    orb.position.set(0, 1.42, 0);
+    g.add(orb);
+    g.add(gearGlow(new THREE.SphereGeometry(0.28, 10, 8), glow, 0.42, 0, 1.42, 0));
+  } else if (kind === 'spear') {
+    g.add(gearCube(0.05, 2.1, 0.05, 0, 0.8, 0, 0x39485c, { metal: 0.45 }));
+    var tip = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.46, 8),
+      new THREE.MeshStandardMaterial({ color: col, roughness: 0.2, metalness: 0.8, emissive: glow, emissiveIntensity: 1.0 }));
+    tip.position.set(0, 1.98, 0);
+    g.add(tip);
+  } else if (kind === 'dagger') {
+    g.add(gearCube(0.05, 0.2, 0.05, 0, 0.02, 0, 0x2a2230, { metal: 0.2 }));
+    g.add(gearCube(0.07, 0.52, 0.03, 0, 0.4, 0, col, { metal: 0.9, rough: 0.2, emissive: glow, emissiveIntensity: 0.9 }));
+    g.rotation.z = -0.2;
+  } else {
+    g.add(gearCube(0.06, 0.26, 0.07, 0, 0.04, 0, 0x3a2a18, { metal: 0.2 }));
+    g.add(gearCube(0.26, 0.05, 0.09, 0, 0.19, 0, 0xd9a63c, { metal: 0.75 }));
+    g.add(gearCube(0.1, 1.0, 0.04, 0, 0.74, 0, col, { metal: 0.9, rough: 0.24, emissive: glow, emissiveIntensity: 0.5 }));
+    g.rotation.z = -0.16;
+  }
+  g.position.set(0.05, -0.44, 0.1);
+  return g;
+}
+function v10ApplyJobVisual(silent) {
+  if (!V10C || typeof avatar === 'undefined' || !avatar || !avatar.userData) return null;
+  var job = V10C.jobDef(V10C.state().job);
+  if (v10JobWeaponId !== job.id) {
+    if (v10JobWeapon && v10JobWeapon.parent) v10JobWeapon.parent.remove(v10JobWeapon);
+    v10JobWeapon = v10BuildJobWeapon(job);
+    v10JobWeaponId = job.id;
+  }
+  /* 장비 무기를 들었을 때는 직업 무기를 등에 메고 다닌다 (직업 구분은 그대로 보인다) */
+  var gearWpn = !!V6.eq.weapon;
+  var parent = gearWpn ? avatar : (avatar.userData.armR || avatar);
+  if (v10JobWeapon.parent !== parent) parent.add(v10JobWeapon);
+  if (gearWpn) {
+    v10JobWeapon.position.set(-0.02, 0.15, -0.26);
+    v10JobWeapon.rotation.set(0.42, 0, -0.55);
+    v10JobWeapon.scale.setScalar(0.85);
+  } else {
+    v10JobWeapon.position.set(0.05, -0.44, 0.1);
+    v10JobWeapon.rotation.set(0, 0, 0);
+    v10JobWeapon.scale.setScalar(1);
+  }
+  v10JobWeapon.visible = true;
+  if (!silent) {
+    applyRankLook();
+    v10HudSync();
+  }
+  return { job: job.id, mesh: !!v10JobWeapon, visible: v10JobWeapon.visible, sheathed: gearWpn };
+}
+
+/* ---------------------------------------------------- 테마 사냥터(조명·안개) */
+function v10ApplyZone(id, silent) {
+  if (!V10C) return null;
+  var z = null;
+  for (var i = 0; i < V10C.zones().length; i++) if (V10C.zones()[i].id === id) z = V10C.zones()[i];
+  if (!z) return null;
+  v10ZoneNow = id;
+  v10ZoneTint = new THREE.Color(z.tint);
+  setLight(z.light);
+  /* 구역 표식: 발밑에 테마 색 고리 */
+  pulseFx(player.x, player.y + 0.2, player.z, 14, parseInt(String(z.tint).replace('#', '0x'), 16), 0);
+  if (!silent) {
+    bigBanner(S(z.ko, z.en), S('테마 사냥터 · 경험치 x' + z.xpMul, 'Themed ground · EXP x' + z.xpMul), 'zone', 2.6);
+  }
+  v10HudSync();
+  return { zone: id, light: z.light, tint: z.tint };
+}
+
+/* ---------------------------------------------------- 사방신 펫 동반 */
+function v10BuildPet(p) {
+  var g = new THREE.Group();
+  var glowCol = parseInt(String(p.col).replace('#', '0x'), 16);
+  var body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 12),
+    new THREE.MeshStandardMaterial({ color: glowCol, emissive: glowCol, emissiveIntensity: 1.15, roughness: 0.3, metalness: 0.35 }));
+  body.scale.set(1.25, 0.95, 1.25);
+  g.add(body);
+  var halo = gearGlow(new THREE.TorusGeometry(0.95, 0.06, 6, 20), glowCol, 0.65, 0, 0, 0);
+  halo.rotation.x = Math.PI / 2;
+  g.add(halo);
+  for (var i = 0; i < 3; i++) {
+    var sp = gearGlow(new THREE.SphereGeometry(0.14, 8, 6), glowCol, 0.5, Math.cos(i * 2.1) * 0.8, 0.2 + i * 0.12, Math.sin(i * 2.1) * 0.8);
+    g.add(sp);
+  }
+  g.scale.setScalar(0.62);
+  return g;
+}
+function v10ApplyPet(silent) {
+  if (!V10C) return null;
+  var id = V10C.state().pet, p = null;
+  for (var i = 0; i < V10C.pets().length; i++) if (V10C.pets()[i].id === id) p = V10C.pets()[i];
+  if (!p) return null;
+  if (v10PetNow !== id) {
+    if (v10PetMesh && v10PetMesh.parent) v10PetMesh.parent.remove(v10PetMesh);
+    var def = null;
+    for (var k = 0; k < PALACE_V10_DATA.PETS.length; k++) if (PALACE_V10_DATA.PETS[k].id === id) def = PALACE_V10_DATA.PETS[k];
+    v10PetMesh = v10BuildPet(def || { col: '#4fd8ff' });
+    v10PetMesh.scale.setScalar(0.62 * (p.scale || 1));
+    world.add(v10PetMesh);
+    v10PetNow = id;
+  }
+  if (!silent) pulseFx(player.x, player.y + 1.2, player.z, 8, parseInt(String(p.col).replace('#', '0x'), 16), 0);
+  v10HudSync();
+  return { pet: id, mesh: !!v10PetMesh };
+}
+function v10PetTick(dt) {
+  if (v10PetMesh) {
+    var a = sjTick * 0.9;
+    var px = player.x + Math.cos(a) * 2.6, pz = player.z + Math.sin(a) * 2.6;
+    v10PetMesh.position.set(px, player.y + 1.9 + Math.sin(sjTick * 2.2) * 0.22, pz);
+    v10PetMesh.rotation.y = -a + Math.PI / 2;
+  }
+}
+
+/* ---------------------------------------------------- 직업 스킬 발동 */
+function v10SkillCast(node, quiet) {
+  if (!V10C || !node) return 0;
+  var lv = 1, list = V10C.skills();
+  for (var i = 0; i < list.length; i++) if (list[i].id === node.id) lv = list[i].lv || 1;
+  var m = V10C.mods();
+  var base = (node.eff.dmg || 180) * (1 + (lv - 1) * 0.2) * m.atkMul * (1 + G.rank * 0.12) * atkBuffMul();
+  var max = node.eff.targets || 5;
+  var cand = [];
+  for (var k = 0; k < ENEMIES.length; k++) {
+    var e = ENEMIES[k];
+    if (e.dead) continue;
+    var d = Math.hypot(e.x - player.x, e.z - player.z);
+    if (d < 50) cand.push({ e: e, d: d });
+  }
+  cand.sort(function (a, b) { return a.d - b.d; });
+  var hits = 0, kind = node.eff.kind || 'nova';
+  for (var j = 0; j < cand.length && j < max; j++) {
+    var t = cand[j].e, crit = Math.random() < Math.max(0.04, m.crit);
+    damageEnemy(t, base * (crit ? m.critDmg : 1), crit);
+    hits++;
+  }
+  var col = { cleave: 0xffd670, whirl: 0xffb060, charge: 0xff8a4a, storm: 0xffe066,
+    pierce: 0x8bffc0, rain: 0x9fffd0, snipe: 0xd6ffef, nova: 0xc9a6ff, chain: 0x9a6bff,
+    pillar: 0xff7a48, stab: 0xff6ad5, flurry: 0xff9ae8 }[kind] || 0xffd670;
+  impactFx(player.x, player.z, 16, col, 0.42);
+  pulseFx(player.x, player.y + 0.3, player.z, 13, col, 0);
+  if (kind === 'storm' || kind === 'rain') {
+    for (var s = 0; s < 6; s++) {
+      var ang = s * Math.PI / 3;
+      trailFx(player.x + Math.cos(ang) * 10, player.y + 8, player.z + Math.sin(ang) * 10, ang, col, 0.5, 6);
+    }
+  } else {
+    crescentFx(player.x, player.y + 1.2, player.z, camYaw, 20, col, 0);
+  }
+  burst(player.x, player.y + 1.8, player.z, col, 26, 10);
+  if (V10FX) V10FX.kick('skill');
+  SFX.skill();
+  if (!quiet && hits) toast(S(node.nm.ko + '! ' + hits + '기 타격', node.nm.en + '! ' + hits + ' hit'), 'gold');
+  return hits;
+}
+
+/* ---------------------------------------------------- AI 자동사냥 */
+function v10AiTick(dt) {
+  if (!V10C) return null;
+  var ai = V10C.ai();
+  if (!ai.autoHunt) return null;
+  if (v10SkillCd > 0) v10SkillCd -= dt;
+  v10AiT -= dt;
+  if (v10AiT > 0) return null;
+  v10AiT = 0.6;
+  var alive = 0;
+  for (var i = 0; i < ENEMIES.length; i++) if (!ENEMIES[i].dead) { alive++; break; }
+  if (!alive) {
+    if (!G.waveOn && G.wave < 60 && G.throneHp > 0) { startWave(); return { acted: 'wave' }; }
+    return { acted: 'idle' };
+  }
+  var atk = v9playerAttack();
+  var acts = V10C.activeSkill();
+  if (acts.length && v10SkillCd <= 0) {
+    var node = acts[Math.floor(Math.random() * acts.length)];
+    v10SkillCast(node, true);
+    v10SkillCd = 4.5;
+  }
+  return { acted: 'fight', dmg: atk && atk.dmg };
+}
+
+/* ---------------------------------------------------- 오프라인 사냥 */
+function v10OfflineCheck(force) {
+  if (!V10C) return null;
+  var r = V10C.offline();
+  if (!r.ok && !force) return null;
+  if (v10OfflineShown && !force) return r;
+  v10OfflineShown = true;
+  if (r.ok) V10UI.offlineModal();
+  return r;
+}
+
+/* ---------------------------------------------------- 초기화 (모듈 ↔ 게임) */
+function v10Init() {
+  if (!V10C || !V10UI) return null;
+  var bridge = {
+    S: function (ko, en) { return S(ko, en); },
+    toast: function (msg, cls) { toast(msg, cls); },
+    banner: v10Banner,
+    gold: function () { return G.money; },
+    addGold: function (n) { if (n) addMoney(n, true); },
+    jade: function () { return G.jade; },
+    addJade: function (n) { G.jade = Math.max(0, Math.round(G.jade + n)); },
+    gearList: v10GearList,
+    damage: function (dmg, radius) {
+      var hit = 0;
+      for (var i = 0; i < ENEMIES.length; i++) {
+        var e = ENEMIES[i];
+        if (e.dead) continue;
+        if (radius && Math.hypot(e.x - player.x, e.z - player.z) > radius) continue;
+        damageEnemy(e, dmg); hit++;
+      }
+      return hit;
+    },
+    onLevel: function (lv) {
+      burst(player.x, player.y + 1.6, player.z, 0xffe066, 40, 12);
+      pulseFx(player.x, player.y + 0.3, player.z, 18, 0xffd670, 0);
+      SFX.fanfare();
+      applyRankLook();
+    },
+    onJob: function (id) { v10ApplyJobVisual(); },
+    onZone: function (id) { v10ApplyZone(id); },
+    onPet: function (id) { v10ApplyPet(); },
+    onGemDrop: function (type, grade) {
+      var t = PALACE_V10_DATA.GEM_TYPE_BY_ID[type];
+      if (t) toast('💎 ' + pick(t.nm) + ' ' + grade + S('등급 획득', ' grade found'), 'gold');
+    },
+    onEnhance: function (id, stars, success) { if (success && stars >= 10 && stars % 5 === 0) burst(player.x, player.y + 1.4, player.z, 0xffd670, 22, 8); },
+    invalidate: function () { v10Refresh(); },
+    now: function () { return Date.now(); }
+  };
+  V10C.init(bridge);
+  V10UI.init(V10C, { S: function (ko, en) { return S(ko, en); }, openModal: openModal, closeModal: closeModal,
+    refresh: v10Refresh, toast: function (m, c) { toast(m, c); }, banner: v10Banner, gearList: v10GearList });
+  var st = V10C.state();
+  v10ApplyJobVisual(true);
+  v10ApplyZone(st.zone, true);
+  v10ApplyPet(true);
+  v10HudSync();
+  /* 마지막 접속 시각을 15초마다 갱신 → 오프라인 사냥 보상 기준 */
+  setInterval(function () {
+    if (G.started && V10C && !V10C.state().manualSeen) V10C.markLogout();
+  }, 15000);
+  setTimeout(function () { v10OfflineCheck(); }, 3200);
+  /* 첫 입궁에는 직업 선택 안내 (한 번만) */
+  try {
+    if (!localStorage.getItem('palace_v10_job_picked')) {
+      setTimeout(function () {
+        if (modalOpen || V9.mode !== 'battle') return;
+        V10UI.jobPickModal();
+        try { localStorage.setItem('palace_v10_job_picked', '1'); } catch (e) {}
+      }, 1200);
+    }
+  } catch (e) {}
+  return { version: V10C.version(), hud: !!document.getElementById('v10hud') };
+}
+v10Init();
 
 window.GAME = {
   tick: tick,
@@ -12627,7 +13010,102 @@ window.GAME = {
       hp: box('#bottomCenter .bcHp'), mp: box('#bottomCenter .bcMp'),
       vw: window.innerWidth, vh: window.innerHeight };
   },
-  guide: function () { return G.guideStep; }
+  guide: function () { return G.guideStep; },
+  /* ---- V10: 5직업 · Lv.200 · 50성 · 보석 · 사방신 · 출석 · 버프 · AI ---- */
+  v10: {
+    version: function () { return V10C ? V10C.version() : null; },
+    state: function () { return V10C.levelInfo(); },
+    hud: function () { return V10C.hud(); },
+    jobs: function () { return V10C.jobs(); },
+    job: function (id) { return id ? V10C.setJob(id) : V10C.jobs(); },
+    pickJob: function () { V10UI.jobPickModal(); return { cards: document.querySelectorAll('#modal .v10job .card').length }; },
+    addXp: function (n) { return V10C.addXp(n); },
+    skills: function () { return V10C.skills(); },
+    learn: function (id) { return V10C.learn(id); },
+    resetSkills: function () { return V10C.resetSkills(); },
+    zones: function () { return V10C.zones(); },
+    setZone: function (id) { return V10C.setZone(id); },
+    zone: function () { return V10C.zone(); },
+    zoneVisual: function () {
+      return { zone: v10ZoneNow, light: current.name,
+        tint: v10ZoneTint ? '#' + v10ZoneTint.getHexString() : null,
+        fog: '#' + scene.fog.color.getHexString(), pool: V10C.zonePool() };
+    },
+    mods: function () { return V10C.mods(); },
+    enhance: function (id, protect) { return V10C.enhance(id, { protect: !!protect }); },
+    stars: function (id) { return V10C.stars(id); },
+    enhanceCost: function (id) { return V10C.enhanceCost(id); },
+    chance: function (st) { return V10C.chanceFor(st); },
+    gear: v10GearList,
+    gems: function () { return V10C.gems(); },
+    sockets: function (id) { return V10C.socketsOf(id); },
+    socket: function (id, t, g) { return V10C.socketGem(id, t, g); },
+    unsocket: function (id, i) { return V10C.unsocket(id, i); },
+    synth: function (t, g) { return V10C.synthGem(t, g); },
+    gemGive: function (t, g, n) { return V10C.giveGem(t, g, n || 1); },
+    pets: function () { return V10C.pets(); },
+    pet: function (id) { return id ? V10C.setPet(id) : V10C.pets(); },
+    petUp: function (id) { return V10C.upgradePet(id); },
+    petVisual: function () {
+      return { pet: v10PetNow, attached: !!(v10PetMesh && v10PetMesh.parent),
+        y: v10PetMesh ? Math.round(v10PetMesh.position.y * 10) / 10 : null,
+        parts: v10PetMesh ? v10PetMesh.children.length : 0 };
+    },
+    cape: function () { return V10C.cape(); },
+    capeUp: function () { return V10C.upgradeCape(); },
+    attendance: function () { return V10C.attendance(); },
+    claimAttendance: function () { return V10C.claimAttendance(); },
+    packages: function () { return V10C.packages(); },
+    buyPackage: function (id) { return V10C.buyPackage(id); },
+    buffs: function () { return V10C.buffs(); },
+    buyBuff: function (id) { return V10C.buyBuff(id); },
+    setBuff: function (kind, ms) { return V10C.setBuff(kind, ms); },
+    ai: function () { return V10C.ai(); },
+    buyAi: function (id) { return V10C.buyAi(id); },
+    autoHunt: function (on) { return V10C.autoHunt(on); },
+    aiTick: function () { return v10AiTick(9); },
+    clearBoard: function () { G.waveOn = false; G.spawnQ = []; G.wave = 0; G.cd = 0; G.riftWave = 0; return { wave: G.wave, waveOn: G.waveOn, enemies: ENEMIES.length }; },
+    offline: function () { return V10C.offline(); },
+    logoutAt: function (msAgo) { V10C.markLogout(Date.now() - Math.max(0, msAgo || 0), true); v10OfflineShown = false; return V10C.offline(); },
+    offlineModal: function () { var r = v10OfflineCheck(true); return { offline: r, modal: !!document.getElementById('modal'), text: (document.getElementById('modal') || {}).innerText || '' }; },
+    offlineClaim: function () { return V10C.collectOffline(); },
+    quests: function () { return V10C.quests(); },
+    claimQuest: function (id) { return V10C.claimQuest(id); },
+    questAdd: function (kind, n) { V10C.questAdd(kind, n || 1); return V10C.quests(); },
+    lv50: function () { return V10C.lv50pass(); },
+    claimPass: function (lv) { return V10C.claimPass(lv); },
+    panel: function (tab) {
+      openModal(shopPanel(tab));
+      return { tab: shopTab, tabs: document.querySelectorAll('#modal .stab10').length,
+        bytes: (document.getElementById('modal') || {}).innerHTML.length };
+    },
+    hudEl: function () {
+      var c = document.getElementById('v10hud');
+      if (!c) return { built: false };
+      var r = c.getBoundingClientRect();
+      return { built: true, text: c.innerText.replace(/\n/g, ' '), x: Math.round(r.x), y: Math.round(r.y),
+        w: Math.round(r.width), badges: c.querySelectorAll('.v10bdg').length };
+    },
+    fx: function () { return V10FX ? V10FX.info() : null; },
+    kick: function (k) { return V10FX ? V10FX.kick(k) : null; },
+    skillCast: function (i) { var a = V10C.activeSkill(); return v10SkillCast(a[i || 0], true); },
+    weapons: function () {
+      var n = 0;
+      if (v10JobWeapon) v10JobWeapon.traverse(function (o) { if (o.isMesh) n++; });
+      return { job: v10JobWeaponId, visible: !!(v10JobWeapon && v10JobWeapon.visible), meshes: n,
+        attached: !!(v10JobWeapon && v10JobWeapon.parent),
+        sheathed: !!(v10JobWeapon && v10JobWeapon.parent === avatar) };
+    },
+    setGold: function (n) { G.money = Math.max(0, n); return Math.round(G.money); },
+    killOne: function (kind) {
+      var e = spawnEnemy(kind || 'zombie', 0);
+      if (!e) return null;
+      var before = V10C.levelInfo();
+      damageEnemy(e, 1e9);
+      var after = V10C.levelInfo();
+      return { xp: after.total - before.total, lv: after.lv, up: after.lv > before.lv };
+    }
+  }
 };
 })();
 </script>

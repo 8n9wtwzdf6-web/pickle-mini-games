@@ -1194,6 +1194,133 @@ check("v8.phraseHangul", koLeft == 0, tostring(koLeft))
 return res
 """
 
+V10_TEST = r"""
+local Shared = require("Shared")
+local Core = require("Core")
+local V10 = Shared.V10
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+check("v10.version", Shared.V10_VERSION == "10.0" and V10.version() == "10.0", tostring(Shared.V10_VERSION))
+check("v10.jobs5", #V10.JOBS == 5 and V10.JOB_BY_ID.warrior ~= nil and V10.JOB_BY_ID.lancer ~= nil,
+  tostring(#V10.JOBS))
+local atkSet = {}
+for _, j in ipairs(V10.JOBS) do
+  atkSet[tostring(j.atk) .. "/" .. tostring(j.crit) .. "/" .. tostring(j.rng)] = true
+  check("v10.weapon." .. j.id, type(j.weapon) == "string" and #j.weapon > 0, j.weapon)
+end
+check("v10.jobsDistinct", (function() local n = 0 for _ in pairs(atkSet) do n = n + 1 end return n end)() == 5, "")
+
+-- 스킬 트리
+local nodes = V10.SKILL_TREES.warrior
+check("v10.treeNodes", #nodes >= 6, tostring(#nodes))
+local hasActive, hasPassive = false, false
+for _, n in ipairs(nodes) do
+  if n.kind == "active" then hasActive = true end
+  if n.kind == "passive" then hasPassive = true end
+end
+check("v10.treeKinds", hasActive and hasPassive, "")
+
+-- 경험치 곡선
+check("v10.xpNeed1", V10.xpNeed(1) >= 50 and V10.xpNeed(1) <= 60, tostring(V10.xpNeed(1)))
+check("v10.xpMonotonic", V10.xpNeed(50) > V10.xpNeed(10) and V10.xpNeed(199) > V10.xpNeed(100), tostring(V10.xpNeed(199)))
+check("v10.levelFromXp", V10.levelFromXp(0) == 1 and V10.levelFromXp(V10.CUM[10]) == 10, tostring(V10.levelFromXp(V10.CUM[10])))
+check("v10.levelCap", V10.levelFromXp(999999999) == 200 and V10.xpNeed(200) == 0, tostring(V10.levelFromXp(999999999)))
+
+-- 강화
+check("v10.enhanceChance", V10.enhanceChance(0) > V10.enhanceChance(20) and V10.enhanceChance(20) > V10.enhanceChance(45),
+  tostring(V10.enhanceChance(0)) .. "/" .. tostring(V10.enhanceChance(45)))
+check("v10.enhanceCost", V10.enhanceCost(10) > V10.enhanceCost(0) and V10.enhanceCost(49) > V10.enhanceCost(20),
+  tostring(V10.enhanceCost(49)))
+check("v10.star50", V10.starBonus(50).tier == 5 and V10.starBonus(50).atkPct >= 125 and V10.starBonus(50).critAdd == 10, "")
+
+-- 보석
+check("v10.gems4", #V10.GEM_TYPES == 4 and V10.GEM_BY_ID.ruby and V10.GEM_BY_ID.diamond, "")
+check("v10.gemValue", V10.gemValue("ruby", 2).atkPct == 8 and V10.gemValue("diamond", 5).hpPct == 35,
+  tostring(V10.gemValue("ruby", 2).atkPct))
+check("v10.synth", V10.gemSynth(3) and not V10.gemSynth(2), "")
+
+-- 펫 · 망토
+check("v10.pets4", #V10.PETS == 4 and V10.PET_BY_ID.zhuque.lvReq == 60, "")
+check("v10.petAura", V10.petAura("qinglong", 1).atkPct == 8 and V10.petAura("qinglong", 20).atkPct > 19,
+  tostring(V10.petAura("qinglong", 20).atkPct))
+check("v10.capeTier", V10.capeTier(1).lv == 1 and V10.capeTier(10).lv == 10, V10.capeTier(10).en)
+
+-- 경험치 버프 중첩 (+50 상한)
+local now = 1000000000
+check("v10.buffNone", V10.buffPct({}, now) == 0, "")
+check("v10.buffCard", V10.buffPct({ cardUntil = now + 60 }, now) == 20, "")
+check("v10.buffStack", V10.buffPct({ cardUntil = now + 60, hotUntil = now + 60 }, now) == 50, "")
+check("v10.buffExpired", V10.buffPct({ cardUntil = now - 1, hotUntil = now + 60 }, now) == 30, "")
+
+-- 오프라인
+local noPass = V10.offlineReward({ lastLogoutAt = now - 7200, aipass = false, lv = 50, zone = "z2" }, now)
+check("v10.offlineNeedsPass", noPass.ok == false and noPass.reason == "pass", tostring(noPass.reason))
+local off = V10.offlineReward({ lastLogoutAt = now - 3 * 3600, aipass = true, lv = 50, zone = "z2" }, now)
+check("v10.offlineReward", off.ok == true and off.hours == 3 and off.xp > 0 and off.gold > 0 and off.gems >= 1,
+  tostring(off.xp) .. "/" .. tostring(off.gold))
+local capped = V10.offlineReward({ lastLogoutAt = now - 30 * 3600, aipass = true, lv = 50, zone = "z2" }, now)
+check("v10.offlineCap", capped.ok == true and capped.hours == 12, tostring(capped.hours))
+
+-- 보정치
+local mods0 = V10.mods({ job = "warrior", lv = 1 })
+check("v10.modsBase", mods0.job == "warrior" and mods0.atkMul > 1.17 and mods0.hpMul > 1.27,
+  tostring(mods0.atkMul))
+local mods1 = V10.mods({ job = "warrior", lv = 50, skillLv = { w_rage = 5 }, cape = 3 })
+check("v10.modsSkill", mods1.atkMul > mods0.atkMul + 0.2, tostring(mods1.atkMul))
+local mods2 = V10.mods({ job = "mage", lv = 120, pet = "zhuque", pets = { zhuque = 10 },
+  sockets = { iron_sword = { { t = "ruby", g = 5 } } } })
+check("v10.modsPetGem", mods2.atkMul > 1.24 and mods2.parts.atkPct >= 40, tostring(mods2.parts.atkPct))
+
+-- 사냥터 몬스터 풀
+local sawSplit, sawCaster = false, false
+local rng = Random.new(7)
+for i = 1, 60 do
+  local batches = Shared.waveQueue(8, rng, "z2")
+  for _, batch in ipairs(batches) do
+    for _, it in ipairs(batch) do
+      if it.kind == "split" then sawSplit = true end
+      if it.kind == "caster" then sawCaster = true end
+      if not Shared.ENEMIES[it.kind] then check("v10.poolKindValid", false, it.kind) end
+    end
+  end
+end
+check("v10.zonePool", sawSplit and sawCaster, tostring(sawSplit) .. "/" .. tostring(sawCaster))
+
+-- 저장 · 복원
+local pd = Core.newData()
+pd.v10 = V10.newState()
+pd.v10.job = "mage"
+pd.v10.xp = V10.CUM[42]
+pd.v10.enhance = { iron_sword = 37 }
+pd.v10.own = { aihunt = true, aipass = true }
+pd.v10.gems = { ruby = { [2] = 4 } }
+local snap = Core.buildSave(pd, {})
+check("v10.saveFields", snap.v10 ~= nil and snap.v10Version == 10 and snap.v10.job == "mage", tostring(snap.v10Version))
+local back = Core.newData()
+Core.applySave(back, snap)
+check("v10.restore", back.v10 and back.v10.job == "mage" and back.v10.enhance.iron_sword == 37 and
+  back.v10.own.aipass == true and back.v10.gems.ruby[2] == 4,
+  back.v10 and tostring(back.v10.job) or "nil")
+check("v10.restoreLevel", V10.levelFromXp(back.v10.xp) == 42, tostring(V10.levelFromXp(back.v10.xp)))
+
+-- 12_V10Progression 이 붙인 훅
+check("v10.killHook", Core.progress.v10Kill ~= nil and Core.progress.v10Wave ~= nil, "")
+local pd2 = Core.newData()
+pd2.money = 100000
+local before = V10.levelFromXp(pd2.v10 and pd2.v10.xp or 0)
+local r = Core.progress.v10Kill and Core.progress.v10Kill(pd2, { t = { exp = 12 } }) or nil
+check("v10.killXp", r ~= nil and r.xp > 0 and pd2.v10 and pd2.v10.xp > 0, r and tostring(r.xp) or "nil")
+local wavesBefore = pd2.v10 and pd2.v10.quests.waves or 0
+Core.progress.v10Wave(pd2, 3)
+check("v10.waveQuest", (pd2.v10.quests.waves or 0) == wavesBefore + 1, tostring(pd2.v10.quests.waves))
+
+-- 문구
+check("v10.jobName", V10.jobName("archer", "en") == "Archer" and V10.jobName("archer", "ko") == "신궁", "")
+check("v10.zoneName", V10.zoneName("z5", "en") == "Dark Demon Palace", V10.zoneName("z5", "en"))
+return res
+"""
+
 CORE_TEST = r"""
 local Core = require("Core")
 local Shared = require("Shared")
@@ -1297,6 +1424,19 @@ def main():
         print("FAIL 11_WorldBossRaid does not load:", exc)
         return 1
 
+    # 12: V10 성장 (직업 · Lv.200 · 강화 · 보석 · 사방신 · 출석 · 버프 · AI)
+    v10_src = open(os.path.join(ROOT, "ServerScriptService/12_V10Progression.server.lua"), encoding="utf-8").read()
+    v10_body = v10_src.replace(
+        'local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))',
+        'local Shared = require("Shared")').replace(
+        'local Core = require(script.Parent:WaitForChild("PalaceCore"))',
+        'local Core = require("Core")')
+    try:
+        lua.execute("(function()\n" + v10_body + "\nend)();")
+    except LuaError as exc:
+        print("FAIL 12_V10Progression does not load:", exc)
+        return 1
+
     # 10: V7 결투장 (전투력 · 상대 · 서버 대결 · 보상)
     arena_src = open(os.path.join(ROOT, "ServerScriptService/10_PvPArena.server.lua"), encoding="utf-8").read()
     arena_body = arena_src.replace(
@@ -1316,6 +1456,7 @@ def main():
     v6res = lua.execute(V6_TEST)
     v7res = lua.execute(V7_TEST)
     extra = lua.execute(CORE_TEST)
+    v10res = lua.execute(V10_TEST)
     i18n = lua.execute(I18N_TEST)
     monetize = lua.execute(MONETIZE_TEST)
     results = lua.execute(MERGE_TEST)
@@ -1324,7 +1465,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, progress, v6res, v7res, v8res, v9res, extra, monetize, results):
+    for block in (i18n, progress, v6res, v7res, v8res, v9res, v10res, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

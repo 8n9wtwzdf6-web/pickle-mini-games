@@ -1,4 +1,36 @@
-# 🏯 궁궐 신분상승 디펜스 — Roblox V9
+# 🏯 궁궐 신분상승 디펜스 — Roblox V10
+
+V9(광장 로비·월드 보스·황금 동상·환생·100층 탑·주간 한정·거래소·기간제 이용권·위인 전직) 위에
+**V10 거상 RPG 확장**을 얹었다. `PalaceShared.V10_VERSION = "10.0"` · 스크립트 13개.
+
+## V10에 추가된 것
+| 영역 | 내용 | 파일 |
+|---|---|---|
+| 5직업 | 무사·신궁·도사·암살자·창기병 — 기본 능력치(ATK/HP/SPD/CRIT/RNG)·무기·스킬 트리 분리, 언제든 전환 | `12_V10Progression` · `04_PalaceClientHUD` |
+| Lv.1~200 | 처치 경험치 = 적 EXP × 5 × 사냥터 배율 × (1+버프). 2포인트/레벨 · **Lv.50 신규 패스** 5단계 보상 | `PalaceShared.V10` · `12_V10Progression` |
+| 테마 사냥터 5종 | 초보 연병장(1~30)·남산 도깨비 숲(31~70)·한강 왜구 선착장(71~110)·백두산 설원 요새(111~150)·암흑 마계 궁궐(151~200). 경험치·금전·보석 배율 + 조명/틴트 + `waveQueue(n, rng, zoneId)` 몬스터 풀 | `PalaceShared.waveQueue` · `02_EconomyAndDefense` |
+| 1~50성 강화 | 별당 공격력 +2.5% · 50성에서 치명타 +10%. **실패해도 별 유지**, 옥패 20 보호 강화는 성공률 +25% | `12_V10Progression` |
+| 4색 보석 | 루비(공격)·사파이어(치명·마나)·에메랄드(속도·사거리)·다이아(체력·방어), 장비당 홈 **2칸**, **3개 합성 → 상위 등급** | `12_V10Progression` |
+| 사방신 펫 4종 | 청룡(Lv.1)·백호(Lv.30)·주작(Lv.60)·현무(Lv.100) — 동행 + 오라(레벨당 8% 성장) + 망토 10단계 | `12_V10Progression` |
+| 30일 출석부 | 7·14·21·28·30일 마일스톤 · 하루 1회 | `Shared.V10.ATTENDANCE` |
+| 옥패 5종 패키지 | 10/100/200/500/1000 (+보너스) — **Developer Product** `productId` 자리표시자 0, Studio 테스트에서는 즉시 지급 | `12_V10Progression` |
+| 경험치 버프 중첩 | 카드(+20%) + 열혈권(+30%) = **+50% 상한**, 만료 시각 저장 | `Shared.V10.buffPct` |
+| AI 자동사냥 · 무한패스 | 자동사냥권(영구)은 서버가 빈 웨이브를 이어서 시작, 무한패스권은 **오프라인 최대 12시간** 사냥 보상 (접속 시 알림 → 받기) | `12_V10Progression` |
+| 자동 일일 퀘스트 | 처치 30 · 강화 1 · 웨이브 3 완료 → 금전·옥패, 날짜 바뀌면 초기화 | `12_V10Progression` |
+| 타격감 | 히트스톱은 기존 카메라 셰이크에 얹고, **BloomEffect + ColorCorrectionEffect** 로 스킬·치명타 순간 플래시 | `04_PalaceClientHUD` |
+| 저장 | `pd.v10` 전체를 `Core.v10SaveInto` / `v10ApplyFrom` 이 DataStore 저장본에 담는다 | `PalaceCore` · `05_Persistence` |
+
+## 조작
+- 하단 좌측 **🏯 V10 성장** 버튼 → 7탭(직업·사냥터·강화·보석·사방신·버프/AI·출석/패스) 모달.
+
+## 검증
+```
+python3 tools/luau_check.py          # 13 files, 0 problems
+python3 tools/stub_test.py           # 362/362 passed (V10 42항목 포함)
+python3 tools/build_rbxlx.py --verify # 13 scripts, 0 problems
+```
+
+# (이전) 궁궐 신분상승 디펜스 — Roblox V9
 
 V8(위인 8인·인연 시너지·황금 5번째 칸·전용 장비·각성) 위에 **V9 규모 확장·리텐션**을 얹었다.
 `PalaceShared.VERSION = "9.0"`.

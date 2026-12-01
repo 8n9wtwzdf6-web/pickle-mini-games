@@ -14344,6 +14344,221 @@ addLeftButton("🏯 V10 " .. v10txt("성장", "Growth"), Color3.fromRGB(90, 62, 
 	openV10Modal("jobs")
 end)
 
+-- ================================================================ V11 클라이언트
+-- 이벤트 던전 · 문파 · 개인 상점 · Lv.10 장비 · 차수 강화 (13_V11Endgame)
+local V11REMOTE = nil
+pcall(function() V11REMOTE = ReplicatedStorage:WaitForChild(Shared.REMOTES.V11, 10) end)
+local V11 = Shared.V11
+local v11 = { data = nil, tab = "dungeon" }
+
+local function v11fire(action, a, b, c)
+	if V11REMOTE then V11REMOTE:FireServer(action, a, b, c) end
+end
+
+local function v11t(ko, en) return (lang == "en") and en or ko end
+
+local function v11num(n)
+	n = math.floor(tonumber(n) or 0)
+	local out = tostring(n)
+	while true do
+		local next_, k = string.gsub(out, "^(%d+)(%d%d%d)", "%1,%2")
+		out = next_
+		if k == 0 then break end
+	end
+	return out
+end
+
+if V11REMOTE then
+	V11REMOTE.OnClientEvent:Connect(function(payload)
+		if type(payload) ~= "table" then return end
+		if payload.state or payload.dungeons then
+			v11.data = payload.state or payload
+			if modal.Visible and modalMode == "v11" then renderV11Modal() end
+		end
+		if payload.kind == "v11Result" and payload.result then
+			local r = payload.result
+			if r.ok == false and r.reason then
+				local messages = {
+					tickets = v11t("오늘 입장권을 모두 썼습니다", "No entries left today"),
+					cooldown = v11t("보스 리젠 대기 중입니다", "Boss is respawning"),
+					gold = v11t("금전이 부족합니다", "Not enough gold"),
+					jade = v11t("옥패가 부족합니다", "Not enough jade"),
+					stars = v11t("먼저 +성 강화가 필요합니다", "Enhance stars first"),
+					coins = v11t("문파 코인이 부족합니다", "Not enough sect coins"),
+					level = v11t("문파 레벨이 부족합니다", "Sect level too low"),
+					sold = v11t("이미 팔렸습니다", "Already sold"),
+					busy = v11t("이미 던전에 있습니다", "Already in a dungeon"),
+				}
+				showToast(messages[r.reason] or v11t("할 수 없습니다", "Cannot do that"), "warn")
+			else
+				if r.action == "DungeonEnter" then
+					showToast(r.type == "boss" and v11t("필드 보스 강림!", "Field boss arrived") or v11t("던전 입장!", "Dungeon entered"), "gold")
+				elseif r.action == "DungeonFinish" then
+					showToast(string.format("%s · XP +%d · 💠 +%d", v11t("던전 완료", "Dungeon cleared"), r.xp or 0, r.jade or 0), "gold")
+				elseif r.action == "GuildWar" then
+					showToast(r.win and v11t("문파전 승리! 코인 +" .. tostring(r.coins), "Guild war won! +" .. tostring(r.coins))
+						or v11t("문파전 패배 · 코인 +" .. tostring(r.coins), "Guild war lost · +" .. tostring(r.coins)), "gold")
+				elseif r.action == "ChasuUp" then
+					showToast(string.format("%d차 강화 · %s", r.n or 0, tostring(r.col)), "gold")
+				elseif r.action == "StallServe" then
+					showToast(v11t("판매 " .. tostring(r.gold or 0) .. "냥", "Sold " .. tostring(r.gold or 0) .. "g"), "gold")
+				end
+			end
+		end
+	end)
+end
+
+local function v11Tab(index, items)
+	local active = v11.tab
+	local row = buildRow(index, 34)
+	local x = 4
+	for _, it in ipairs(items) do
+		local on = (active == it.id)
+		button(row, it.id, UDim2.new(0, x, 0, 2), UDim2.new(0, 92, 0, 30), it.text,
+			on and UI.goldDark or UI.bg2, function()
+				v11.tab = it.id
+				v11fire("Info")
+				renderV11Modal()
+			end)
+		x = x + 98
+	end
+	return index
+end
+
+function renderV11Modal()
+	clearRows()
+	local d = v11.data
+	modalTitle.Text = "V11 " .. v11t("이벤트 던전 · 문파", "Dungeons · Sect")
+	if not d then
+		modalSub.Text = v11t("불러오는 중…", "Loading…")
+		return
+	end
+	modalSub.Text = string.format("🏯 %s Lv.%s · 💠 %s", tostring((d.guild and d.guild.name) or v11t("문파 없음", "No sect")),
+		tostring((d.guild and d.guild.level) or 0), v11num(d.jade))
+	local index = v11Tab(1, {
+		{ id = "dungeon", text = "🌀 " .. v11t("던전", "Dungeons") },
+		{ id = "guild", text = "🏯 " .. v11t("문파", "Sect") },
+		{ id = "stall", text = "🧺 " .. v11t("노점", "Stall") },
+		{ id = "chasu", text = "🔥 " .. v11t("차수", "Awaken") },
+	})
+	if v11.tab == "guild" then
+		local g = d.guild or {}
+		if not g.joined then
+			for _, it in ipairs(d.guilds or {}) do
+				index = index + 1
+				local row = buildRow(index, 44)
+				label(row, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -120, 0, 22),
+					string.format("%s Lv.%d · %s", tostring(it.crest or "🏯"), it.lv or 1,
+						((lang == "en") and it.en or it.ko) or ""), UI.text, 14)
+				label(row, "Info", UDim2.new(0, 10, 0, 24), UDim2.new(1, -120, 0, 16),
+					v11t("전력 ", "Power ") .. v11num(it.power or 0), UI.dim, 11)
+				button(row, "Join", UDim2.new(1, -104, 0, 6), UDim2.new(0, 94, 0, 32),
+					v11t("가입", "Join"), UI.goldDark, function() v11fire("GuildJoin", it.id) end)
+			end
+			index = index + 1
+			local row2 = buildRow(index, 44)
+			label(row2, "Found", UDim2.new(0, 10, 0, 6), UDim2.new(1, -120, 0, 30),
+				v11t("문파 창설 · 🪙", "Found a sect · 🪙") .. v11num(V11.GUILD_CREATE_COST), UI.text, 13)
+			button(row2, "Create", UDim2.new(1, -104, 0, 6), UDim2.new(0, 94, 0, 32),
+				v11t("창설", "Found"), UI.goldDark, function() v11fire("GuildCreate", player.Name .. " 문파") end)
+		else
+			index = index + 1
+			local row = buildRow(index, 40)
+			label(row, "Lv", UDim2.new(0, 10, 0, 4), UDim2.new(1, -10, 0, 18),
+				string.format("Lv.%d · %s %d/%d · 🪙 %s", g.level or 1, v11t("공헌", "Contrib"),
+					g.contrib or 0, g.nextNeed or 0, v11num(g.coins or 0)), UI.gold, 13)
+			label(row, "War", UDim2.new(0, 10, 0, 21), UDim2.new(1, -10, 0, 16),
+				v11t("문파전 ", "Guild war ") .. ((g.warOpen and v11t("가능", "open")) or v11t("20:00~20:30", "20:00-20:30")), UI.dim, 11)
+			for _, coins in ipairs({ 1000, 10000, 100000 }) do
+				index = index + 1
+				local crow = buildRow(index, 32)
+				label(crow, "C", UDim2.new(0, 10, 0, 7), UDim2.new(1, -120, 0, 20),
+					v11t("공헌 · 🪙", "Contribute · 🪙") .. v11num(coins), UI.text, 12)
+				button(crow, "Go", UDim2.new(1, -104, 0, 2), UDim2.new(0, 94, 0, 28),
+					v11t("공헌", "Give"), UI.bg2, function() v11fire("GuildContribute", coins) end)
+			end
+			index = index + 1
+			local wrow = buildRow(index, 34)
+			button(wrow, "War", UDim2.new(0, 6, 0, 2), UDim2.new(0.5, -9, 0, 30),
+				"⚔️ " .. v11t("문파전", "Guild war"), UI.goldDark, function() v11fire("GuildWar", not g.warOpen) end)
+			for _, it in ipairs(d.guildShop or {}) do
+				index = index + 1
+				local srow = buildRow(index, 36)
+				label(srow, "Item", UDim2.new(0, 10, 0, 8), UDim2.new(1, -120, 0, 22),
+					((lang == "en") and it.en or it.ko) or "", UI.text, 12)
+				button(srow, "Buy", UDim2.new(1, -104, 0, 3), UDim2.new(0, 94, 0, 30),
+					"🪙" .. v11num(it.coins or 0), UI.goldDark, function() v11fire("GuildBuy", it.id) end)
+			end
+		end
+	elseif v11.tab == "stall" then
+		index = index + 1
+		local row = buildRow(index, 36)
+		label(row, "Mine", UDim2.new(0, 10, 0, 8), UDim2.new(1, -190, 0, 22),
+			string.format("🧺 %s %d · 💠 %d", v11t("내 노점", "My stall"), (d.stall and d.stall.count) or 0, (d.stall and d.stall.sold) or 0),
+			UI.gold, 12)
+		button(row, "Serve", UDim2.new(1, -176, 0, 3), UDim2.new(0, 84, 0, 30),
+			v11t("손님", "Sell"), UI.goldDark, function() v11fire("StallServe", true) end)
+		button(row, "View", UDim2.new(1, -88, 0, 3), UDim2.new(0, 80, 0, 30),
+			v11t("보기", "View"), UI.bg2, function() v11fire("StallView") end)
+		index = index + 1
+		label(buildRow(index, 28), "Hint", UDim2.new(0, 10, 0, 6), UDim2.new(1, -10, 0, 18),
+			v11t("노점 등록·구매는 웹/서버 명령으로 이어집니다", "Listing and buying continue via server commands"), UI.dim, 11)
+	elseif v11.tab == "chasu" then
+		local chasu = d.chasu or {}
+		for _, def in ipairs(d.docChasu or {}) do
+			index = index + 1
+			local row = buildRow(index, 30)
+			label(row, "C", UDim2.new(0, 10, 0, 6), UDim2.new(1, -10, 0, 20),
+				string.format("%d차 %s · %s +%d%%", def.n, tostring(def.col),
+					v11t("공격", "ATK"), def.atkPct or 0), UI.text, 12)
+		end
+		for gearId, n in pairs(chasu) do
+			index = index + 1
+			local row = buildRow(index, 34)
+			local item = V11.TIER_BY_ID[gearId]
+			label(row, "Gear", UDim2.new(0, 10, 0, 8), UDim2.new(1, -110, 0, 20),
+				string.format("%s · %d차", item and ((lang == "en") and item.en or item.ko) or gearId, n), UI.text, 12)
+			button(row, "Up", UDim2.new(1, -96, 0, 2), UDim2.new(0, 86, 0, 30),
+				v11t("강화", "Up"), UI.goldDark, function() v11fire("ChasuUp", gearId) end)
+		end
+	else
+		for _, it in ipairs(d.dungeons or {}) do
+			index = index + 1
+			local row = buildRow(index, 44)
+			label(row, "Name", UDim2.new(0, 10, 0, 4), UDim2.new(1, -120, 0, 22),
+				string.format("%s %s", tostring(it.icon or "🌀"), ((lang == "en") and it.en or it.ko) or ""), UI.text, 14)
+			local info = v11t("남은 입장 ", "Entries ") .. tostring(it.left) .. "/" .. tostring(it.tickets)
+			if it.id == "boss" then
+				info = it.ready and v11t("보스 리젠 완료", "Boss ready") or string.format("%s %ds", v11t("리젠까지", "Respawn"), it.leftSec or 0)
+			elseif it.id == "rush" then
+				info = info .. " · " .. v11t("최고 ", "Best ") .. v11num(it.best or 0)
+			end
+			label(row, "Info", UDim2.new(0, 10, 0, 25), UDim2.new(1, -120, 0, 16), info, UI.dim, 11)
+			button(row, "Go", UDim2.new(1, -104, 0, 6), UDim2.new(0, 94, 0, 32),
+				v11t("입장", "Enter"), UI.goldDark, function() v11fire("DungeonEnter", it.id) end)
+		end
+		index = index + 1
+		local row = buildRow(index, 34)
+		button(row, "Finish", UDim2.new(0, 6, 0, 2), UDim2.new(1, -12, 0, 30),
+			"✅ " .. v11t("던전 정산 받기", "Claim dungeon rewards"), UI.goldDark, function() v11fire("DungeonFinish") end)
+	end
+	finishRows()
+end
+
+local function openV11Modal(tab)
+	v11.tab = tab or v11.tab or "dungeon"
+	modalMode = "v11"
+	modal.Visible = true
+	modalTitle.Text = "V11"
+	modalSub.Text = v11t("불러오는 중…", "Loading…")
+	v11fire("Info")
+	if v11.data then renderV11Modal() end
+end
+
+addLeftButton("🌀 V11 " .. v11t("던전·문파", "Dungeons"), Color3.fromRGB(24, 62, 92), function()
+	openV11Modal("dungeon")
+end)
+
 -- ---------------------------------------------------------------- 시작
 task.delay(0.6, function()
 	ACTION:FireServer("Info")

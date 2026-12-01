@@ -43,9 +43,16 @@ def panels(browser):
     ev(PANEL_JS)
     ev("""() => {
       GAME.v11.grant('t90_weapon', 2); GAME.v11.grant('t100_armor', 1); GAME.v11.grant('t100_accessory', 1);
-      GAME.v11.guildCreate('천하제일'); GAME.v11.gcontrib(120000); GAME.v11.gbuy('g_scroll');
+      GAME.v11.guildCreate('천하제일'); GAME.v11.gcontrib(200000); GAME.v11.gcontrib(200000);
+      GAME.v11.gbuy('g_ruby4');
+      GAME.v10.gemGive('ruby', 3, 2); GAME.v10.gemGive('emerald', 2, 2);
       GAME.v11.stallList('gem', 'ruby:3', 9000);
-      GAME.v11.stars ? 0 : 0;
+      GAME.v11.grant('t80_accessory', 1); GAME.v11.stallList('gear', 't80_accessory', 26000);
+      GAME.v11.grant('t70_armor', 1); GAME.v11.stallList('gear', 't70_armor', 21000);
+      GAME.v11.stallServe(true);
+      GAME.v10.gemGive('sapphire', 4, 2); GAME.v10.gemGive('diamond', 3, 1);
+      GAME.v11.stallList('gem', 'sapphire:4', 26000);
+      GAME.v11.stallList('gem', 'diamond:3', 24000);
     }""")
     # 차수: t90_weapon 3차, t100_armor 2차, t100_accessory 1차
     ev("""() => {

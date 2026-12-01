@@ -2397,6 +2397,8 @@ function gachaGearTier(tier) {
   return 'common';
 }
 
+/* V11 Lv.10 장비 60종을 먼저 ID 표에 등록해야 저장본의 장비가 지워지지 않는다 */
+v11RegisterGear();
 v6loadGear();
 /* 첫 입궁에는 기본 장비 2종(철검 + 죽립)을 준다 */
 if (!Object.keys(V6.owned).length) {
@@ -12277,6 +12279,11 @@ function v10GearList() {
     out.push({ id: it.id, slot: it.slot, rarityKey: it.rarity, rarity: S(rar.ko, rar.en), col: rar.col,
       ic: it.ic, name: pick(it.nm), owned: gearOwned(it.id), equipped: V6.eq[it.slot] === it.id, st: it.st });
   }
+  /* V11: 보유한 Lv.10 단위 장비도 같은 목록에 넣는다 (강화·차수 패널이 그대로 쓴다) */
+  if (typeof v11GearExtra === 'function') {
+    var ex = v11GearExtra();
+    for (var k = 0; k < ex.length; k++) out.push(ex[k]);
+  }
   return out;
 }
 window.PALACE_GEAR_LIST = v10GearList;
@@ -12576,29 +12583,52 @@ var v11Loot = [];                  /* 빛나는 전리품 오브젝트 */
 var v11AuraMesh = null, v11AuraN = -1, v11BossEnt = null;
 var v11LootSpawned = 0, v11LastLog = 0;
 
-/* --------------------------------------------- Lv.10 장비를 실제 장비 표에 등록 */
+/* --------------------------------------------- Lv.10 장비를 장비 표(ID)에 등록 */
+/* 표(GEARY 배열)는 V6 기본 18종 그대로 두고 ID 표에만 넣는다 — 장비 목록은 v10GearList 가 합친다. */
+function v11RegisterGear() {
+  if (!window.PALACE_V11_DATA) return 0;
+  var list = PALACE_V11_DATA.TIER_GEAR, n = 0;
+  for (var i = 0; i < list.length; i++) {
+    var d = list[i];
+    if (GEAR_BY_ID[d.id]) continue;
+    GEAR_BY_ID[d.id] = { id: d.id, slot: d.slot, rarity: d.rarity, ic: d.ic, model: d.model,
+      st: d.st, v11lv: d.lv, nm: { ko: d.nm.ko, en: d.nm.en } };
+    n++;
+  }
+  return n;
+}
+function v11GearExtra() {
+  var out = [];
+  if (!window.PalaceV11) return out;
+  var owned = window.PalaceV11.state().tiers || {};
+  for (var id in owned) {
+    if (!(owned[id] > 0)) continue;
+    var it = GEAR_BY_ID[id];
+    if (!it) continue;
+    var rar = GEAR_RARITY[it.rarity] || GEAR_RARITY.common;
+    out.push({ id: id, slot: it.slot, rarityKey: it.rarity, rarity: S(rar.ko, rar.en), col: rar.col,
+      ic: it.ic, name: pick(it.nm), owned: true, equipped: V6.eq[it.slot] === id, st: it.st });
+  }
+  return out;
+}
 function v11AddGear(def, silent) {
   if (!def || !def.id) return false;
-  if (!GEAR_BY_ID[def.id]) {
-    var it = { id: def.id, slot: def.slot, rarity: def.rarity, ic: def.ic, model: def.model,
-      st: def.st, v11lv: def.lv, nm: { ko: def.nm.ko, en: def.nm.en } };
-    GEAR.push(it);
-    GEAR_BY_ID[it.id] = it;
-  }
-  var r = grantGear(def.id, true);
+  v11RegisterGear();
+  var r = grantGear(def.id, silent === undefined ? true : silent);
   if (!r) return false;
   v11AutoEquip(def);
   return !r.dup;
 }
-/* 더 높은 Lv.10 단계 장비는 빈 칸이든 아니든 자동 장착 */
+/* 빈 칸이거나, 지금 낀 장비도 Lv.10 단계이고 새 장비가 더 높을 때만 자동 장착
+   (상점 장비·차수 강화한 장비는 건드리지 않는다) */
 function v11AutoEquip(def) {
   var cur = V6.eq[def.slot];
   if (!cur) { equipGear(def.id); return; }
   var curIt = gearById(cur);
-  var myLv = def.lv || def.v11lv || 0, curLv = (curIt && (curIt.v11lv || 0)) || 0;
-  /* 차수 강화한 장비는 함부로 갈아 끼우지 않는다 (플레이어 투자 보호) */
+  if (!curIt || !curIt.v11lv) return;
+  var myLv = def.lv || def.v11lv || 0;
   var awakened = window.PalaceV11 && window.PalaceV11.chasuOf(cur) > 0;
-  if (myLv && myLv > curLv && !awakened) equipGear(def.id);
+  if (myLv > (curIt.v11lv || 0) && !awakened) equipGear(def.id);
 }
 
 /* ------------------------------------------------------------ 전리품 3D */
@@ -12937,6 +12967,7 @@ function v11Init() {
     },
     now: function () { return Date.now(); }
   };
+  v11RegisterGear();
   V11C.init(bridge);
   V11UI.init(V11C, bridge);
   v11BuildHud();

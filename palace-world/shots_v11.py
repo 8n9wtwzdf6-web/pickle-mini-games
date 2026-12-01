@@ -85,7 +85,7 @@ def scene_dungeon(browser):
 
 
 def scene_aura(browser):
-    ctx, pg = page_of(browser, 1000)
+    ctx, pg = page_of(browser, 1240)
     ev = pg.evaluate
     ev(PANEL_JS)
     ev("""() => {

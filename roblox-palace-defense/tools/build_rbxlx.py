@@ -40,6 +40,10 @@ SCRIPTS = [
      "RBX00000000000000000000000000000037"),
     ("04_PalaceClientHUD", "LocalScript", "StarterPlayerScripts",
      "StarterPlayerScripts/04_PalaceClientHUD.client.lua", None),
+    ("06_BoonSystem", "Script", "ServerScriptService", "ServerScriptService/06_BoonSystem.server.lua",
+     "RBX00000000000000000000000000000038"),
+    ("06_BoonUI", "LocalScript", "StarterPlayerScripts", "StarterPlayerScripts/06_BoonUI.client.lua",
+     "RBX00000000000000000000000000000039"),
 ]
 
 
@@ -57,14 +61,48 @@ def xml_ok(text):
         return False
 
 
-def item_block(name):
-    return """\t\t<Item class="%s" referent="%s">
-\t\t\t<Properties>
-\t\t\t\t<string name="Name">%s</string>
-\t\t\t\t<ProtectedString name="Source"><![CDATA[%s]]></ProtectedString>
-\t\t\t</Properties>
-\t\t</Item>
-"""
+def item_block(cls, referent, name, src, child_indent):
+    """부모 아이템의 마지막 자식으로 들어갈 Item 블록."""
+    inner = child_indent + "\t"
+    return (child_indent + '<Item class="%s" referent="%s">\n' % (cls, referent)
+            + inner + '<Properties>\n'
+            + inner + '\t<string name="Name">%s</string>\n' % name
+            + inner + '\t<ProtectedString name="Source"><![CDATA[%s]]></ProtectedString>\n' % src
+            + inner + '</Properties>\n'
+            + child_indent + '</Item>\n')
+
+
+def subtree_close(xml, parent):
+    """parent 서비스 Item 의 닫는 </Item> 위치 (자식 Item 깊이를 세어 찾는다)."""
+    start = xml.find('<Item class="%s"' % parent)
+    if start < 0:
+        return -1
+    depth, i = 1, start + len('<Item')
+    while depth > 0:
+        o = xml.find("<Item", i)
+        c = xml.find("</Item>", i)
+        if c < 0:
+            return -1
+        if o != -1 and o < c:
+            depth += 1
+            i = o + len("<Item")
+        else:
+            depth -= 1
+            i = c + len("</Item>")
+    return c
+
+
+def insert_child(xml, parent, cls, referent, name, src):
+    """parent 의 닫는 줄 바로 앞에 새 Item 을 넣는다 (들여쓰기 = 부모 닫기 태그 +1 탭)."""
+    close = subtree_close(xml, parent)
+    if close < 0:
+        return None
+    line_start = xml.rfind("\n", 0, close) + 1
+    close_indent = xml[line_start:close]
+    if close_indent.strip() != "":
+        return None
+    block = item_block(cls, referent, name, src, close_indent + "\t")
+    return xml[:line_start] + block + xml[line_start:]
 
 
 def verify():
@@ -122,14 +160,12 @@ def main():
         if referent is None:
             print(f"!! {name} not found and no referent to create it with")
             return 1
-        close = "\t</Item>\n\t<Item class=\"StarterGui\""
-        idx = xml.find(close)
-        if idx < 0:
-            print("!! ServerScriptService closing tag not found")
+        out = insert_child(xml, parent, cls, referent, name, src)
+        if out is None:
+            print(f"!! {parent} closing tag not found for {name}")
             return 1
-        block = item_block("") % (cls, referent, name, src)
-        xml = xml[:idx] + block + xml[idx:]
-        changed.append(f"created {name}")
+        xml = out
+        changed.append(f"created {name} in {parent}")
 
     # 필수 속성 확인
     if '<bool name="StreamingEnabled">true</bool>' not in xml:

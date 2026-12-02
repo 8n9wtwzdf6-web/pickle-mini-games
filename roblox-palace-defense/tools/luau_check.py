@@ -20,6 +20,7 @@ FILES = [
     "ServerScriptService/02_EconomyAndDefense.server.lua",
     "ServerScriptService/03_RankAndSkills.server.lua",
     "ServerScriptService/05_Persistence.server.lua",
+    "ServerScriptService/06_BoonSystem.server.lua",
     "ServerScriptService/07_UnitMerge.server.lua",
     "ServerScriptService/08_Monetization.server.lua",
     "ServerScriptService/09_Progression.server.lua",
@@ -28,6 +29,7 @@ FILES = [
     "ServerScriptService/12_V10Progression.server.lua",
     "ServerScriptService/13_V11Endgame.server.lua",
     "StarterPlayerScripts/04_PalaceClientHUD.client.lua",
+    "StarterPlayerScripts/06_BoonUI.client.lua",
 ]
 EXPR_PREV = set("= ( , { [ return or and .. + - * / % ^ < > <= >= == ~= #".split())
 

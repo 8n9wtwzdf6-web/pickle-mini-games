@@ -1602,6 +1602,8 @@
 <script src="js/v11-core.js"></script>
 <script src="js/v11-fx.js"></script>
 <script src="js/v11-ui.js"></script>
+<!-- V11.1 부적(부온) — 웨이브 클리어 3택 카드 · 하단 HUD 위 바텀 시트 -->
+<script src="js/v11-boon.js"></script>
 <script>
 "use strict";
 
@@ -2575,6 +2577,7 @@ function v9rebirth() {
   if (!slot5Unlocked()) { unlockSlot5(S('환생', 'rebirth')); unlocked = true; }
   /* 이번 판 진행만 초기화한다 — 영구 도감·장비·결투장·탑은 그대로 */
   G.wave = 0; G.waveOn = false; G.spawnQ = []; G.cd = 0; G.cleared = 0;
+  if (window.PalaceBoon) window.PalaceBoon.reset();
   G.money = 150; G.wood = 16; G.stone = 10;
   G.throneHp = G.throneMax;
   for (var i = ENEMIES.length - 1; i >= 0; i--) { if (!ENEMIES[i].dead) damageEnemy(ENEMIES[i], 99999); }
@@ -7096,14 +7099,17 @@ function gainMul() {
   m *= rebirthMul() * v9partyMul() * (1 + v9limitedGold());
   return m;
 }
+/* V11.1 부적(부온) 배율 — 모듈이 없으면 1 (기존 동작 그대로) */
+function boonMul(k) { return (window.PalaceBoon && window.PalaceBoon.mul) ? window.PalaceBoon.mul(k) : 1; }
+function boonJade() { return (window.PalaceBoon && window.PalaceBoon.jadeBonus) ? window.PalaceBoon.jadeBonus() : 0; }
 function addMoney(n, silent) {
-  var v = n * gainMul();
+  var v = n * gainMul() * boonMul('gold');
   G.money += v;
   if (!silent && n >= 40) toast('+' + Math.round(v) + '냥', 'gold');
   return v;
 }
 function addExp(n) {
-  G.exp += n * gainMul() * ((G.expBuff || 0) > 0 ? 1.4 : 1);
+  G.exp += n * gainMul() * boonMul('xp') * ((G.expBuff || 0) > 0 ? 1.4 : 1);
 }
 function spend(cost) {
   var c = effCost(cost);
@@ -7358,7 +7364,7 @@ function atkBuffMul() {
   for (var i = 0; i < BLDS.length; i++) if (BLDS[i].type === 'smith') m += 0.25 * BLDS[i].lv;
   if (G.atkBuff > 0) m += 0.6;
   if (G.edictAtk > 0) m *= 1.5;
-  return m * gearAtkMul() * synNow().atk * rebirthMul() * (1 + v9limitedAtk());   /* V6 장비 · V8 인연 시너지 · V9 환생·한정 */
+  return m * gearAtkMul() * synNow().atk * rebirthMul() * (1 + v9limitedAtk()) * boonMul('atk');   /* V6 장비 · V8 인연 시너지 · V9 환생·한정 · V11.1 부적 */
 }
 function defBuffMul() {
   var bonus = 0;
@@ -7871,7 +7877,7 @@ function updateUnits(dt) {
     var moved = false;
     var cdScale = syn.royal ? 0.85 : 1.0;
     var gearRng = gearRngMul(), gearSpd = gearSpdMul();
-    var hasteOrSpd = (G.haste > 0 ? 1.7 : 1) * ((G.allySpd || 0) > 0 ? 1.4 : 1);
+    var hasteOrSpd = (G.haste > 0 ? 1.7 : 1) * ((G.allySpd || 0) > 0 ? 1.4 : 1) * boonMul('spd');
     u.cd -= dt * hasteOrSpd / cdScale * gearSpd;
     u.bob += dt * 6;
     /* V6 위인 스킬: cd 마다 자동 발동 (V8 천재 병법가: 쿨 -20%) */
@@ -7930,6 +7936,7 @@ function updateUnits(dt) {
         var aoeR = t.aoe || 0;
         if (aoeR > 0 && augLv('fireball') > 0) aoeR += 2 * augLv('fireball');
         if (t.ranged) {
+          uMul *= boonMul('ranged');
           if (t.bolt && Math.random() < 0.30) {
             /* 번개 변종: 30% 확률로 반경 14m 내 최대 3기 연쇄 감전(60% 피해) */
             chainBolt(u, tg, t.atk * uMul);
@@ -8293,7 +8300,7 @@ function updateEnemies(dt) {
     e.atkA = Math.max(0, (e.atkA || 0) - dt);
     var moved = false;
     e.slowT = Math.max(0, (e.slowT || 0) - dt);
-    var eSpd = e.t.spd * (e.slowT > 0 ? 0.58 : 1) * (stunned ? 0 : 1);
+    var eSpd = e.t.spd * (e.slowT > 0 ? 0.58 : 1) * (stunned ? 0 : 1) * boonMul('slow');
     e.special -= dt;
     e.escort = Math.max(0, e.escort - dt);
     var reach = e.t.range || 3.4;
@@ -9345,7 +9352,7 @@ function useSkill() {
     toast('금룡 천뢰! ' + swept + '기 강타 · 금위군 ' + guards + '기 · 공격력 +60%', 'gold');
   }
   SFX.skill();
-  G.skillCd = sk.cd * Math.max(0.4, 1 - 0.25 * augLv('talisman'));
+  G.skillCd = sk.cd * Math.max(0.4, 1 - 0.25 * augLv('talisman')) * boonMul('skill');
   return true;
 }
 
@@ -10661,6 +10668,7 @@ function launchStage() {
   clearCombatHazards();
   G.waveOn = false; G.spawnQ = []; G.wave = 0; G.cd = 0; G.riftWave = 0;
   G.throneHp = G.throneMax;
+  if (window.PalaceBoon) window.PalaceBoon.reset();   /* V11.1 부적은 판마다 새로 */
   startWave();
   summonDeck(true);
   toast('🏯 ' + pick(STAGES[V5.stage].nm) + S(' 스테이지 입궁', ' stage entered'), 'gold');
@@ -10736,7 +10744,7 @@ function updateWave(dt) {
       var intGold = Math.round(G.money * intRate);
       addMoney(rm * wGoldMul, true);
       G.money += intGold;
-      var wJade = Math.round((3 + Math.floor(G.wave / 3)) * stg.gold * wJadeMul);
+      var wJade = Math.round((3 + Math.floor(G.wave / 3)) * stg.gold * wJadeMul) + boonJade();
       G.jade += wJade;
       addExp(re);
       setLight('golden');
@@ -10750,7 +10758,7 @@ function updateWave(dt) {
       /* V8: 50웨이브 달성 → 황금 5번째 덱 칸 해금 */
       if (!V5.slot5 && G.wave >= 50) unlockSlot5(S('50웨이브 달성', 'wave 50 reached'));
       G.cd = 22;
-      G.throneHp = Math.min(G.throneMax, G.throneHp + 60);
+      G.throneHp = Math.min(G.throneMax, G.throneHp + Math.round(60 * boonMul('heal')));
       if (!G.firstWaveDone) { G.firstWaveDone = true; }
       setGuide(4);
       /* V6: 5웨이브마다 장비 드롭 — 웨이브가 높을수록 높은 등급 */
@@ -10763,7 +10771,9 @@ function updateWave(dt) {
         G.victory10 = true;
         toast('🏆 10웨이브 궁궐 수호 달성! 무한 야간 방어 모드로 이어집니다!', 'gold');
       }
-      if (G.started && !modalOpen) openAugmentModal();
+      /* V11.1: 4웨이브마다는 어명, 그 밖의 웨이브는 부적 3택 — 선택창이 겹치지 않는다 */
+      if (G.started && !modalOpen && G.wave % 4 === 0) openAugmentModal();
+      if (window.PalaceBoon) window.PalaceBoon.onWave(G.wave);
     }
   } else if (G.wave > 0) {
     /* V5: 자동 웨이브 — 카운트다운을 건너뛰고 바로 다음 웨이브를 연다 (어명 선택 중에는 대기) */
@@ -10940,6 +10950,7 @@ function tick(dt) {
     }
   }
   if (typeof v9tick === 'function') v9tick(dt);
+  if (window.PalaceBoon) window.PalaceBoon.tick(dt);
   updateEnemies(dt);
   updateUnits(dt);
   updateProj(dt);
@@ -12977,6 +12988,33 @@ function v11Init() {
 
 v11Init();
 
+/* ------------------------------------------------------------ V11.1 부적(부온) */
+function boonInit() {
+  var PB = window.PalaceBoon;
+  if (!PB) return null;
+  return PB.init({
+    S: function (ko, en) { return S(ko, en); },
+    toast: function (msg, cls) { toast(msg, cls); },
+    banner: function (t, s2, cls, hold) { bigBanner(t, s2, cls || 'gold', hold || 2.2); },
+    wave: function () { return G.wave; },
+    auto: function () {
+      var a2 = (V10C && V10C.ai) ? V10C.ai() : null;
+      return !!(V5.autoSkip || (a2 && (a2.autoHunt || a2.on)));
+    },
+    throne: function () { return { hp: G.throneHp, max: G.throneMax }; },
+    addThroneMax: function (n) { G.throneMax += n; },
+    healThrone: function (n) { G.throneHp = Math.min(G.throneMax, G.throneHp + n); },
+    spawn: function (kind) {
+      return !!spawnUnit(kind, -12 + Math.random() * 4, -130, { x: -12, z: -130 });
+    },
+    addGold: function (n) { addMoney(n, true); },
+    addExp: function (n) { addExp(n); },
+    addJade: function (n) { G.jade = Math.max(0, Math.round(G.jade + n)); },
+    jade: function () { return G.jade; }
+  });
+}
+boonInit();
+
 window.GAME = {
   tick: tick,
   renderFrame: renderCombatFrame,
@@ -13289,6 +13327,16 @@ window.GAME = {
   foes: function () { return ENEMIES.map(function (e) { return { k: e.kind, x: Math.round(e.x), z: Math.round(e.z), hp: Math.round(e.hp), rp: e.rp, th: e.atThrone, lane: e.lane, scale: e.scale }; }); },
   preview: function (n) { return makeWave(n); },
   setWave: function (n) { G.wave = Math.max(0, n | 0); G.cd = 0; },
+  /* QA: n웨이브를 즉시 클리어 처리한다 (부적 3택·어명 연동 검증용) */
+  clearWaveAt: function (n) {
+    G.wave = Math.max(0, (n | 0) - 1); G.waveOn = false;
+    G.spawnQ = []; G.waveTotal = 0; G.riftWave = 0; G.cd = 0;
+    for (var i = ENEMIES.length - 1; i >= 0; i--) if (!ENEMIES[i].dead) damageEnemy(ENEMIES[i], 99999);
+    if (!startWave()) return false;
+    G.spawnQ = []; G.waveTotal = 0; G.riftWave = 0;
+    for (var j = ENEMIES.length - 1; j >= 0; j--) if (!ENEMIES[j].dead) damageEnemy(ENEMIES[j], 99999);
+    return G.wave;
+  },
   riftAt: function (n) { G.wave = Math.max(4, n | 0); return spawnRift(); },
   haste: function (sec) { G.haste = sec; },
   combat: function () { /* 읽기 전용 QA */
@@ -13546,6 +13594,31 @@ window.GAME = {
     }
   },
   /* ---- V11: 이벤트 던전 · 문파 · 개인 상점 · Lv.10 장비 · 차수 강화 ---- */
+  /* ---- V11 부적(부온): 웨이브 클리어 3택 카드 ---- */
+  boon: {
+    version: function () { return window.PalaceBoon ? window.PalaceBoon.version() : null; },
+    state: function () { return window.PalaceBoon ? window.PalaceBoon.state() : null; },
+    offer: function (wave, force) { return window.PalaceBoon ? window.PalaceBoon.offer(wave, force !== false) : null; },
+    pick: function (id) { return window.PalaceBoon ? window.PalaceBoon.pick(id) : null; },
+    grant: function (id, n) { return window.PalaceBoon ? window.PalaceBoon.grant(id, n) : null; },
+    close: function () { return window.PalaceBoon ? window.PalaceBoon.close() : null; },
+    tick: function (sec) { return window.PalaceBoon ? window.PalaceBoon.tick(sec == null ? 0.25 : sec) : null; },
+    mul: function (k) { return window.PalaceBoon ? window.PalaceBoon.mul(k) : 1; },
+    addGold: function (n) { return window.PalaceBoon ? window.PalaceBoon.addGold(n) : null; },
+    addExp: function (n) { return window.PalaceBoon ? window.PalaceBoon.addExp(n) : null; },
+    hud: function () { return window.PalaceBoon ? window.PalaceBoon.hud() : null; },
+    cards: function () {
+      return [].slice.call(document.querySelectorAll('#boon .bnCard')).map(function (c) {
+        return { id: c.getAttribute('data-boon'), text: c.innerText.replace(/\n/g, ' | ') };
+      });
+    },
+    catalog: function () {
+      return (window.PalaceBoon ? window.PalaceBoon.BOONS : []).map(function (b) {
+        return { id: b.id, r: b.r, max: b.max, ko: b.nm.ko, en: b.nm.en };
+      });
+    },
+    reset: function () { return window.PalaceBoon ? window.PalaceBoon.reset() : null; }
+  },
   v11: {
     version: function () { return V11C ? V11C.version() : null; },
     state: function () { return V11C.state(); },

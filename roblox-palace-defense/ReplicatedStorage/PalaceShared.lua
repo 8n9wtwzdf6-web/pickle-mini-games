@@ -26,6 +26,7 @@ Shared.REMOTES = {
 	V9 = "PalaceV9",           -- V9 클라이언트 ↔ 11_WorldBossRaid (광장 · 동상 · 월드 보스 · 환생 · 탑 · 거래 · 한정 · 초대)
 	V10 = "PalaceV10",         -- V10 클라이언트 ↔ 12_V10Progression
 	V11 = "PalaceV11",         -- V11 클라이언트 ↔ 13_V11Endgame (직업 · 성장 · 강화 · 보석 · 사방신 · 출석 · 버프 · AI)
+	BOON = "PalaceBoon",       -- V11.1 클라이언트 ↔ 06_BoonSystem (웨이브 클리어 3택 부적 카드)
 }
 
 Shared.CFG = {
@@ -3079,5 +3080,222 @@ function V11.newState()
 end
 
 function V11.version() return "11.0" end
+
+--[[ ============================================================
+  V11.1 — 웨이브 클리어 3택 부적(Boon) 카드
+  · 웨이브를 깰 때마다 카드 3장 중 1장을 골라 중첩한다 (로그라이크)
+  · 어명이 내리는 4의 배수 웨이브에서는 열지 않는다 (선택창이 겹치지 않게)
+  · 사파리판 palace-world/js/v11-boon.js 와 같은 13종 · 같은 수치
+  · 06_BoonSystem(서버) 이 오퍼·선택·중첩을, 06_BoonUI(클라이언트) 가 카드 UI 를 맡는다
+  ============================================================ ]]
+Shared.BOON_VERSION = "11.1"
+Shared.BOON = {}
+local Boon = Shared.BOON
+
+Boon.MAX_CARDS = 3        -- 한 번에 보여 주는 카드 수
+Boon.AUTO_SECONDS = 15    -- 사람이 고르지 않으면 자동 선택까지
+Boon.AUTO_FAST = 1.2      -- AI 자동사냥 중에는 빠르게
+Boon.EDICT_EVERY = 4      -- 어명 웨이브 (부적을 열지 않는다)
+
+Boon.RARITY = {
+	common = { w = 60, score = 1, col = "#9fb4d6", ko = "일반", en = "Common" },
+	rare = { w = 27, score = 2, col = "#5ab0ff", ko = "희귀", en = "Rare" },
+	epic = { w = 10, score = 3, col = "#b483ff", ko = "영웅", en = "Epic" },
+	legendary = { w = 3, score = 4, col = "#ffd05e", ko = "전설", en = "Legendary" },
+}
+Boon.RARITY_ORDER = { "common", "rare", "epic", "legendary" }
+
+-- key = 전투에서 읽는 배율 이름 (Boon.mul) · val = 1중첩당 값
+Boon.CARDS = {
+	{ id = "iron", icon = "⚔️", rarity = "common", max = 5, key = "atk", val = 0.12,
+		ko = "무쇠 검결", en = "Iron Edge",
+		koDesc = "아군·탑 공격력 +12%", enDesc = "Allies & towers ATK +12%" },
+	{ id = "tax", icon = "🪙", rarity = "common", max = 5, key = "gold", val = 0.15,
+		ko = "세도가의 인장", en = "Tax Seal",
+		koDesc = "금전 획득 +15%", enDesc = "Gold gain +15%" },
+	{ id = "scholar", icon = "📜", rarity = "common", max = 5, key = "xp", val = 0.20,
+		ko = "장원급제", en = "Top Scholar",
+		koDesc = "경험치 획득 +20%", enDesc = "EXP gain +20%" },
+	{ id = "wall", icon = "🧱", rarity = "common", max = 5, key = "hp", val = 150,
+		ko = "성벽 보강", en = "Rampart",
+		koDesc = "어좌 최대 HP +150 · 즉시 +150 회복", enDesc = "Throne max HP +150, heal +150 now" },
+
+	{ id = "volley", icon = "🏹", rarity = "rare", max = 4, key = "ranged", val = 0.18,
+		ko = "화살 세례", en = "Arrow Volley",
+		koDesc = "원거리 유닛 공격력 +18%", enDesc = "Ranged units ATK +18%" },
+	{ id = "medic", icon = "⚕️", rarity = "rare", max = 3, key = "heal", val = 0.40,
+		ko = "의관 파견", en = "Royal Physician",
+		koDesc = "어좌 회복량 +40%", enDesc = "Throne healing +40%" },
+	{ id = "reinforce", icon = "🛡️", rarity = "rare", max = 3, key = "summon", val = 0,
+		ko = "긴급 증원", en = "Emergency Muster",
+		koDesc = "정전 앞에 창병·포수 즉시 소환", enDesc = "Summon a spear & cannon guard at once" },
+	{ id = "greed", icon = "🏆", rarity = "rare", max = 3, key = "gold", val = 0.30,
+		ko = "탐욕의 성배", en = "Goblet of Greed",
+		koDesc = "금전 획득 +30%", enDesc = "Gold gain +30%" },
+
+	{ id = "drum", icon = "🥁", rarity = "epic", max = 3, key = "spd", val = 0.10,
+		ko = "진군의 북", en = "War Drum",
+		koDesc = "아군 공격 속도 +10%", enDesc = "Ally attack speed +10%" },
+	{ id = "frost", icon = "❄️", rarity = "epic", max = 3, key = "slow", val = 0.08,
+		ko = "서리 결계", en = "Frost Ward",
+		koDesc = "적 이동 속도 -8%", enDesc = "Enemy move speed -8%" },
+	{ id = "talisman", icon = "⚡", rarity = "epic", max = 3, key = "skill", val = 0.08,
+		ko = "천둥 부적", en = "Thunder Charm",
+		koDesc = "신분 스킬 재사용 대기 -8%", enDesc = "Skill cooldown -8%" },
+
+	{ id = "dragon", icon = "🐉", rarity = "legendary", max = 2, key = "atk", val = 0.35,
+		ko = "황룡의 가호", en = "Gold Dragon",
+		koDesc = "전군 공격력 +35%", enDesc = "All forces ATK +35%" },
+	{ id = "jade", icon = "💠", rarity = "legendary", max = 2, key = "jade", val = 2,
+		ko = "옥새의 축복", en = "Jade Seal",
+		koDesc = "웨이브 클리어 옥패 +2", enDesc = "Wave clear jade +2" },
+}
+
+Boon.BY_ID = {}
+Boon.ORDER = {}
+for _, card in ipairs(Boon.CARDS) do
+	Boon.BY_ID[card.id] = card
+	table.insert(Boon.ORDER, card.id)
+end
+
+-- 부적 상태표 (플레이어별 pd.boons) : [cardId] = 중첩 수
+function Boon.newState() return {} end
+
+function Boon.stack(st, id)
+	if type(st) ~= "table" then return 0 end
+	return tonumber(st[id]) or 0
+end
+
+function Boon.count(st)
+	local n = 0
+	if type(st) ~= "table" then return 0 end
+	for id, v in pairs(st) do
+		if Boon.BY_ID[id] and (tonumber(v) or 0) > 0 then n = n + 1 end
+	end
+	return n
+end
+
+function Boon.totalStacks(st)
+	local n = 0
+	if type(st) ~= "table" then return 0 end
+	for id, v in pairs(st) do
+		if Boon.BY_ID[id] then n = n + math.max(0, math.floor(tonumber(v) or 0)) end
+	end
+	return n
+end
+
+-- 1중첩 추가. 이미 최대면 false (오퍼에서도 빠진다)
+function Boon.addStack(st, id)
+	local card = Boon.BY_ID[id]
+	if not card or type(st) ~= "table" then return false end
+	local n = Boon.stack(st, id)
+	if n >= card.max then return false end
+	st[id] = n + 1
+	return true
+end
+
+function Boon.isMaxed(st, id)
+	local card = Boon.BY_ID[id]
+	if not card then return true end
+	return Boon.stack(st, id) >= card.max
+end
+
+-- 전투 배율. 모르는 키는 1
+function Boon.mul(st, key)
+	local iron, dragon = Boon.stack(st, "iron"), Boon.stack(st, "dragon")
+	local tax, greed = Boon.stack(st, "tax"), Boon.stack(st, "greed")
+	if key == "atk" then return (1 + 0.12 * iron) * (1 + 0.35 * dragon) end
+	if key == "gold" then return (1 + 0.15 * tax) * (1 + 0.30 * greed) end
+	if key == "xp" then return 1 + 0.20 * Boon.stack(st, "scholar") end
+	if key == "ranged" then return 1 + 0.18 * Boon.stack(st, "volley") end
+	if key == "heal" then return 1 + 0.40 * Boon.stack(st, "medic") end
+	if key == "spd" then return 1 + 0.10 * Boon.stack(st, "drum") end
+	if key == "slow" then return 0.92 ^ Boon.stack(st, "frost") end
+	if key == "skill" then return math.max(0.4, 1 - 0.08 * Boon.stack(st, "talisman")) end
+	return 1
+end
+
+function Boon.jadeBonus(st) return 2 * Boon.stack(st, "jade") end
+
+function Boon.weight(rarity, wave)
+	local row = Boon.RARITY[rarity] or Boon.RARITY.common
+	local w = row.w
+	wave = math.max(0, tonumber(wave) or 0)
+	if rarity == "legendary" then w = w + math.min(12, math.floor(wave / 6)) end
+	if rarity == "epic" then w = w + math.min(8, math.floor(wave / 10)) end
+	return w
+end
+
+function Boon.eligible(st)
+	local out = {}
+	for _, card in ipairs(Boon.CARDS) do
+		if not Boon.isMaxed(st, card.id) then table.insert(out, card) end
+	end
+	return out
+end
+
+-- 카드 n장 뽑기 (같은 카드가 두 번 나오지 않는다). rng 는 Random.new() 또는 math.random
+function Boon.roll(st, wave, rng, n)
+	n = math.max(1, math.min(Boon.MAX_CARDS, tonumber(n) or Boon.MAX_CARDS))
+	local pool = Boon.eligible(st)
+	local picked, guard = {}, 0
+	while #picked < n and #pool > 0 and guard < 80 do
+		guard = guard + 1
+		local sum = 0
+		for _, card in ipairs(pool) do sum = sum + Boon.weight(card.rarity, wave) end
+		local roll
+		if rng and rng.NextNumber then roll = rng:NextNumber(0, sum) else roll = math.random() * sum end
+		local acc, idx = 0, #pool
+		for i, card in ipairs(pool) do
+			acc = acc + Boon.weight(card.rarity, wave)
+			if roll <= acc then idx = i break end
+		end
+		table.insert(picked, pool[idx].id)
+		table.remove(pool, idx)
+	end
+	return picked
+end
+
+-- 자동 선택: 가장 희귀한 카드, 같은 희귀도면 덜 쌓인 카드
+function Boon.best(ids, st)
+	local best, bestScore = nil, -1
+	for _, id in ipairs(ids or {}) do
+		local card = Boon.BY_ID[id]
+		if card then
+			local s = (Boon.RARITY[card.rarity] or Boon.RARITY.common).score / (1 + 0.35 * Boon.stack(st, id))
+			if s > bestScore then bestScore, best = s, id end
+		end
+	end
+	return best
+end
+
+function Boon.name(id, lang)
+	local card = Boon.BY_ID[id]
+	if not card then return tostring(id) end
+	return (lang == "en") and card.en or card.ko
+end
+
+function Boon.desc(id, lang)
+	local card = Boon.BY_ID[id]
+	if not card then return "" end
+	return (lang == "en") and card.enDesc or card.koDesc
+end
+
+function Boon.rarityName(rarity, lang)
+	local row = Boon.RARITY[rarity] or Boon.RARITY.common
+	return (lang == "en") and row.en or row.ko
+end
+
+-- 요약 (토스트·툴팁): "무쇠 검결 3 · 세도가의 인장 2"
+function Boon.summary(st, lang)
+	local parts = {}
+	for _, id in ipairs(Boon.ORDER) do
+		local n = Boon.stack(st, id)
+		if n > 0 then table.insert(parts, Boon.name(id, lang) .. " " .. n) end
+	end
+	return table.concat(parts, " · ")
+end
+
+function Boon.version() return Shared.BOON_VERSION end
 
 return Shared

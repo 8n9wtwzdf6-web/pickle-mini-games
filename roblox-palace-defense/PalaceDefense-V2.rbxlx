@@ -69,6 +69,7 @@ Shared.REMOTES = {
 	V9 = "PalaceV9",           -- V9 클라이언트 ↔ 11_WorldBossRaid (광장 · 동상 · 월드 보스 · 환생 · 탑 · 거래 · 한정 · 초대)
 	V10 = "PalaceV10",         -- V10 클라이언트 ↔ 12_V10Progression
 	V11 = "PalaceV11",         -- V11 클라이언트 ↔ 13_V11Endgame (직업 · 성장 · 강화 · 보석 · 사방신 · 출석 · 버프 · AI)
+	BOON = "PalaceBoon",       -- V11.1 클라이언트 ↔ 06_BoonSystem (웨이브 클리어 3택 부적 카드)
 }
 
 Shared.CFG = {
@@ -3123,6 +3124,223 @@ end
 
 function V11.version() return "11.0" end
 
+--[[ ============================================================
+  V11.1 — 웨이브 클리어 3택 부적(Boon) 카드
+  · 웨이브를 깰 때마다 카드 3장 중 1장을 골라 중첩한다 (로그라이크)
+  · 어명이 내리는 4의 배수 웨이브에서는 열지 않는다 (선택창이 겹치지 않게)
+  · 사파리판 palace-world/js/v11-boon.js 와 같은 13종 · 같은 수치
+  · 06_BoonSystem(서버) 이 오퍼·선택·중첩을, 06_BoonUI(클라이언트) 가 카드 UI 를 맡는다
+  ============================================================ ]]
+Shared.BOON_VERSION = "11.1"
+Shared.BOON = {}
+local Boon = Shared.BOON
+
+Boon.MAX_CARDS = 3        -- 한 번에 보여 주는 카드 수
+Boon.AUTO_SECONDS = 15    -- 사람이 고르지 않으면 자동 선택까지
+Boon.AUTO_FAST = 1.2      -- AI 자동사냥 중에는 빠르게
+Boon.EDICT_EVERY = 4      -- 어명 웨이브 (부적을 열지 않는다)
+
+Boon.RARITY = {
+	common = { w = 60, score = 1, col = "#9fb4d6", ko = "일반", en = "Common" },
+	rare = { w = 27, score = 2, col = "#5ab0ff", ko = "희귀", en = "Rare" },
+	epic = { w = 10, score = 3, col = "#b483ff", ko = "영웅", en = "Epic" },
+	legendary = { w = 3, score = 4, col = "#ffd05e", ko = "전설", en = "Legendary" },
+}
+Boon.RARITY_ORDER = { "common", "rare", "epic", "legendary" }
+
+-- key = 전투에서 읽는 배율 이름 (Boon.mul) · val = 1중첩당 값
+Boon.CARDS = {
+	{ id = "iron", icon = "⚔️", rarity = "common", max = 5, key = "atk", val = 0.12,
+		ko = "무쇠 검결", en = "Iron Edge",
+		koDesc = "아군·탑 공격력 +12%", enDesc = "Allies & towers ATK +12%" },
+	{ id = "tax", icon = "🪙", rarity = "common", max = 5, key = "gold", val = 0.15,
+		ko = "세도가의 인장", en = "Tax Seal",
+		koDesc = "금전 획득 +15%", enDesc = "Gold gain +15%" },
+	{ id = "scholar", icon = "📜", rarity = "common", max = 5, key = "xp", val = 0.20,
+		ko = "장원급제", en = "Top Scholar",
+		koDesc = "경험치 획득 +20%", enDesc = "EXP gain +20%" },
+	{ id = "wall", icon = "🧱", rarity = "common", max = 5, key = "hp", val = 150,
+		ko = "성벽 보강", en = "Rampart",
+		koDesc = "어좌 최대 HP +150 · 즉시 +150 회복", enDesc = "Throne max HP +150, heal +150 now" },
+
+	{ id = "volley", icon = "🏹", rarity = "rare", max = 4, key = "ranged", val = 0.18,
+		ko = "화살 세례", en = "Arrow Volley",
+		koDesc = "원거리 유닛 공격력 +18%", enDesc = "Ranged units ATK +18%" },
+	{ id = "medic", icon = "⚕️", rarity = "rare", max = 3, key = "heal", val = 0.40,
+		ko = "의관 파견", en = "Royal Physician",
+		koDesc = "어좌 회복량 +40%", enDesc = "Throne healing +40%" },
+	{ id = "reinforce", icon = "🛡️", rarity = "rare", max = 3, key = "summon", val = 0,
+		ko = "긴급 증원", en = "Emergency Muster",
+		koDesc = "정전 앞에 창병·포수 즉시 소환", enDesc = "Summon a spear & cannon guard at once" },
+	{ id = "greed", icon = "🏆", rarity = "rare", max = 3, key = "gold", val = 0.30,
+		ko = "탐욕의 성배", en = "Goblet of Greed",
+		koDesc = "금전 획득 +30%", enDesc = "Gold gain +30%" },
+
+	{ id = "drum", icon = "🥁", rarity = "epic", max = 3, key = "spd", val = 0.10,
+		ko = "진군의 북", en = "War Drum",
+		koDesc = "아군 공격 속도 +10%", enDesc = "Ally attack speed +10%" },
+	{ id = "frost", icon = "❄️", rarity = "epic", max = 3, key = "slow", val = 0.08,
+		ko = "서리 결계", en = "Frost Ward",
+		koDesc = "적 이동 속도 -8%", enDesc = "Enemy move speed -8%" },
+	{ id = "talisman", icon = "⚡", rarity = "epic", max = 3, key = "skill", val = 0.08,
+		ko = "천둥 부적", en = "Thunder Charm",
+		koDesc = "신분 스킬 재사용 대기 -8%", enDesc = "Skill cooldown -8%" },
+
+	{ id = "dragon", icon = "🐉", rarity = "legendary", max = 2, key = "atk", val = 0.35,
+		ko = "황룡의 가호", en = "Gold Dragon",
+		koDesc = "전군 공격력 +35%", enDesc = "All forces ATK +35%" },
+	{ id = "jade", icon = "💠", rarity = "legendary", max = 2, key = "jade", val = 2,
+		ko = "옥새의 축복", en = "Jade Seal",
+		koDesc = "웨이브 클리어 옥패 +2", enDesc = "Wave clear jade +2" },
+}
+
+Boon.BY_ID = {}
+Boon.ORDER = {}
+for _, card in ipairs(Boon.CARDS) do
+	Boon.BY_ID[card.id] = card
+	table.insert(Boon.ORDER, card.id)
+end
+
+-- 부적 상태표 (플레이어별 pd.boons) : [cardId] = 중첩 수
+function Boon.newState() return {} end
+
+function Boon.stack(st, id)
+	if type(st) ~= "table" then return 0 end
+	return tonumber(st[id]) or 0
+end
+
+function Boon.count(st)
+	local n = 0
+	if type(st) ~= "table" then return 0 end
+	for id, v in pairs(st) do
+		if Boon.BY_ID[id] and (tonumber(v) or 0) > 0 then n = n + 1 end
+	end
+	return n
+end
+
+function Boon.totalStacks(st)
+	local n = 0
+	if type(st) ~= "table" then return 0 end
+	for id, v in pairs(st) do
+		if Boon.BY_ID[id] then n = n + math.max(0, math.floor(tonumber(v) or 0)) end
+	end
+	return n
+end
+
+-- 1중첩 추가. 이미 최대면 false (오퍼에서도 빠진다)
+function Boon.addStack(st, id)
+	local card = Boon.BY_ID[id]
+	if not card or type(st) ~= "table" then return false end
+	local n = Boon.stack(st, id)
+	if n >= card.max then return false end
+	st[id] = n + 1
+	return true
+end
+
+function Boon.isMaxed(st, id)
+	local card = Boon.BY_ID[id]
+	if not card then return true end
+	return Boon.stack(st, id) >= card.max
+end
+
+-- 전투 배율. 모르는 키는 1
+function Boon.mul(st, key)
+	local iron, dragon = Boon.stack(st, "iron"), Boon.stack(st, "dragon")
+	local tax, greed = Boon.stack(st, "tax"), Boon.stack(st, "greed")
+	if key == "atk" then return (1 + 0.12 * iron) * (1 + 0.35 * dragon) end
+	if key == "gold" then return (1 + 0.15 * tax) * (1 + 0.30 * greed) end
+	if key == "xp" then return 1 + 0.20 * Boon.stack(st, "scholar") end
+	if key == "ranged" then return 1 + 0.18 * Boon.stack(st, "volley") end
+	if key == "heal" then return 1 + 0.40 * Boon.stack(st, "medic") end
+	if key == "spd" then return 1 + 0.10 * Boon.stack(st, "drum") end
+	if key == "slow" then return 0.92 ^ Boon.stack(st, "frost") end
+	if key == "skill" then return math.max(0.4, 1 - 0.08 * Boon.stack(st, "talisman")) end
+	return 1
+end
+
+function Boon.jadeBonus(st) return 2 * Boon.stack(st, "jade") end
+
+function Boon.weight(rarity, wave)
+	local row = Boon.RARITY[rarity] or Boon.RARITY.common
+	local w = row.w
+	wave = math.max(0, tonumber(wave) or 0)
+	if rarity == "legendary" then w = w + math.min(12, math.floor(wave / 6)) end
+	if rarity == "epic" then w = w + math.min(8, math.floor(wave / 10)) end
+	return w
+end
+
+function Boon.eligible(st)
+	local out = {}
+	for _, card in ipairs(Boon.CARDS) do
+		if not Boon.isMaxed(st, card.id) then table.insert(out, card) end
+	end
+	return out
+end
+
+-- 카드 n장 뽑기 (같은 카드가 두 번 나오지 않는다). rng 는 Random.new() 또는 math.random
+function Boon.roll(st, wave, rng, n)
+	n = math.max(1, math.min(Boon.MAX_CARDS, tonumber(n) or Boon.MAX_CARDS))
+	local pool = Boon.eligible(st)
+	local picked, guard = {}, 0
+	while #picked < n and #pool > 0 and guard < 80 do
+		guard = guard + 1
+		local sum = 0
+		for _, card in ipairs(pool) do sum = sum + Boon.weight(card.rarity, wave) end
+		local roll
+		if rng and rng.NextNumber then roll = rng:NextNumber(0, sum) else roll = math.random() * sum end
+		local acc, idx = 0, #pool
+		for i, card in ipairs(pool) do
+			acc = acc + Boon.weight(card.rarity, wave)
+			if roll <= acc then idx = i break end
+		end
+		table.insert(picked, pool[idx].id)
+		table.remove(pool, idx)
+	end
+	return picked
+end
+
+-- 자동 선택: 가장 희귀한 카드, 같은 희귀도면 덜 쌓인 카드
+function Boon.best(ids, st)
+	local best, bestScore = nil, -1
+	for _, id in ipairs(ids or {}) do
+		local card = Boon.BY_ID[id]
+		if card then
+			local s = (Boon.RARITY[card.rarity] or Boon.RARITY.common).score / (1 + 0.35 * Boon.stack(st, id))
+			if s > bestScore then bestScore, best = s, id end
+		end
+	end
+	return best
+end
+
+function Boon.name(id, lang)
+	local card = Boon.BY_ID[id]
+	if not card then return tostring(id) end
+	return (lang == "en") and card.en or card.ko
+end
+
+function Boon.desc(id, lang)
+	local card = Boon.BY_ID[id]
+	if not card then return "" end
+	return (lang == "en") and card.enDesc or card.koDesc
+end
+
+function Boon.rarityName(rarity, lang)
+	local row = Boon.RARITY[rarity] or Boon.RARITY.common
+	return (lang == "en") and row.en or row.ko
+end
+
+-- 요약 (토스트·툴팁): "무쇠 검결 3 · 세도가의 인장 2"
+function Boon.summary(st, lang)
+	local parts = {}
+	for _, id in ipairs(Boon.ORDER) do
+		local n = Boon.stack(st, id)
+		if n > 0 then table.insert(parts, Boon.name(id, lang) .. " " .. n) end
+	end
+	return table.concat(parts, " · ")
+end
+
+function Boon.version() return Shared.BOON_VERSION end
+
 return Shared
 ]]></ProtectedString>
 			</Properties>
@@ -3219,6 +3437,9 @@ Core.hooks.spawnOrb = function() end
 Core.hooks.applyEdict = function() end
 Core.hooks.banner = function() end
 Core.hooks.chainBolt = function() end
+-- V11.1 부적(06_BoonSystem 이 채운다)
+Core.hooks.boonWave = function() end
+Core.hooks.boonReset = function() end
 
 -- ---------------------------------------------------------------- RemoteEvent
 local function ensureRemote(name)
@@ -3303,6 +3524,8 @@ function Core.newData()
 		limited = {}, shards = {},
 		inviteCode = nil, inviteFriends = 0, inviteUsed = {},
 		marketBought = {},
+		-- V11.1 웨이브 클리어 3택 부적 (06_BoonSystem · 판마다 초기화)
+		boons = {},
 	}
 end
 
@@ -3316,6 +3539,45 @@ function Core.getData(player)
 	return pd
 end
 
+-- ---------------------------------------------------------------- V11.1 부적
+-- pd.boons = { [cardId] = 중첩 수 }. 06_BoonSystem 이 고르고, 전투는 이 배율만 읽는다.
+function Core.boonsOf(pd)
+	if type(pd) ~= "table" then return {} end
+	if type(pd.boons) ~= "table" then pd.boons = {} end
+	return pd.boons
+end
+
+function Core.boonMul(owner, key)
+	local pd = (type(owner) == "table") and owner or (owner and Core.playerData[owner]) or nil
+	if not pd then return 1 end
+	local Boon = Shared.BOON
+	if not Boon then return 1 end
+	return Boon.mul(Core.boonsOf(pd), key)
+end
+
+-- 여러 사람이 함께 쓰는 값(어좌 회복·적 이동 속도)은 접속자 중 가장 좋은(느린) 값을 쓴다
+function Core.worldBoonMul(key)
+	local best = Core.boonMul(nil, key)
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		local pd = Core.playerData[player]
+		if pd then
+			local v = Core.boonMul(pd, key)
+			if key == "slow" then
+				if v < best then best = v end
+			elseif v > best then
+				best = v
+			end
+		end
+	end
+	return best
+end
+
+function Core.resetBoons(pd)
+	if type(pd) ~= "table" then return false end
+	pd.boons = {}
+	return true
+end
+
 function Core.gainMul(pd)
 	local m = 1
 	if pd.vip > 0 then m = m * 2 end
@@ -3326,6 +3588,8 @@ function Core.gainMul(pd)
 	m = m * Shared.rebirthMul(pd.rebirths or 0)
 	m = m * Shared.inviteBonus(pd.inviteFriends or 0)
 	if Core.limitedGold then m = m * (1 + Core.limitedGold(pd)) end
+	-- V11.1 부적: 금전·경험치 배율
+	m = m * Core.boonMul(pd, "gold")
 	return m
 end
 function Core.addMoney(pd, amount)
@@ -3337,7 +3601,7 @@ end
 
 function Core.addExp(pd, amount)
 	if not pd or not amount then return 0 end
-	local v = amount * Core.gainMul(pd)
+	local v = amount * Core.gainMul(pd) * Core.boonMul(pd, "xp")
 	pd.exp = pd.exp + v
 	return v
 end
@@ -3402,6 +3666,7 @@ function Core.atkBuffMul(owner)
 	local rebirth = Shared.rebirthMul(pdOwner and pdOwner.rebirths or 0)
 	local limited = Core.limitedAtk and Core.limitedAtk(pdOwner) or 0
 	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1) * rebirth * (1 + limited)
+		* Core.boonMul(owner, "atk")   -- V11.1 부적(무쇠 검결 · 황룡의 가호)
 end
 
 -- ---------------------------------------------------------------- V6 장비
@@ -3681,6 +3946,9 @@ function Core.buildSave(pd, data)
 		-- V7 1v1 결투장 (점수 · 승 · 패)
 		arena = pd.arena or { points = 0, wins = 0, losses = 0 },
 		arenaVersion = 7,
+		-- V11.1 웨이브 클리어 3택 부적 (이번 판 중첩)
+		boons = Core.boonsOf(pd),
+		boonVersion = 11.1,
 	}
 	out = Core.v9SaveInto(out, pd)
 	out = Core.v10SaveInto(out, pd)
@@ -3729,6 +3997,16 @@ function Core.applySave(pd, data)
 	if data.slot5 then
 		pd.slot5 = true
 		pd.slot5Source = data.slot5Source
+	end
+	-- V11.1 부적 복원 (모르는 id·음수는 버린다)
+	if type(data.boons) == "table" and Shared.BOON then
+		local st = {}
+		for id, n in pairs(data.boons) do
+			local card = Shared.BOON.BY_ID[id]
+			n = math.floor(tonumber(n) or 0)
+			if card and n > 0 then st[id] = math.min(card.max, n) end
+		end
+		pd.boons = st
 	end
 	-- V7 결투장 전적 복원 (없던 저장본은 0점 훈련병)
 	if type(data.arena) == "table" then
@@ -3821,6 +4099,7 @@ function Core.doRebirth(pd, wave)
 	Core.world.waveOn = false
 	Core.world.spawnQueue = {}
 	Core.world.throneHp = Core.world.throneMax
+	pd.boons = {}          -- V11.1 환생 = 새 판 → 부적 초기화
 	return { ok = true, rebirths = pd.rebirths, mul = Core.rebirthMul(pd), tokens = pd.rebirthTokens,
 		unlockedSlot5 = unlocked, jade = Shared.REBIRTH.JADE }
 end
@@ -6656,6 +6935,8 @@ startWave = function(player)
 	Core.world.spawnT = 0.5
 	Core.world.countdown = 0
 	local wave = Core.world.wave
+	-- V11.1: 1웨이브 시작은 새 판 → 부적(3택 카드) 중첩을 비운다
+	if wave == 1 and Core.hooks.boonReset then Core.hooks.boonReset() end
 	-- V5: 임무 진행 · 장착 덱 소환
 	Core.progress.reach("wave3", wave)
 	if Core.hooks.spawnDeck then
@@ -6783,6 +7064,7 @@ local function updateWave(dt)
 						local sid = pd.stage or "normal"
 						if (pd.bestStage[sid] or 0) < w.wave then pd.bestStage[sid] = w.wave end
 						local jadeGain = math.floor((3 + math.floor(w.wave / 3)) * goldMul * synJade + 0.5)
+							+ (Shared.BOON and Shared.BOON.jadeBonus(Core.boonsOf(pd)) or 0)   -- V11.1 옥새의 축복
 						Core.addMoney(pd, math.floor(rm * synGold + 0.5))
 						Core.addExp(pd, re)
 						if Core.progress.v10Wave then Core.progress.v10Wave(pd, w.wave) end
@@ -6814,9 +7096,12 @@ local function updateWave(dt)
 					end
 				end
 				w.countdown = 22
-				w.throneHp = math.min(w.throneMax, w.throneHp + CFG.THRONE_REPAIR)
+				-- V11.1 의관 파견: 어좌 회복량 +40% (접속자 중 가장 좋은 값)
+				w.throneHp = math.min(w.throneMax, w.throneHp + math.floor(CFG.THRONE_REPAIR * Core.worldBoonMul("heal") + 0.5))
 				-- 웨이브 클리어마다 어명 1개 (4웨이브마다는 하이리스크)
 				if Core.hooks.applyEdict then Core.hooks.applyEdict(w.wave) end
+				-- V11.1 웨이브 클리어 3택 부적 (4의 배수는 어명이 우선 → 06_BoonSystem 이 건너뛴다)
+				if Core.hooks.boonWave then Core.hooks.boonWave(w.wave) end
 				Core.syncAll()
 			end
 		end
@@ -6957,7 +7242,7 @@ local function updateUnits(dt)
 			-- V6 장비: 공속(쿨)·사거리·치명타
 			local gearSpd = Core.gearMul(u.owner, "spd")
 			local gearRng = Core.gearMul(u.owner, "rng")
-			u.cd = u.cd - dt * haste * gearSpd
+			u.cd = u.cd - dt * haste * gearSpd * Core.boonMul(u.owner, "spd")   -- V11.1 진군의 북
 			u.bob = u.bob + dt * 6
 			-- V8 훈민정음: 아군 공속 +40% (유지 시간 동안)
 			if hpd and (hpd.allySpd or 0) > 0 then u.cd = u.cd - dt * 0.4 * gearSpd end
@@ -7005,6 +7290,7 @@ local function updateUnits(dt)
 						chainBolt(u, tg, t.atk * mul, u.owner)
 					elseif t.ranged then
 						local mode = u.kind == "hwacha" and "rocket" or (u.kind == "posu" and "cannon" or "arrow")
+						dmg = dmg * Core.boonMul(u.owner, "ranged")   -- V11.1 화살 세례
 						fireProjectile(u.x, 4.4, u.z, tg, dmg, t.aoe or (mode == "cannon" and 7 or 0),
 							mode == "rocket" and Color3.fromRGB(255, 138, 42) or Color3.fromRGB(255, 217, 160), u.owner, mode)
 					else
@@ -7081,6 +7367,7 @@ end
 
 local function updateEnemies(dt)
 	local w = Core.world
+	local boonSlow = Core.worldBoonMul("slow")   -- V11.1 서리 결계
 	for i = #Core.enemies, 1, -1 do
 		local e = Core.enemies[i]
 		if e.dead then
@@ -7138,7 +7425,7 @@ local function updateEnemies(dt)
 				if stunned then
 					-- 기절 중에는 움직이지도 공격하지도 않는다
 				elseif d > range then
-					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local slowMul = ((e.slowT and e.slowT > 0) and 0.6 or 1) * boonSlow
 					local step = math.min(t.spd * slowMul * dt, d - range + 0.1)
 					e.x += dx / d * step
 					e.z += dz / d * step
@@ -7167,7 +7454,7 @@ local function updateEnemies(dt)
 					e.rp += 1
 					e.atThrone = e.rp > #e.route
 				else
-					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local slowMul = ((e.slowT and e.slowT > 0) and 0.6 or 1) * boonSlow
 					local step = math.min(dt * t.spd * slowMul, dist)
 					e.x += dx / dist * step
 					e.z += dz / dist * step
@@ -7653,7 +7940,7 @@ local function useSkill(player)
 		Core.notify(player, "어명! 적 " .. displaced .. "기 밀치기 · 금위군 " .. summoned .. "기 · 공격력 +60%", "gold")
 	end
 
-	pd.skillCd = sk.cd
+	pd.skillCd = sk.cd * Core.boonMul(pd, "skill")   -- V11.1 천둥 부적(재사용 대기 -8%/중첩)
 	Core.syncPlayer(player)
 	return true
 end
@@ -11533,6 +11820,243 @@ for _, p in ipairs(Players:GetPlayers()) do task.spawn(onJoin, p) end
 ]]></ProtectedString>
 			</Properties>
 		</Item>
+		<Item class="Script" referent="RBX00000000000000000000000000000038">
+			<Properties>
+				<string name="Name">06_BoonSystem</string>
+				<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  06_BoonSystem  (Script)
+  붙여넣는 곳 : ServerScriptService → Script, 이름 "06_BoonSystem"  (05 뒤 · 07 앞)
+
+  궁궐 디펜스 V11.1 — 웨이브 클리어 3택 부적(Boon) 카드
+    · 웨이브를 깰 때마다 카드 3장을 뽑아 플레이어마다 따로 보여 준다 (로그라이크 중첩)
+    · 어명이 내리는 4의 배수 웨이브에서는 열지 않는다 — 선택창이 겹치지 않게
+    · 15초 안에 고르지 않으면 서버가 가장 좋은 카드로 자동 선택 (AI 자동사냥은 1.2초)
+    · 즉시 효과: 성벽 보강(어좌 최대 HP +150) · 긴급 증원(창병·포수 소환)
+    · 지속 효과: 중첩만 쌓고, 전투(02)와 스킬(03)이 PalaceCore.boonMul 로 읽는다
+    · 1웨이브 시작(새 판) · 환생 · 재접속에서 초기화, 05_Persistence 가 저장본에 담는다
+  카드 표와 수치는 PalaceShared.BOON 한 곳에만 있다 (06_BoonUI 도 같은 표를 본다).
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Core = require(script.Parent:WaitForChild("PalaceCore"))
+
+local Boon = Shared.BOON
+local REMOTE = Core.getRemote(Shared.REMOTES.BOON)
+
+-- ---------------------------------------------------------------- 오퍼 상태
+-- offers[player] = { ids = {카드3}, wave = n, left = 초, auto = bool }
+local offers = {}
+
+local function boonsOf(player)
+	local pd = Core.getData(player)
+	if not pd then return nil, nil end
+	return pd, Core.boonsOf(pd)
+end
+
+local function isAuto(pd)
+	-- V10 AI 자동사냥 중이면 카드도 빨리 넘긴다
+	if pd and type(pd.v10) == "table" and pd.v10.autoHunt then return true end
+	if Core.world and Core.world.autoSkip then return true end
+	return false
+end
+
+local function sendOffer(player, offer)
+	if not player or not player.Parent or not offer then return end
+	local pd, st = boonsOf(player)
+	if not st then return end
+	REMOTE:FireClient(player, {
+		kind = "boonOffer",
+		ids = offer.ids,
+		wave = offer.wave,
+		secs = offer.left,
+		maxSecs = offer.auto and Boon.AUTO_FAST or Boon.AUTO_SECONDS,
+		auto = offer.auto and true or false,
+		stacks = st,
+	})
+end
+
+local function sendState(player, extra)
+	if not player or not player.Parent then return end
+	local pd, st = boonsOf(player)
+	if not st then return end
+	local payload = {
+		kind = "boonState",
+		stacks = st,
+		count = Boon.count(st),
+		total = Boon.totalStacks(st),
+		atk = Boon.mul(st, "atk"),
+		gold = Boon.mul(st, "gold"),
+		xp = Boon.mul(st, "xp"),
+		jade = Boon.jadeBonus(st),
+		summary = Boon.summary(st, "ko"),
+	}
+	if type(extra) == "table" then
+		for k, v in pairs(extra) do payload[k] = v end
+	end
+	REMOTE:FireClient(player, payload)
+end
+
+-- ---------------------------------------------------------------- 즉시 효과
+local function healThrone(amount)
+	local w = Core.world
+	w.throneHp = math.min(w.throneMax, w.throneHp + amount)
+end
+
+local function applyImmediate(player, pd, id)
+	if id == "wall" then
+		local w = Core.world
+		w.throneMax = w.throneMax + 150
+		healThrone(150)
+		Core.hooks.banner("성벽 보강", "어좌 최대 HP +150 · 즉시 회복", "gold")
+	elseif id == "reinforce" then
+		-- 정전(어좌) 앞에 창병·포수 한 기씩
+		local th = Shared.THRONE
+		local kinds = { "changbyeong", "posu" }
+		for i, kind in ipairs(kinds) do
+			local x = th.x + (i == 1 and -8 or 8)
+			local z = th.z + 34
+			Core.hooks.spawnUnit(kind, x, z, { x = x, z = z }, player)
+			Core.hooks.burst(x, 3, z, Color3.fromRGB(255, 224, 160), 10, 5)
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- 선택
+local function pickFor(player, id, auto)
+	local offer = offers[player]
+	if not offer then return false, "noff" end
+	if not id or not table.find(offer.ids, id) then return false, "notoffered" end
+	local pd, st = boonsOf(player)
+	if not pd or not st then return false, "noplayer" end
+	if not Boon.addStack(st, id) then return false, "maxed" end
+
+	applyImmediate(player, pd, id)
+	offers[player] = nil
+
+	local card = Boon.BY_ID[id]
+	local n = Boon.stack(st, id)
+	Core.notify(player, string.format("부적 · %s %d/%d%s", Boon.name(id, "ko"), n, card.max,
+		auto and " (자동)" or ""), "gold")
+	if card.rarity == "legendary" then
+		Core.hooks.banner("전설 부적!", Boon.name(id, "ko") .. " " .. n .. "중첩", "jackpot")
+	end
+	Core.syncPlayer(player)
+	sendState(player, { picked = id, stack = n, max = card.max, rarity = card.rarity, auto = auto and true or false })
+	REMOTE:FireClient(player, { kind = "boonClose" })
+	return true
+end
+
+-- ---------------------------------------------------------------- 오퍼 열기
+local function openOffer(player, wave)
+	if not player or not player.Parent then return nil end
+	if offers[player] then return nil end                    -- 이미 떠 있으면 그대로 둔다
+	if wave <= 0 then return nil end
+	if wave % Boon.EDICT_EVERY == 0 then return nil end      -- 어명 웨이브는 비켜 준다
+	local pd, st = boonsOf(player)
+	if not st then return nil end
+	local ids = Boon.roll(st, wave, Core.rng, Boon.MAX_CARDS)
+	if #ids == 0 then return nil end                          -- 모든 카드가 최대 중첩
+	local auto = isAuto(pd)
+	local offer = { ids = ids, wave = wave, auto = auto, left = auto and Boon.AUTO_FAST or Boon.AUTO_SECONDS }
+	offers[player] = offer
+	sendOffer(player, offer)
+	return offer
+end
+
+local -- 02 가 웨이브 클리어 직후 부른다
+Core.hooks.boonWave = function(wave)
+	for _, player in ipairs(Players:GetPlayers()) do
+		openOffer(player, tonumber(wave) or Core.world.wave)
+	end
+end
+
+-- 새 판(1웨이브) · 환생 · 재접속
+Core.hooks.boonReset = function(player)
+	if player then
+		local pd = boonsOf(player)
+		if pd then pd.boons = {} end
+		offers[player] = nil
+		sendState(player)
+		sendClose(player)
+		return true
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		Core.hooks.boonReset(p)
+	end
+	return true
+end
+
+function sendClose(player)
+	if player and player.Parent then REMOTE:FireClient(player, { kind = "boonClose" }) end
+end
+
+-- ---------------------------------------------------------------- 원격
+REMOTE.OnServerEvent:Connect(function(player, action, arg)
+	if type(action) ~= "string" then return end
+	if action == "Pick" then
+		local ok, reason = pickFor(player, arg, false)
+		if not ok then
+			if reason == "maxed" then Core.notify(player, "이미 최대 중첩입니다", "warn") end
+			sendState(player)
+		end
+	elseif action == "State" then
+		local offer = offers[player]
+		if offer then sendOffer(player, offer) end
+		sendState(player)
+	end
+end)
+
+-- ---------------------------------------------------------------- 자동 선택 타이머
+RunService.Heartbeat:Connect(function(dt)
+	if not next(offers) then return end
+	local w = Core.world
+	for player, offer in pairs(offers) do
+		if not player.Parent then
+			offers[player] = nil
+		elseif not w.waveOn and w.countdown <= 0 and not w.retry then
+			offers[player] = nil                    -- 판이 끝났으면 카드를 거둔다
+		else
+			offer.left -= dt
+			if offer.left <= 0 then
+				local pd, st = boonsOf(player)
+				local id = st and Boon.best(offer.ids, st) or nil
+				offer.left = 0
+				if id then
+					pickFor(player, id, true)
+				else
+					offers[player] = nil
+					REMOTE:FireClient(player, { kind = "boonClose" })
+				end
+			end
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- 접속/이탈
+Players.PlayerRemoving:Connect(function(player)
+	offers[player] = nil
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	task.delay(3, function()
+		if player.Parent then sendState(player) end
+	end)
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+	task.delay(3, function()
+		if player.Parent then sendState(player) end
+	end)
+end
+
+print("[PalaceDefense] 06_BoonSystem 시작 — 웨이브 클리어 3택 부적 " .. tostring(#Boon.CARDS) .. "종")
+]]></ProtectedString>
+			</Properties>
+		</Item>
 	</Item>
 	<Item class="StarterGui" referent="RBX0000000000000000000000000000000D">
 		<Properties>
@@ -14565,6 +15089,281 @@ task.delay(0.6, function()
 	ACTION:FireServer("Menu")
 	showToast(T("hud.welcome"), "gold")
 end)
+]]></ProtectedString>
+				</Properties>
+			</Item>
+			<Item class="LocalScript" referent="RBX00000000000000000000000000000039">
+				<Properties>
+					<string name="Name">06_BoonUI</string>
+					<ProtectedString name="Source"><![CDATA[--[[ ============================================================
+  06_BoonUI  (LocalScript)
+  붙여넣는 곳 : StarterPlayer → StarterPlayerScripts → LocalScript, 이름 "06_BoonUI"
+
+  궁궐 디펜스 V11.1 — 웨이브 클리어 3택 부적(Boon) 카드 UI
+    · 화면 아래 하단 HUD(스킬 버튼·체력 바)를 가리지 않는 바텀 시트
+    · 카드 3장: 희귀도 색 테두리 · 아이콘 · 이름 · 효과 · 중첩 핍 · 선택 버튼
+    · 남은 시간 바와 초 표시 (15초 · AI 자동사냥 1.2초)
+    · 한국어/영어 — 카드 문구는 PalaceShared.BOON 의 ko/en 를 그대로 쓴다
+  서버(06_BoonSystem)가 보내는 kind: boonOffer / boonState / boonClose
+  클라이언트 → 서버: Pick(id) · State
+  ============================================================ ]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local LocalizationService = game:GetService("LocalizationService")
+local RunService = game:GetService("RunService")
+
+local Shared = require(ReplicatedStorage:WaitForChild("PalaceShared"))
+local Boon = Shared.BOON
+local REMOTE = ReplicatedStorage:WaitForChild(Shared.REMOTES.BOON)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local lang = Shared.langFromLocale(LocalizationService.RobloxLocaleId)
+local function L(ko, en) return (lang == "en") and en or ko end
+
+local RARITY_COLOR = {
+	common = Color3.fromRGB(159, 180, 214),
+	rare = Color3.fromRGB(90, 176, 255),
+	epic = Color3.fromRGB(180, 131, 255),
+	legendary = Color3.fromRGB(255, 208, 94),
+}
+
+-- ---------------------------------------------------------------- 위젯
+local function corner(inst, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 10)
+	c.Parent = inst
+	return c
+end
+
+local function stroke(inst, color, thickness, transparency)
+	local s = Instance.new("UIStroke")
+	s.Color = color or Color3.fromRGB(120, 200, 255)
+	s.Thickness = thickness or 1.4
+	s.Transparency = transparency or 0.2
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+local function gradient(inst, top, bottom)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, top or Color3.fromRGB(38, 34, 58)),
+		ColorSequenceKeypoint.new(1, bottom or Color3.fromRGB(11, 11, 19)),
+	})
+	g.Parent = inst
+	return g
+end
+
+local function text(parent, name, pos, size, txt, color, maxSize)
+	local l = Instance.new("TextLabel")
+	l.Name = name
+	l.Position = pos
+	l.Size = size
+	l.BackgroundTransparency = 1
+	l.Text = txt or ""
+	l.TextColor3 = color or Color3.fromRGB(242, 246, 255)
+	l.Font = Enum.Font.GothamBold
+	l.TextScaled = true
+	l.TextWrapped = true
+	l.Parent = parent
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = maxSize or 18
+	c.MinTextSize = 8
+	c.Parent = l
+	return l
+end
+
+-- ---------------------------------------------------------------- 화면
+local gui = Instance.new("ScreenGui")
+gui.Name = "PalaceBoon"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 40
+gui.Parent = playerGui
+
+local function newSheet()
+	if gui:FindFirstChild("Sheet") then gui.Sheet:Destroy() end
+	local sheet = Instance.new("Frame")
+	sheet.Name = "Sheet"
+	sheet.AnchorPoint = Vector2.new(0.5, 1)
+	sheet.Position = UDim2.new(0.5, 0, 1, -160)      -- 하단 HUD(스킬 146px) 위
+	sheet.Size = UDim2.new(1, -24, 0, 208)
+	sheet.BackgroundColor3 = Color3.fromRGB(8, 11, 20)
+	sheet.BackgroundTransparency = 0.08
+	sheet.BorderSizePixel = 0
+	sheet.Visible = false
+	sheet.ZIndex = 5
+	sheet.Parent = gui
+	corner(sheet, 18)
+	stroke(sheet, Color3.fromRGB(120, 200, 255), 1.2, 0.55)
+	gradient(sheet, Color3.fromRGB(22, 20, 38), Color3.fromRGB(8, 9, 16))
+
+	local head = Instance.new("Frame")
+	head.Name = "Head"
+	head.Position = UDim2.new(0, 10, 0, 6)
+	head.Size = UDim2.new(1, -20, 0, 22)
+	head.BackgroundTransparency = 1
+	head.Parent = sheet
+
+	local kick = text(head, "Kick", UDim2.new(0, 0, 0, 2), UDim2.new(0, 132, 0, 18), "", Color3.fromRGB(159, 230, 255), 13)
+	kick.TextXAlignment = Enum.TextXAlignment.Left
+
+	local title = text(head, "Title", UDim2.new(0, 136, 0, 2), UDim2.new(0, 190, 0, 18), "", Color3.fromRGB(255, 243, 214), 15)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+
+	local timer = text(head, "Timer", UDim2.new(1, -150, 0, 1), UDim2.new(0, 150, 0, 20), "", Color3.fromRGB(255, 224, 160), 14)
+	timer.TextXAlignment = Enum.TextXAlignment.Right
+
+	local barBg = Instance.new("Frame")
+	barBg.Name = "BarBg"
+	barBg.AnchorPoint = Vector2.new(1, 0)
+	barBg.Position = UDim2.new(1, -2, 1, 4)
+	barBg.Size = UDim2.new(0, 150, 0, 4)
+	barBg.BackgroundColor3 = Color3.fromRGB(8, 10, 18)
+	barBg.BorderSizePixel = 0
+	barBg.Parent = head
+	corner(barBg, 99)
+
+	local bar = Instance.new("Frame")
+	bar.Name = "Bar"
+	bar.Size = UDim2.fromScale(1, 1)
+	bar.BackgroundColor3 = Color3.fromRGB(255, 190, 90)
+	bar.BorderSizePixel = 0
+	bar.Parent = barBg
+	corner(bar, 99)
+
+	local row = Instance.new("Frame")
+	row.Name = "Row"
+	row.Position = UDim2.new(0, 10, 0, 32)
+	row.Size = UDim2.new(1, -20, 1, -40)
+	row.BackgroundTransparency = 1
+	row.Parent = sheet
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.Padding = UDim.new(0, 8)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = row
+
+	return sheet
+end
+
+local sheet = newSheet()
+
+local function makeCard(card, stack, index)
+	local rar = RARITY_COLOR[card.rarity] or RARITY_COLOR.common
+	local b = Instance.new("TextButton")
+	b.Name = card.id
+	b.LayoutOrder = index
+	b.Size = UDim2.new(0.315, 0, 1, 0)
+	b.BackgroundColor3 = Color3.fromRGB(16, 15, 26)
+	b.BorderSizePixel = 0
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.Parent = sheet.Row
+	corner(b, 14)
+	stroke(b, rar, 2, 0.05)
+	gradient(b, Color3.fromRGB(40, 34, 56), Color3.fromRGB(10, 10, 18))
+
+	local badge = text(b, "Rarity", UDim2.new(0.5, -34, 0, 8), UDim2.new(0, 68, 0, 16),
+		string.upper(Boon.rarityName(card.rarity, lang)), rar, 12)
+	badge.TextXAlignment = Enum.TextXAlignment.Center
+
+	text(b, "Icon", UDim2.new(0, 0, 0, 26), UDim2.new(1, 0, 0, 34), card.icon, Color3.fromRGB(255, 255, 255), 30)
+	text(b, "Name", UDim2.new(0, 4, 0, 62), UDim2.new(1, -8, 0, 22), Boon.name(card.id, lang),
+		Color3.fromRGB(255, 246, 226), 16)
+	text(b, "Desc", UDim2.new(0, 6, 0, 86), UDim2.new(1, -12, 0, 44), Boon.desc(card.id, lang),
+		Color3.fromRGB(185, 200, 226), 12)
+
+	local pips = {}
+	for i = 1, card.max do
+		table.insert(pips, (i <= stack) and "●" or "○")
+	end
+	text(b, "Pips", UDim2.new(0, 0, 1, -46), UDim2.new(1, 0, 0, 14), table.concat(pips), rar, 12)
+
+	local key = text(b, "Key", UDim2.new(0, 8, 1, -28), UDim2.new(1, -16, 0, 22),
+		(stack > 0) and L("중첩 강화", "STACK UP") or L("선택", "SELECT"), Color3.fromRGB(27, 18, 6), 14)
+	key.ZIndex = 2
+	local keyBg = Instance.new("Frame")
+	keyBg.Name = "KeyBg"
+	keyBg.Position = UDim2.new(0, 8, 1, -28)
+	keyBg.Size = UDim2.new(1, -16, 0, 22)
+	keyBg.BackgroundColor3 = Color3.fromRGB(255, 214, 120)
+	keyBg.BorderSizePixel = 0
+	keyBg.ZIndex = 1
+	keyBg.Parent = b
+	corner(keyBg, 7)
+
+	b.MouseButton1Click:Connect(function()
+		if not sheet.Visible then return end
+		REMOTE:FireServer("Pick", card.id)
+	end)
+	return b
+end
+
+-- ---------------------------------------------------------------- 그리기
+local current = { ids = {}, wave = 0, left = 0, maxSecs = Boon.AUTO_SECONDS, auto = false }
+
+local function renderOffer(payload)
+	for _, child in ipairs(sheet.Row:GetChildren()) do
+		if child:IsA("TextButton") then child:Destroy() end
+	end
+	local stacks = payload.stacks or {}
+	local ids = payload.ids or {}
+	for i, id in ipairs(ids) do
+		local card = Boon.BY_ID[id]
+		if card then makeCard(card, Boon.stack(stacks, id), i) end
+	end
+	current.ids = ids
+	current.wave = payload.wave or 0
+	current.left = payload.secs or Boon.AUTO_SECONDS
+	current.maxSecs = payload.maxSecs or Boon.AUTO_SECONDS
+	current.auto = payload.auto and true or false
+
+	sheet.Head.Kick.Text = L("웨이브 " .. current.wave .. " 클리어", "WAVE " .. current.wave .. " CLEAR")
+	sheet.Head.Title.Text = L("전령의 부적", "Herald's Boon")
+	sheet.Head.Timer.Text = string.format("%d %s", math.ceil(current.left), L("초", "s"))
+	sheet.Head.BarBg.Bar.Size = UDim2.fromScale(1, 1)
+	sheet.Visible = true
+	sheet.Position = UDim2.new(0.5, 0, 1, -100)
+	TweenService:Create(sheet, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = UDim2.new(0.5, 0, 1, -160) }):Play()
+end
+
+local function closeSheet()
+	if not sheet.Visible then return end
+	sheet.Visible = false
+	current.ids = {}
+end
+
+REMOTE.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then return end
+	if payload.kind == "boonOffer" then
+		renderOffer(payload)
+	elseif payload.kind == "boonClose" then
+		closeSheet()
+	elseif payload.kind == "boonState" then
+		closeSheet()
+	end
+end)
+
+-- 남은 시간 바 (서버가 15초를 세고, 화면은 부드럽게만 따라간다)
+RunService.RenderStepped:Connect(function(dt)
+	if not sheet.Visible then return end
+	current.left = math.max(0, current.left - dt)
+	local pct = (current.maxSecs > 0) and math.clamp(current.left / current.maxSecs, 0, 1) or 0
+	sheet.Head.BarBg.Bar.Size = UDim2.fromScale(pct, 1)
+	sheet.Head.Timer.Text = string.format("%d %s", math.ceil(current.left), L("초", "s"))
+end)
+
+REMOTE:FireServer("State")
+print("[PalaceDefense] 06_BoonUI 시작 — 웨이브 클리어 3택 부적 카드 UI")
 ]]></ProtectedString>
 				</Properties>
 			</Item>

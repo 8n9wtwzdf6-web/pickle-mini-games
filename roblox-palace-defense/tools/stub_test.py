@@ -1425,6 +1425,92 @@ check("v11.bossTimer", (pd2.v11.boss.nextAt or 0) > os.time() + 100, tostring(pd
 pd2.v11.chasu = {}
 local g = Core.grantGear(pd2, "t150_weapon", true)
 check("v11.grantTier", g ~= nil and g.dup == false and Core.gearOf(pd2).owned.t150_weapon == true, "")
+
+-- ================================================================ V11.1 부적(3택 카드)
+local B = Shared.BOON
+check("boon.version", Shared.BOON_VERSION == "11.1" and B.version() == "11.1", tostring(Shared.BOON_VERSION))
+check("boon.remote", Shared.REMOTES.BOON == "PalaceBoon", tostring(Shared.REMOTES.BOON))
+check("boon.cards13", #B.CARDS == 13 and #B.ORDER == 13, tostring(#B.CARDS))
+local rarSet, bilingual = {}, true
+for _, card in ipairs(B.CARDS) do
+  rarSet[card.rarity] = true
+  if not (card.ko and card.en and card.koDesc and card.enDesc and card.icon) then bilingual = false end
+  if not B.RARITY[card.rarity] then bilingual = false end
+end
+local rarCount = 0
+for _ in pairs(rarSet) do rarCount = rarCount + 1 end
+check("boon.rarities4", rarCount == 4, tostring(rarCount))
+check("boon.bilingual", bilingual, "")
+
+-- 중첩 · 최대치
+local bo = B.newState()
+check("boon.cleanStart", B.count(bo) == 0 and B.mul(bo, "atk") == 1, "")
+B.addStack(bo, "iron"); B.addStack(bo, "iron"); B.addStack(bo, "dragon")
+check("boon.stacks", B.stack(bo, "iron") == 2 and B.stack(bo, "dragon") == 1 and B.count(bo) == 2, tostring(B.stack(bo, "iron")))
+check("boon.mulAtk", math.abs(B.mul(bo, "atk") - (1 + 0.12 * 2) * 1.35) < 0.0001, tostring(B.mul(bo, "atk")))
+local bo2 = B.newState()
+B.addStack(bo2, "tax"); B.addStack(bo2, "tax")
+check("boon.mulGold", math.abs(B.mul(bo2, "gold") - (1 + 0.15 * 2)) < 0.0001, tostring(B.mul(bo2, "gold")))
+B.addStack(bo2, "scholar")
+check("boon.mulXp", math.abs(B.mul(bo2, "xp") - 1.2) < 0.0001, tostring(B.mul(bo2, "xp")))
+local bo3 = B.newState()
+for _ = 1, 3 do B.addStack(bo3, "frost") end
+check("boon.mulSlow", math.abs(B.mul(bo3, "slow") - 0.92 * 0.92 * 0.92) < 0.0001, tostring(B.mul(bo3, "slow")))
+for _ = 1, 3 do B.addStack(bo3, "talisman") end
+check("boon.mulSkill", math.abs(B.mul(bo3, "skill") - 0.76) < 0.0001, tostring(B.mul(bo3, "skill")))
+local bo4 = B.newState()
+for _ = 1, 9 do B.addStack(bo4, "wall") end          -- 최대 5
+check("boon.maxClamp", B.stack(bo4, "wall") == 5 and B.addStack(bo4, "wall") == false, tostring(B.stack(bo4, "wall")))
+local bo5 = B.newState()
+B.addStack(bo5, "jade"); B.addStack(bo5, "jade")
+check("boon.jadeBonus", B.jadeBonus(bo5) == 4, tostring(B.jadeBonus(bo5)))
+
+-- 3택 오퍼
+local bo6 = B.newState()
+local ids = B.roll(bo6, 7, Core.rng, 3)
+local uniq = {}
+for _, id in ipairs(ids) do uniq[id] = (uniq[id] or 0) + 1 end
+local dup = false
+for _, n in pairs(uniq) do if n > 1 then dup = true end end
+check("boon.roll3", #ids == 3 and not dup, table.concat(ids, ","))
+local everyCard = B.newState()
+for _, card in ipairs(B.CARDS) do
+  for _ = 1, card.max do B.addStack(everyCard, card.id) end
+end
+check("boon.rollMaxed", #B.roll(everyCard, 9, Core.rng, 3) == 0 and #B.eligible(everyCard) == 0, "")
+check("boon.best", B.best({ "iron", "jade", "tax" }, B.newState()) == "jade", tostring(B.best({ "iron", "jade", "tax" }, B.newState())))
+check("boon.name", B.name("iron", "en") == "Iron Edge" and B.name("iron", "ko") == "무쇠 검결", B.name("iron", "en"))
+check("boon.summary", string.find(B.summary(bo, "ko"), "무쇠 검결 2") ~= nil, B.summary(bo, "ko"))
+
+-- 전투 반영: 금전 · 경험치 · 공격력
+local bp = Core.newData()
+Core.boonsOf(bp).tax = 2
+local beforeMoney = bp.money
+Core.addMoney(bp, 100)
+local goldGain = bp.money - beforeMoney
+check("boon.goldLive", math.abs(goldGain - 100 * Core.gainMul(bp)) < 0.001 and goldGain > 100, tostring(goldGain))
+local beforeExp = bp.exp
+Core.addExp(bp, 100)
+check("boon.xpLive", (bp.exp - beforeExp) > 100, tostring(bp.exp - beforeExp))
+local bp2 = Core.newData()
+Core.boonsOf(bp2).iron = 2
+check("boon.atkLive", math.abs(Core.atkBuffMul(bp2) - Core.boonMul(bp2, "atk")) < 0.001 and Core.boonMul(bp2, "atk") > 1.2,
+  tostring(Core.atkBuffMul(bp2)))
+check("boon.worldNone", Core.worldBoonMul("slow") == 1 and Core.worldBoonMul("heal") == 1, "")
+
+-- 저장 · 복원 (모르는 id · 최대치 초과는 버린다)
+local bp3 = Core.newData()
+bp3.boons = { iron = 2, dragon = 1, jade = 9, bogus = 3 }
+local snap3 = Core.buildSave(bp3, {})
+check("boon.save", type(snap3.boons) == "table" and snap3.boons.iron == 2, tostring(snap3.boonVersion))
+local back3 = Core.newData()
+Core.applySave(back3, snap3)
+check("boon.restore", back3.boons.iron == 2 and back3.boons.dragon == 1 and back3.boons.bogus == nil and back3.boons.jade == 2,
+  tostring(back3.boons.jade))
+check("boon.reset", Core.resetBoons(back3) == true and Core.boonsOf(back3).iron == nil, "")
+
+-- 훅 (02 가 웨이브 클리어 때 부른다)
+check("boon.hooks", type(Core.hooks.boonWave) == "function" and type(Core.hooks.boonReset) == "function", "")
 return res
 """
 

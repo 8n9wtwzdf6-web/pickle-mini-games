@@ -288,7 +288,7 @@ local function useSkill(player)
 		Core.notify(player, "어명! 적 " .. displaced .. "기 밀치기 · 금위군 " .. summoned .. "기 · 공격력 +60%", "gold")
 	end
 
-	pd.skillCd = sk.cd
+	pd.skillCd = sk.cd * Core.boonMul(pd, "skill")   -- V11.1 천둥 부적(재사용 대기 -8%/중첩)
 	Core.syncPlayer(player)
 	return true
 end

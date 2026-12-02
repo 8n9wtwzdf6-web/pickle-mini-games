@@ -1722,6 +1722,8 @@ startWave = function(player)
 	Core.world.spawnT = 0.5
 	Core.world.countdown = 0
 	local wave = Core.world.wave
+	-- V11.1: 1웨이브 시작은 새 판 → 부적(3택 카드) 중첩을 비운다
+	if wave == 1 and Core.hooks.boonReset then Core.hooks.boonReset() end
 	-- V5: 임무 진행 · 장착 덱 소환
 	Core.progress.reach("wave3", wave)
 	if Core.hooks.spawnDeck then
@@ -1849,6 +1851,7 @@ local function updateWave(dt)
 						local sid = pd.stage or "normal"
 						if (pd.bestStage[sid] or 0) < w.wave then pd.bestStage[sid] = w.wave end
 						local jadeGain = math.floor((3 + math.floor(w.wave / 3)) * goldMul * synJade + 0.5)
+							+ (Shared.BOON and Shared.BOON.jadeBonus(Core.boonsOf(pd)) or 0)   -- V11.1 옥새의 축복
 						Core.addMoney(pd, math.floor(rm * synGold + 0.5))
 						Core.addExp(pd, re)
 						if Core.progress.v10Wave then Core.progress.v10Wave(pd, w.wave) end
@@ -1880,9 +1883,12 @@ local function updateWave(dt)
 					end
 				end
 				w.countdown = 22
-				w.throneHp = math.min(w.throneMax, w.throneHp + CFG.THRONE_REPAIR)
+				-- V11.1 의관 파견: 어좌 회복량 +40% (접속자 중 가장 좋은 값)
+				w.throneHp = math.min(w.throneMax, w.throneHp + math.floor(CFG.THRONE_REPAIR * Core.worldBoonMul("heal") + 0.5))
 				-- 웨이브 클리어마다 어명 1개 (4웨이브마다는 하이리스크)
 				if Core.hooks.applyEdict then Core.hooks.applyEdict(w.wave) end
+				-- V11.1 웨이브 클리어 3택 부적 (4의 배수는 어명이 우선 → 06_BoonSystem 이 건너뛴다)
+				if Core.hooks.boonWave then Core.hooks.boonWave(w.wave) end
 				Core.syncAll()
 			end
 		end
@@ -2023,7 +2029,7 @@ local function updateUnits(dt)
 			-- V6 장비: 공속(쿨)·사거리·치명타
 			local gearSpd = Core.gearMul(u.owner, "spd")
 			local gearRng = Core.gearMul(u.owner, "rng")
-			u.cd = u.cd - dt * haste * gearSpd
+			u.cd = u.cd - dt * haste * gearSpd * Core.boonMul(u.owner, "spd")   -- V11.1 진군의 북
 			u.bob = u.bob + dt * 6
 			-- V8 훈민정음: 아군 공속 +40% (유지 시간 동안)
 			if hpd and (hpd.allySpd or 0) > 0 then u.cd = u.cd - dt * 0.4 * gearSpd end
@@ -2071,6 +2077,7 @@ local function updateUnits(dt)
 						chainBolt(u, tg, t.atk * mul, u.owner)
 					elseif t.ranged then
 						local mode = u.kind == "hwacha" and "rocket" or (u.kind == "posu" and "cannon" or "arrow")
+						dmg = dmg * Core.boonMul(u.owner, "ranged")   -- V11.1 화살 세례
 						fireProjectile(u.x, 4.4, u.z, tg, dmg, t.aoe or (mode == "cannon" and 7 or 0),
 							mode == "rocket" and Color3.fromRGB(255, 138, 42) or Color3.fromRGB(255, 217, 160), u.owner, mode)
 					else
@@ -2147,6 +2154,7 @@ end
 
 local function updateEnemies(dt)
 	local w = Core.world
+	local boonSlow = Core.worldBoonMul("slow")   -- V11.1 서리 결계
 	for i = #Core.enemies, 1, -1 do
 		local e = Core.enemies[i]
 		if e.dead then
@@ -2204,7 +2212,7 @@ local function updateEnemies(dt)
 				if stunned then
 					-- 기절 중에는 움직이지도 공격하지도 않는다
 				elseif d > range then
-					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local slowMul = ((e.slowT and e.slowT > 0) and 0.6 or 1) * boonSlow
 					local step = math.min(t.spd * slowMul * dt, d - range + 0.1)
 					e.x += dx / d * step
 					e.z += dz / d * step
@@ -2233,7 +2241,7 @@ local function updateEnemies(dt)
 					e.rp += 1
 					e.atThrone = e.rp > #e.route
 				else
-					local slowMul = (e.slowT and e.slowT > 0) and 0.6 or 1
+					local slowMul = ((e.slowT and e.slowT > 0) and 0.6 or 1) * boonSlow
 					local step = math.min(dt * t.spd * slowMul, dist)
 					e.x += dx / dist * step
 					e.z += dz / dist * step

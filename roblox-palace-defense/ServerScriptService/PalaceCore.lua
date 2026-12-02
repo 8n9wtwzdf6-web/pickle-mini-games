@@ -81,6 +81,9 @@ Core.hooks.spawnOrb = function() end
 Core.hooks.applyEdict = function() end
 Core.hooks.banner = function() end
 Core.hooks.chainBolt = function() end
+-- V11.1 부적(06_BoonSystem 이 채운다)
+Core.hooks.boonWave = function() end
+Core.hooks.boonReset = function() end
 
 -- ---------------------------------------------------------------- RemoteEvent
 local function ensureRemote(name)
@@ -165,6 +168,8 @@ function Core.newData()
 		limited = {}, shards = {},
 		inviteCode = nil, inviteFriends = 0, inviteUsed = {},
 		marketBought = {},
+		-- V11.1 웨이브 클리어 3택 부적 (06_BoonSystem · 판마다 초기화)
+		boons = {},
 	}
 end
 
@@ -178,6 +183,45 @@ function Core.getData(player)
 	return pd
 end
 
+-- ---------------------------------------------------------------- V11.1 부적
+-- pd.boons = { [cardId] = 중첩 수 }. 06_BoonSystem 이 고르고, 전투는 이 배율만 읽는다.
+function Core.boonsOf(pd)
+	if type(pd) ~= "table" then return {} end
+	if type(pd.boons) ~= "table" then pd.boons = {} end
+	return pd.boons
+end
+
+function Core.boonMul(owner, key)
+	local pd = (type(owner) == "table") and owner or (owner and Core.playerData[owner]) or nil
+	if not pd then return 1 end
+	local Boon = Shared.BOON
+	if not Boon then return 1 end
+	return Boon.mul(Core.boonsOf(pd), key)
+end
+
+-- 여러 사람이 함께 쓰는 값(어좌 회복·적 이동 속도)은 접속자 중 가장 좋은(느린) 값을 쓴다
+function Core.worldBoonMul(key)
+	local best = Core.boonMul(nil, key)
+	for _, player in ipairs(game:GetService("Players"):GetPlayers()) do
+		local pd = Core.playerData[player]
+		if pd then
+			local v = Core.boonMul(pd, key)
+			if key == "slow" then
+				if v < best then best = v end
+			elseif v > best then
+				best = v
+			end
+		end
+	end
+	return best
+end
+
+function Core.resetBoons(pd)
+	if type(pd) ~= "table" then return false end
+	pd.boons = {}
+	return true
+end
+
 function Core.gainMul(pd)
 	local m = 1
 	if pd.vip > 0 then m = m * 2 end
@@ -188,6 +232,8 @@ function Core.gainMul(pd)
 	m = m * Shared.rebirthMul(pd.rebirths or 0)
 	m = m * Shared.inviteBonus(pd.inviteFriends or 0)
 	if Core.limitedGold then m = m * (1 + Core.limitedGold(pd)) end
+	-- V11.1 부적: 금전·경험치 배율
+	m = m * Core.boonMul(pd, "gold")
 	return m
 end
 function Core.addMoney(pd, amount)
@@ -199,7 +245,7 @@ end
 
 function Core.addExp(pd, amount)
 	if not pd or not amount then return 0 end
-	local v = amount * Core.gainMul(pd)
+	local v = amount * Core.gainMul(pd) * Core.boonMul(pd, "xp")
 	pd.exp = pd.exp + v
 	return v
 end
@@ -264,6 +310,7 @@ function Core.atkBuffMul(owner)
 	local rebirth = Shared.rebirthMul(pdOwner and pdOwner.rebirths or 0)
 	local limited = Core.limitedAtk and Core.limitedAtk(pdOwner) or 0
 	return m * Core.edictMul("atk") * Core.gearMul(owner, "atk") * (Core.synOf(owner).atk or 1) * rebirth * (1 + limited)
+		* Core.boonMul(owner, "atk")   -- V11.1 부적(무쇠 검결 · 황룡의 가호)
 end
 
 -- ---------------------------------------------------------------- V6 장비
@@ -543,6 +590,9 @@ function Core.buildSave(pd, data)
 		-- V7 1v1 결투장 (점수 · 승 · 패)
 		arena = pd.arena or { points = 0, wins = 0, losses = 0 },
 		arenaVersion = 7,
+		-- V11.1 웨이브 클리어 3택 부적 (이번 판 중첩)
+		boons = Core.boonsOf(pd),
+		boonVersion = 11.1,
 	}
 	out = Core.v9SaveInto(out, pd)
 	out = Core.v10SaveInto(out, pd)
@@ -591,6 +641,16 @@ function Core.applySave(pd, data)
 	if data.slot5 then
 		pd.slot5 = true
 		pd.slot5Source = data.slot5Source
+	end
+	-- V11.1 부적 복원 (모르는 id·음수는 버린다)
+	if type(data.boons) == "table" and Shared.BOON then
+		local st = {}
+		for id, n in pairs(data.boons) do
+			local card = Shared.BOON.BY_ID[id]
+			n = math.floor(tonumber(n) or 0)
+			if card and n > 0 then st[id] = math.min(card.max, n) end
+		end
+		pd.boons = st
 	end
 	-- V7 결투장 전적 복원 (없던 저장본은 0점 훈련병)
 	if type(data.arena) == "table" then
@@ -683,6 +743,7 @@ function Core.doRebirth(pd, wave)
 	Core.world.waveOn = false
 	Core.world.spawnQueue = {}
 	Core.world.throneHp = Core.world.throneMax
+	pd.boons = {}          -- V11.1 환생 = 새 판 → 부적 초기화
 	return { ok = true, rebirths = pd.rebirths, mul = Core.rebirthMul(pd), tokens = pd.rebirthTokens,
 		unlockedSlot5 = unlocked, jade = Shared.REBIRTH.JADE }
 end

@@ -44,6 +44,8 @@ SCRIPTS = [
      "RBX00000000000000000000000000000038"),
     ("06_BoonUI", "LocalScript", "StarterPlayerScripts", "StarterPlayerScripts/06_BoonUI.client.lua",
      "RBX00000000000000000000000000000039"),
+    ("07_PbrLighting", "LocalScript", "StarterPlayerScripts", "StarterPlayerScripts/07_PbrLighting.client.lua",
+     "RBX00000000000000000000000000000040"),
 ]
 
 

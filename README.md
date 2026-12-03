@@ -32,7 +32,11 @@
 | `fairy-catch/preview-fairy-dressup.png` | 새 가구(피아노·욕조·텐트·책장·화장대·목마·디저트 진열장)와 코디한 요정들이 함께 있는 미리보기 |
 | `fairy-catch/preview-fairy-dress.png` | 요정 꾸미기(코디) 화면 — 라이브 프리뷰·슬롯 칩·아이템 목록 |
 | `roblox-fairy-catch/` | 매직 하트핑 Roblox 스타터 키트 (가이드·Luau 4개·아이콘/썸네일) |
-| `palace-world/index.html` | 🏯 궁궐 신분상승 디펜스 **V11** — V10(5직업·Lv.200·테마 사냥터·50성 강화·4색 보석·사방신·출석·옥패·버프·AI 자동사냥) 위에 **이벤트 던전 3종(경험치 던전·3분 무한 웨이브·시간 리젠 필드 월드 보스) · 문파(문파전 PvP·문파 상점·랭킹) · 개인 상점 노점(등록/판매/이웃 구매) · Lv.10~200 장비 20단계×3종 · 1~3차 차수 강화(파랑→빨강→보라, 3D 잔상·오라·스킬 색)** — 로직·화면은 `js/v11-*.js` 모듈, KO/EN (Three.js) |
+| `palace-world/assets/portraits/` | **V12 실사 PBR 초상화 13장** — 위인 8인(이순신·세종·을지문덕·강감찬·김유신·허준·계백·신립) + 5직업, 512×512 WebP (총 449KB). 프롬프트 기록은 `PROMPTS.md` |
+| `palace-world/assets/banners/battle-bg.jpg` | **V12 전장 배너** — 확정 시안(`palace-v12-battle-concept.png`)을 1200×800 JPEG 로 최적화 (157KB) |
+| `palace-world/assets/models/` | V12 GLB 자동 로더 — `manifest.json` 에 `.glb` 를 적으면 `GLTFLoader` 가 읽어 씬에 배치한다 (`README.md` 참고) |
+| `palace-world/tests_v12.py` | V12 검증 (초상화 13장 디코드·404 0 · 도감/덱/컷신/직업/로비 연결 · PBR 환경맵·횃불 8 · 네이비·골드 HUD · GLB 훅, 43 checks / `--glb` 47) |
+| `palace-world/index.html` | 🏯 궁궐 신분상승 디펜스 **V12** —  V10(5직업·Lv.200·테마 사냥터·50성 강화·4색 보석·사방신·출석·옥패·버프·AI 자동사냥) 위에 **리얼 PBR 그래픽 전환(실사 위인 초상화·황혼 궁궐 조명·IBL 환경맵)·이벤트 던전 3종·문파·개인 상점·Lv.10 장비 20단계·1~3차 차수 강화** — 로직·화면은 `js/v11-*.js` 모듈, KO/EN (Three.js) |
 | `palace-world/js/v11-data.js` | V11 데이터 표 (던전 3종·필드 보스·문파 레벨/상점/문파전·Lv.10 장비 20단계·차수 4단계·노점 시세/이웃 노점) |
 | `palace-world/js/v11-core.js` | V11 로직 (일일 입장권·던전 보상·보스 리젠·문파 공헌/레벨/상점/문파전·Lv.10 드랍·차수 강화·노점 등록/판매/구매·필드 드랍) |
 | `palace-world/js/v11-ui.js` | V11 화면 (5탭 패널: 이벤트 던전·문파·개인 상점·Lv.10 장비·차수 강화) |

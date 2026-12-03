@@ -425,6 +425,30 @@ check("core.coopPost", post ~= nil and post.id ~= nil, post and post.id or "nil"
 return results
 """
 
+PBR_TEST = r"""
+local Shared = require("Shared")
+local res = {}
+local function check(n, p, d) res[#res + 1] = { name = n, pass = p and true or false, detail = d or "" } end
+
+local PBR = Shared.PBR
+check("pbr.table", PBR ~= nil and Shared.V12_VERSION == "12.0", Shared.V12_VERSION)
+check("pbr.presets", PBR and PBR.LIGHTING.dusk ~= nil and PBR.LIGHTING.day ~= nil and PBR.LIGHTING.night ~= nil,
+  PBR and tostring(PBR.DEFAULT_PRESET) or "nil")
+check("pbr.defaultDusk", PBR and PBR.DEFAULT_PRESET == "dusk", PBR and PBR.DEFAULT_PRESET or "nil")
+local d = PBR and PBR.preset("dusk") or nil
+check("pbr.duskClock", d ~= nil and d.clockTime > 17 and d.clockTime < 20, d and d.clockTime or "nil")
+check("pbr.duskWarm", d ~= nil and d.outdoor[1] > d.outdoor[2] and d.outdoor[2] > d.outdoor[3],
+  d and table.concat(d.outdoor, ",") or "nil")
+check("pbr.atmosphere", PBR and PBR.ATMOSPHERE.density > 0.2 and PBR.ATMOSPHERE.haze > 0.5, PBR and PBR.ATMOSPHERE.density or "nil")
+check("pbr.torch", PBR and PBR.TORCH.brightness > 1 and PBR.TORCH.range >= 20, PBR and PBR.TORCH.range or "nil")
+check("pbr.torchNames", PBR and PBR.isTorch("Lantern_A") and PBR.isTorch("화로_1") and not PBR.isTorch("Gate"),
+  PBR and tostring(PBR.isTorch("Lantern_A")) or "nil")
+check("pbr.presetFallback", PBR and PBR.preset("nope").name == "dusk", PBR and PBR.preset("nope").name or "nil")
+check("pbr.surfaceHint", PBR and #PBR.SURFACE_HINT == 4, PBR and #PBR.SURFACE_HINT or "nil")
+check("pbr.bloom", PBR and PBR.BLOOM.intensity > 0 and PBR.BLOOM.threshold < 1, PBR and PBR.BLOOM.threshold or "nil")
+return res
+"""
+
 I18N_TEST = r"""
 local Shared = require("Shared")
 local res = {}
@@ -1665,6 +1689,7 @@ def main():
     v10res = lua.execute(V10_TEST)
     v11res = lua.execute(V11_TEST)
     i18n = lua.execute(I18N_TEST)
+    pbr = lua.execute(PBR_TEST)
     monetize = lua.execute(MONETIZE_TEST)
     results = lua.execute(MERGE_TEST)
 
@@ -1672,7 +1697,7 @@ def main():
     if err is not None:
         print("scan error:", err)
     rows = []
-    for block in (i18n, progress, v6res, v7res, v8res, v9res, v10res, v11res, extra, monetize, results):
+    for block in (i18n, pbr, progress, v6res, v7res, v8res, v9res, v10res, v11res, extra, monetize, results):
         for i in range(1, len(block) + 1):
             r = block[i]
             rows.append((r["name"], r["pass"], r["detail"]))

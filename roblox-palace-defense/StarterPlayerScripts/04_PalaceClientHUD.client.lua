@@ -290,26 +290,22 @@ local spacer = frame(left, "Spacer", UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 0, 8
 orderIndex = orderIndex + 1
 spacer.LayoutOrder = orderIndex
 
-local lightDefs = { { id = "day", key = "hud.day" }, { id = "sunset", key = "hud.sunset" }, { id = "night", key = "hud.night" } }
+-- V12: 첫 버튼이 확정 시안의 황혼(dusk)이다. 실제 값은 07_PbrLighting 이 Atmosphere 까지 함께 적용한다.
+local lightDefs = { { id = "dusk", key = "hud.sunset" }, { id = "day", key = "hud.day" }, { id = "night", key = "hud.night" } }
 local lightButtons = {}
 for _, l in ipairs(lightDefs) do
 	lightButtons[l.id] = addLeftButton(T(l.key), UI.bg2, function()
 		local preset = l.id
-		if preset == "day" then
-			Lighting.ClockTime = 14.4
-			Lighting.Brightness = 2.6
-			Lighting.Ambient = Color3.fromRGB(72, 74, 84)
-			Lighting.OutdoorAmbient = Color3.fromRGB(132, 138, 148)
-		elseif preset == "sunset" then
-			Lighting.ClockTime = 18.2
-			Lighting.Brightness = 1.9
-			Lighting.Ambient = Color3.fromRGB(88, 66, 58)
-			Lighting.OutdoorAmbient = Color3.fromRGB(188, 132, 96)
-		else
-			Lighting.ClockTime = 22.0
-			Lighting.Brightness = 1.0
-			Lighting.Ambient = Color3.fromRGB(34, 38, 52)
-			Lighting.OutdoorAmbient = Color3.fromRGB(62, 70, 92)
+		local pbr = _G.PALACE_PBR
+		if pbr and pbr.setPreset then
+			pcall(function() pbr.setPreset(preset) end)
+		elseif Shared.PBR then
+			local p = Shared.PBR.preset(preset)
+			Lighting.ClockTime = p.clockTime
+			Lighting.Brightness = p.brightness
+			Lighting.ExposureCompensation = p.exposure or 0
+			Lighting.Ambient = Color3.fromRGB(p.ambient[1], p.ambient[2], p.ambient[3])
+			Lighting.OutdoorAmbient = Color3.fromRGB(p.outdoor[1], p.outdoor[2], p.outdoor[3])
 		end
 		for id, b in pairs(lightButtons) do
 			b.BackgroundColor3 = (id == preset) and UI.goldDark or UI.bg2
@@ -2735,23 +2731,29 @@ function openV10Modal(tab)
 end
 
 -- V10 타격감: 블룸 + 색보정 (스킬·치명타 순간 잠깐 더 밝아진다)
-local v10Bloom = Lighting:FindFirstChild("V10Bloom")
+-- V12: 기준값은 Shared.PBR 에서 읽는다 (07_PbrLighting 과 같은 값을 쓰도록)
+local pbrCfg = Shared.PBR
+local BLOOM_BASE = (pbrCfg and pbrCfg.BLOOM and pbrCfg.BLOOM.intensity) or 0.55
+local BLOOM_SIZE = (pbrCfg and pbrCfg.BLOOM and pbrCfg.BLOOM.size) or 30
+local BLOOM_THRESH = (pbrCfg and pbrCfg.BLOOM and pbrCfg.BLOOM.threshold) or 0.92
+local COLOR_BASE = (pbrCfg and pbrCfg.COLOR and pbrCfg.COLOR.brightness) or -0.012
+local v10Bloom = Lighting:FindFirstChild("V10Bloom") or Lighting:FindFirstChild("V12Bloom")
 if not v10Bloom then
 	v10Bloom = Instance.new("BloomEffect")
 	v10Bloom.Name = "V10Bloom"
-	v10Bloom.Intensity = 0.45
-	v10Bloom.Size = 26
-	v10Bloom.Threshold = 0.94
+	v10Bloom.Intensity = BLOOM_BASE
+	v10Bloom.Size = BLOOM_SIZE
+	v10Bloom.Threshold = BLOOM_THRESH
 	v10Bloom.Parent = Lighting
 end
-local v10Color = Lighting:FindFirstChild("V10Color")
+local v10Color = Lighting:FindFirstChild("V10Color") or Lighting:FindFirstChild("V12Color")
 if not v10Color then
 	v10Color = Instance.new("ColorCorrectionEffect")
 	v10Color.Name = "V10Color"
-	v10Color.Brightness = 0.015
-	v10Color.Contrast = 0.06
-	v10Color.Saturation = 0.08
-	v10Color.TintColor = Color3.fromRGB(255, 248, 236)
+	v10Color.Brightness = COLOR_BASE
+	v10Color.Contrast = 0.1
+	v10Color.Saturation = 0.12
+	v10Color.TintColor = Color3.fromRGB(255, 246, 232)
 	v10Color.Parent = Lighting
 end
 local v10FlashT = 0
@@ -2764,11 +2766,11 @@ end)
 RunService.RenderStepped:Connect(function(dt)
 	if v10FlashT > 0 then
 		v10FlashT = math.max(0, v10FlashT - dt * 1.8)
-		v10Bloom.Intensity = 0.45 + v10FlashT * 1.2
-		v10Color.Brightness = 0.015 + v10FlashT * 0.05
+		v10Bloom.Intensity = BLOOM_BASE + v10FlashT * 1.2
+		v10Color.Brightness = COLOR_BASE + v10FlashT * 0.05
 	else
-		v10Bloom.Intensity = 0.45
-		v10Color.Brightness = 0.015
+		v10Bloom.Intensity = BLOOM_BASE
+		v10Color.Brightness = COLOR_BASE
 	end
 end)
 

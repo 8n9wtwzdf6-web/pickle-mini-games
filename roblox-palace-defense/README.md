@@ -1,3 +1,26 @@
+# 🏯 궁궐 신분상승 디펜스 — Roblox V12
+
+V11 엔드게임 위에 **V12 리얼 PBR 조명 전환**을 얹었다.
+`PalaceShared.V12_VERSION = "12.0"` · 스크립트 15개 · 확정 시안 `palace-v12-battle-concept`.
+
+## V12에 추가된 것 (PBR · 황혼 궁궐)
+| 영역 | 내용 | 파일 |
+|---|---|---|
+| 조명 기술 | `Lighting.Technology = Future` (rbxlx Lighting 노드에 `token Technology=4`, 런타임은 `pcall`) | `PalaceDefense-V2.rbxlx` · `07_PbrLighting` |
+| 황혼 Atmosphere | Density 0.42 · Haze 0.9 · Decay 남색 · Glare 0.35 (지평선은 따뜻하게) | `PalaceShared.PBR.ATMOSPHERE` |
+| 후처리 | Bloom 0.55/30/0.92 · ColorCorrection(−0.012/0.10/0.12) · SunRays · DepthOfField | `PBR.BLOOM/COLOR/SUNRAYS/DOF` |
+| 횃불 PointLight | 태그 `PalaceTorch` 또는 이름(Torch/Lantern/화로/횃불/초롱) 자동 부착 · 두 주기 사인 흔들림 · 그림자 없음 | `07_PbrLighting` |
+| 프리셋 | `dusk`(기본) · `day` · `night` — 좌측 조명 버튼 3개가 그대로 호출 | `PBR.LIGHTING` |
+| SurfaceAppearance | 파트 이름 → Albedo/Normal/Roughness/Metallic 텍스처 ID 매핑(`PBR.SURFACE`)만 채우면 적용 | `07_PbrLighting` |
+| 블렌더 스펙 | 캐릭터 10k~15k / 건물 20k tris · 2048² 4맵 · glTF 2.0(+Y Up) · 로블록스 3.13 studs | `art/v12-pbr-blender/SPEC_V12_PBR.md` |
+
+## V12 검증
+```
+python3 tools/luau_check.py           # 17 files, 0 problems
+python3 tools/stub_test.py            # 436/436 passed (PBR 11항목 포함)
+python3 tools/build_rbxlx.py --verify # 17 scripts, 0 problems
+```
+
 # 🏯 궁궐 신분상승 디펜스 — Roblox V11
 
 V10(5직업·Lv.200·테마 사냥터·50성 강화·4색 보석·사방신·출석·옥패·경험치 버프·AI 자동사냥) 위에

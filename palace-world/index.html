@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<!-- V12: 블렌더 .glb 를 쓰는 GLTFLoader(ESM)가 'three' 를 찾을 수 있게 하는 import map -->
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1448,6 +1453,193 @@
     text-shadow:0 0 12px rgba(255,200,80,.8);}
   #cutscene .cJob.j4,#cutscene .cJob.j5{color:#ffd0f2;text-shadow:0 0 14px rgba(255,140,230,.85);}
 </style>
+<style id="v12-ui">
+  /* ========================================================================
+     V12 — 실사 PBR 초상화 · 네이비/골드 다크 글래스 HUD
+     · 위인 초상화(assets/portraits) · 전장 배너(assets/banners/battle-bg.jpg)
+     · 하단 집중형 HUD · 원형 미니맵 · 황혼 궁궐 톤
+     ========================================================================
+     규칙: 기존 레이아웃 좌표는 건드리지 않고 재질·테두리·광만 갈아 끼운다. */
+  :root{
+    --v12Navy:rgba(10,18,34,.92);
+    --v12Navy2:rgba(5,9,18,.96);
+    --v12Gold:#d8b168;
+    --v12Gold2:#ffe6ac;
+    --v12Edge:linear-gradient(180deg,rgba(255,232,180,.95),rgba(216,177,104,.75) 46%,rgba(120,88,38,.9));
+  }
+
+  /* ---------- 초상화 아바타: 카드 · 도감 · 소환 결과 ---------- */
+  .card .ico.art{
+    width:38px;height:46px;border-radius:9px;font-size:0;line-height:0;
+    background-size:cover;background-position:50% 14%;background-repeat:no-repeat;
+    border:1px solid rgba(255,214,140,.45);
+    box-shadow:0 8px 18px -10px #000, inset 0 0 0 1px rgba(0,0,0,.5);
+    filter:none;
+  }
+  .card .ico.art::after{content:'';}
+  .card:has(.ico.art){padding-top:7px;padding-bottom:7px;}
+
+  /* ---------- 덱 슬롯: 초상화 타일 ---------- */
+  .slot.art{
+    position:relative;justify-content:flex-end;gap:0;overflow:hidden;
+    background-image:linear-gradient(180deg,rgba(6,10,20,.02) 34%,rgba(4,8,16,.86) 76%,rgba(3,6,12,.96)),var(--art);
+    background-size:cover;background-position:50% 12%;background-repeat:no-repeat;
+    border-color:rgba(255,214,140,.5);
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.45),0 8px 18px -12px #000;
+  }
+  .slot.art .sn{position:relative;z-index:2;color:#fff3dc;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.9);}
+  .slot.art .sm{position:relative;z-index:2;}
+  .slot.art .sg{position:absolute;right:4px;top:3px;z-index:3;text-shadow:0 0 8px #ffb43c;}
+  .slot.art .si{display:none;}
+
+  /* ---------- 위인 소환 컷신: 실사 초상화 프레임 ---------- */
+  #cutscene .cPillar{z-index:0;}
+  #cutscene .cRays{z-index:0;}
+  #cutscene .cArt{
+    position:relative;z-index:3;width:168px;height:206px;border-radius:15px;overflow:hidden;
+    background-size:cover;background-position:50% 12%;background-repeat:no-repeat;
+    border:1px solid rgba(255,226,170,.6);
+    box-shadow:0 0 48px -8px var(--cut,#ffd66a),0 24px 46px -22px #000,inset 0 0 0 1px rgba(0,0,0,.5);
+    transform:scale(.72);opacity:0;animation:cPop .55s .1s cubic-bezier(.2,1.4,.4,1) forwards;
+  }
+  #cutscene .cArt::after{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(255,196,110,.12),transparent 34%,rgba(3,6,14,.9) 100%);
+  }
+  #cutscene .cArt.off{display:none;}
+  #cutscene.off .cArt{animation:none;}
+  @media (min-width:900px){ #cutscene .cArt{width:214px;height:262px;} }
+
+  /* ---------- 로비/로딩 배너: 확정 전장 시안 ---------- */
+  #intro{
+    background-image:
+      linear-gradient(180deg,rgba(6,9,16,.30) 0%,rgba(5,8,14,.66) 42%,rgba(3,5,10,.92) 100%),
+      url('assets/banners/battle-bg.jpg');
+    background-size:cover;background-position:50% 42%;background-repeat:no-repeat;
+  }
+  #introInner{
+    background:linear-gradient(180deg,rgba(11,19,36,.84),rgba(5,9,18,.93));
+    border-color:rgba(216,177,104,.55);
+    -webkit-backdrop-filter:blur(12px) saturate(1.15);backdrop-filter:blur(12px) saturate(1.15);
+    box-shadow:0 34px 80px -40px #000,inset 0 1px 0 rgba(255,236,200,.16);
+  }
+  #introKeyArt{
+    height:92px;margin:-20px -18px 8px;border-radius:22px 22px 0 0;position:relative;
+    background-image:url('assets/banners/battle-bg.jpg');background-size:cover;background-position:50% 26%;
+    box-shadow:inset 0 0 0 1px rgba(255,226,170,.25);
+  }
+  #introKeyArt::after{
+    content:'';position:absolute;inset:0;border-radius:inherit;
+    background:linear-gradient(180deg,rgba(8,12,22,.10) 0%,rgba(9,14,26,.55) 58%,rgba(11,19,36,.97) 100%);
+  }
+  #introHeroes{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:2px 0 10px;}
+  #introHeroes i{
+    display:block;aspect-ratio:1/1;border-radius:6px;background-size:cover;background-position:50% 12%;
+    border:1px solid rgba(255,214,140,.34);box-shadow:0 4px 10px -6px #000;
+  }
+  #veil{
+    background-image:
+      linear-gradient(180deg,rgba(4,7,14,.55),rgba(2,4,9,.9)),
+      url('assets/banners/battle-bg.jpg');
+    background-size:cover;background-position:50% 46%;background-repeat:no-repeat;
+  }
+
+  /* ---------- 하단 집중형 HUD: 네이비 · 골드 다크 글래스 ---------- */
+  #bottomCenter .bcTrack{
+    height:16px;border-radius:99px;
+    background:linear-gradient(180deg,#050a14,#0b1526 60%,#060b16);
+    border:1px solid rgba(216,177,104,.5);
+    box-shadow:inset 0 2px 5px rgba(0,0,0,.95),0 0 14px -8px rgba(255,190,90,.85);
+  }
+  #bottomCenter .bcHp i{
+    background:linear-gradient(180deg,#ff7a5c,#d3231f 42%,#7d0f14 100%);
+    box-shadow:inset 0 2px 0 rgba(255,214,180,.5),inset 0 -4px 8px rgba(0,0,0,.45),0 0 12px rgba(255,90,60,.35);
+  }
+  #bottomCenter .bcMp i{
+    background:linear-gradient(180deg,#8fe6ff,#2f8cff 46%,#123a86 100%);
+    box-shadow:inset 0 2px 0 rgba(210,245,255,.45),inset 0 -4px 8px rgba(0,0,0,.45);
+  }
+  #bottomCenter .bcVal{font-size:8.5px;letter-spacing:.3px;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.9);}
+  .potion{
+    background:radial-gradient(circle at 50% 30%,#1a2946,#080d18 72%,#05080f);
+    border:1.5px solid rgba(216,177,104,.6);
+    box-shadow:0 0 0 1px rgba(4,8,16,.85),0 8px 18px -10px #000,inset 0 1px 0 rgba(255,226,170,.24);
+  }
+  .potion.mp{border-color:rgba(120,200,255,.65);}
+  .autoPill{
+    background:linear-gradient(180deg,rgba(14,26,48,.95),rgba(6,12,24,.96));
+    border:1px solid rgba(216,177,104,.4);color:#cfe0f6;
+  }
+  .autoPill.on{color:#20160a;background:linear-gradient(180deg,#ffe6ac,#d8b168);border-color:#fff2cf;}
+
+  /* 하단 우측 원형 스킬 버튼 — 네이비 글래스 + 골드 이중 링 */
+  .rbtn{
+    background:radial-gradient(circle at 50% 28%,#22314e 0%,#0d1626 58%,#050a12 100%);
+    border:1.5px solid rgba(216,177,104,.72);
+    box-shadow:0 0 0 2px rgba(4,8,16,.92),0 12px 26px -14px #000,
+      inset 0 1px 0 rgba(255,232,180,.3),inset 0 -6px 14px rgba(0,0,0,.7),0 0 22px -10px rgba(255,180,80,.95);
+    color:#ffe6b4;text-shadow:0 0 10px rgba(255,190,90,.45);
+  }
+  .rbtn.hero{
+    border-color:rgba(255,226,170,.95);
+    background:radial-gradient(circle at 50% 28%,#3a2a10,#120d06 62%,#070502 100%);
+    box-shadow:0 0 0 2px rgba(6,6,4,.9),0 0 26px -8px rgba(255,196,80,1),inset 0 1px 0 rgba(255,240,200,.45),inset 0 -8px 16px rgba(0,0,0,.75);
+  }
+  .rbtn.rank{
+    border-color:rgba(120,220,255,.85);
+    background:radial-gradient(circle at 50% 28%,#123154,#060f1e 62%,#040810 100%);
+    box-shadow:0 0 0 2px rgba(4,10,20,.92),0 0 24px -10px rgba(80,220,255,1),inset 0 1px 0 rgba(200,240,255,.35),inset 0 -6px 14px rgba(0,0,0,.7);
+  }
+  .rbtn.main{border-color:rgba(255,150,120,.9);background:radial-gradient(circle at 50% 28%,#3a1410,#140807 62%,#080403 100%);}
+  .rbtn.build,.rbtn.shop{border-color:rgba(216,177,104,.6);}
+  .rbtn .cd{background:rgba(4,8,16,.95);border-color:rgba(216,177,104,.55);color:#ffe6a8;}
+
+  /* 원형 미니맵 (시안의 나침반형) */
+  #mapWrap{
+    border-radius:50%;overflow:hidden;border:1px solid rgba(216,177,104,.55);
+    background:linear-gradient(180deg,rgba(14,26,48,.55),rgba(4,8,16,.75)),
+      radial-gradient(circle at 50% 42%,rgba(14,26,48,.96),rgba(4,8,16,.98));
+    box-shadow:0 0 0 3px rgba(4,8,16,.75),0 14px 30px -18px #000,inset 0 0 24px rgba(255,190,90,.14);
+  }
+  #mapWrap canvas{border-radius:50%;display:block;}
+  #mapWrap #mapN{
+    border-radius:50%;background:radial-gradient(circle,#1a2946,#060c18);
+    color:#ffe6ac;border:1px solid rgba(216,177,104,.55);
+  }
+
+  /* 조이스틱 — 네이비 글래스 링 */
+  #joy{
+    background:radial-gradient(circle at 50% 38%,rgba(20,34,58,.55),rgba(5,9,18,.72));
+    border:1px solid rgba(216,177,104,.4);
+    box-shadow:inset 0 0 26px rgba(255,190,90,.12),0 10px 26px -18px #000;
+  }
+  #joyKnob{
+    background:radial-gradient(circle at 50% 34%,#9fe8ff,#2f8cff 52%,#0d2a58 100%);
+    border:1px solid rgba(200,240,255,.6);
+    box-shadow:0 0 20px -6px rgba(80,200,255,.95),inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  /* 상단 필 · 상태 스트립도 같은 재질로 */
+  #topPill,#pill{
+    background:linear-gradient(180deg,rgba(12,22,40,.94),rgba(5,10,20,.96));
+    border:1px solid rgba(216,177,104,.5);
+    box-shadow:0 10px 26px -18px #000,inset 0 1px 0 rgba(255,232,180,.18);
+  }
+  /* 직업 카드 실사 아트 */
+  .v10card.jobart{
+    position:relative;overflow:hidden;min-height:92px;padding-right:104px;
+    border-color:rgba(216,177,104,.34);
+  }
+  .v10card.jobart .v10jobArt{
+    position:absolute;right:0;top:0;bottom:0;width:50%;display:block;pointer-events:none;
+    background-image:var(--art);background-size:cover;background-position:50% 14%;background-repeat:no-repeat;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 72%);
+    mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.55) 34%,#000 72%);
+    filter:brightness(1.16) saturate(1.12) contrast(1.06);
+  }
+  .v10card.jobart.on .v10jobArt{filter:brightness(1.24) saturate(1.18) contrast(1.08);}
+  .v10card.jobart.on{border-color:rgba(255,214,140,.7);box-shadow:0 0 20px -10px rgba(255,190,90,.9);}
+  .v10card.jobart .hd,.v10card.jobart .ds,.v10card.jobart .v10stat{position:relative;z-index:2;}
+</style>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -1517,6 +1709,7 @@
 <div id="cutscene" class="off" data-a="cutskip">
   <span class="cPillar"></span>
   <span class="cRays"></span>
+  <span class="cArt off" id="cutArt"></span>
   <span class="cSil" id="cutIcon">⚓</span>
   <span class="cKicker" id="cutKicker">위인 강림</span>
   <span class="cName" id="cutName"></span>
@@ -1572,8 +1765,9 @@
 
 <div id="intro" class="hide">
   <div id="introInner">
+    <div id="introKeyArt"></div>
     <div class="seal">宮</div>
-    <div class="kicker">PALACE RANK DEFENSE · V8</div>
+    <div class="kicker">PALACE RANK DEFENSE · V12 · PBR</div>
     <h1>궁궐 신분상승 디펜스</h1>
     <p class="sub">노비로 시작해 <b>주점·대장간·병영</b>을 세우고,<br>밀려오는 좀비·요괴 웨이브를 막아 <b>정전 어좌</b>를 지키세요.</p>
     <div class="rankline">
@@ -1586,6 +1780,16 @@
       <div class="feat"><b>4방위 방어</b> 정문·동문·서문·북문</div>
       <div class="feat"><b>위인 8인</b> 인연 시너지·전용 장비</div>
       <div class="feat"><b>모의 상점</b> 2배·즉시승급·천벌 부적</div>
+    </div>
+    <div id="introHeroes">
+      <i style="background-image:url('assets/portraits/hero-yisunsin.webp')"></i>
+      <i style="background-image:url('assets/portraits/hero-sejong.webp')"></i>
+      <i style="background-image:url('assets/portraits/hero-gangamchan.webp')"></i>
+      <i style="background-image:url('assets/portraits/hero-kimyusin.webp')"></i>
+      <i style="background-image:url('assets/portraits/hero-eulji.webp')"></i>
+      <i style="background-image:url('assets/portraits/hero-gyebaek.webp')"></i>
+      <i style="background-image:url('assets/portraits/hero-heojun.webp')"></i>
+      <i style="background-image:url('assets/portraits/hero-shinlip.webp')"></i>
     </div>
     <button id="startBtn">입궁하기 · 入宮</button>
     <div id="introHint">입궁하면 <b>의병이 즉시 소환</b>되어 정문에서 첫 전투가 시작됩니다 · 첫 목표: <b>주점</b>을 세우고 웨이브를 막아내세요</div>
@@ -2072,6 +2276,40 @@ var HEROES = [
 ];
 var HERO_BY_ID = {};
 for (var hz = 0; hz < HEROES.length; hz++) HERO_BY_ID[HEROES[hz].id] = HEROES[hz];
+
+/* ---------------------------------------------------------- V12 — 실사 PBR 초상화
+   512×512 WebP (assets/portraits). 위인 8인은 확정 시안 화풍의 하이퍼리얼 조선 피규어,
+   5직업은 같은 조명·질감의 클래스 초상화. 이미지가 없으면 기존 이모지 아이콘으로 폴백한다. */
+var HERO_ART = {
+  h_yisunsin: 'assets/portraits/hero-yisunsin.webp',
+  h_sejong: 'assets/portraits/hero-sejong.webp',
+  h_gangamchan: 'assets/portraits/hero-gangamchan.webp',
+  h_kimyusin: 'assets/portraits/hero-kimyusin.webp',
+  h_eulji: 'assets/portraits/hero-eulji.webp',
+  h_gyebaek: 'assets/portraits/hero-gyebaek.webp',
+  h_heojun: 'assets/portraits/hero-heojun.webp',
+  h_shinlip: 'assets/portraits/hero-shinlip.webp'
+};
+var JOB_ART = {
+  warrior: 'assets/portraits/job-warrior.webp',
+  archer: 'assets/portraits/job-archer.webp',
+  mage: 'assets/portraits/job-mage.webp',
+  assassin: 'assets/portraits/job-assassin.webp',
+  lancer: 'assets/portraits/job-lancer.webp'
+};
+function heroArt(id) { return HERO_ART[id] || ''; }
+function jobArt(id) { return JOB_ART[id] || ''; }
+/* v10-ui.js 등 다른 모듈에서도 같은 표를 쓴다 */
+window.heroArt = heroArt;
+window.jobArt = jobArt;
+window.HERO_ART = HERO_ART;
+window.JOB_ART = JOB_ART;
+/* 카드 좌측 아이콘 — 초상화가 있으면 사진 타일, 없으면 이모지 */
+function heroIco(hero, cls) {
+  var art = heroArt(hero.id);
+  return '<div class="ico' + (art ? ' art' : '') + (cls ? ' ' + cls : '') + '"' +
+    (art ? ' style="background-image:url(' + art + ')"' : '') + '>' + (art ? '' : hero.ic) + '</div>';
+}
 
 /* ---------------------------------------------------------- V6 위인 전용 스킬
    배치된 위인 유닛이 cd 초마다 자동으로 쓰고, HUD [위인 스킬] 버튼으로 일제 발동한다. */
@@ -3961,7 +4199,17 @@ function showCutscene(id) {
   var nm = document.getElementById('cutName');
   var qt = document.getElementById('cutQuote');
   var kb = document.getElementById('cutKicker');
-  if (ic) ic.textContent = h.ic;
+  /* V12: 실사 초상화가 있으면 프레임으로, 없으면 기존 실루엣 이모지로 */
+  var artEl = document.getElementById('cutArt');
+  var art = heroArt(id);
+  if (artEl) {
+    if (art) { artEl.style.backgroundImage = 'url(' + art + ')'; artEl.classList.remove('off'); }
+    else { artEl.style.backgroundImage = ''; artEl.classList.add('off'); }
+  }
+  if (ic) {
+    if (art) { ic.style.display = 'none'; }
+    else { ic.style.display = ''; ic.textContent = h.ic; }
+  }
   if (nm) nm.textContent = pick(h.nm);
   if (qt) qt.textContent = pick(heroQuote(id));
   if (kb) kb.textContent = S('위인 강림', 'GREAT FIGURE') + ' · ' + pick(tier);
@@ -4349,6 +4597,51 @@ for (var li = 0; li < LIGHT_POS.length; li++) {
   scene.add(pl);
   lanternLights.push(pl);
 }
+/* V12 — 광장 좌우 횃불대: 시안의 화점(火點)을 따라 낮게 깔리는 따뜻한 광 */
+var TORCH_SIDE = [[-26, 9, 884], [26, 9, 884], [-26, 9, 196], [26, 9, 196]];
+for (var tsi = 0; tsi < TORCH_SIDE.length; tsi++) {
+  var ts = new THREE.PointLight(0xff8a3c, 0, 140, 1.75);
+  ts.position.set(TORCH_SIDE[tsi][0], TORCH_SIDE[tsi][1], TORCH_SIDE[tsi][2]);
+  scene.add(ts);
+  lanternLights.push(ts);
+}
+
+/* ------------------------------------------------- V12 — PBR 환경 반사(IBL)
+   하늘 그라데이션과 횃불 광원을 등장방형 캔버스에 그려 PMREM 으로 굽는다.
+   이 환경맵이 금속(투구·징·단청 금박)의 반사와 거친 석재의 부드러운 확산을 만든다. */
+var sceneEnv = null;
+function buildSceneEnvironment() {
+  try {
+    var ew = 256, eh = 128, ec = cvs(ew, eh), ex = ec.getContext('2d');
+    var eg = ex.createLinearGradient(0, 0, 0, eh);
+    eg.addColorStop(0, '#0b1a30');
+    eg.addColorStop(0.40, '#1d2c44');
+    eg.addColorStop(0.51, '#6b4226');
+    eg.addColorStop(0.60, '#241a12');
+    eg.addColorStop(1, '#090a0f');
+    ex.fillStyle = eg; ex.fillRect(0, 0, ew, eh);
+    for (var ei = 0; ei < 18; ei++) {
+      /* 결정적 배치 — Math.random 을 쓰면 게임 로직의 난수 흐름이 밀려 테스트·연출이 달라진다 */
+      var epx = (ei / 18) * ew + Math.abs(Math.sin(ei * 12.9898)) * 9;
+      var epy = eh * (0.50 + Math.abs(Math.sin(ei * 7.233)) * 0.20);
+      var er = 4 + Math.abs(Math.cos(ei * 3.719)) * 11;
+      var erg = ex.createRadialGradient(epx, epy, 0, epx, epy, er);
+      erg.addColorStop(0, 'rgba(255,204,138,.95)');
+      erg.addColorStop(1, 'rgba(255,110,40,0)');
+      ex.fillStyle = erg; ex.beginPath(); ex.arc(epx, epy, er, 0, 6.2832); ex.fill();
+    }
+    var etex = new THREE.CanvasTexture(ec);
+    etex.mapping = THREE.EquirectangularReflectionMapping;
+    etex.colorSpace = THREE.SRGBColorSpace;
+    var pmrem = new THREE.PMREMGenerator(renderer);
+    var rt = pmrem.fromEquirectangular(etex);
+    scene.environment = rt.texture;
+    sceneEnv = rt.texture;
+    etex.dispose();
+    pmrem.dispose();
+  } catch (e) { sceneEnv = null; }
+}
+buildSceneEnvironment();
 
 /* --------------------------------------------------------------- 텍스처 */
 function cvs(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -4720,6 +5013,30 @@ var MATS = {
   glass:      stdMat({ color: 0xffd9a0, roughness: 0.25, metalness: 0.0, transparent: true, opacity: 0.85, emissive: 0xffb051, emissiveIntensity: 0.0 }),
   water:      null
 };
+/* V12 — 석재·기와의 음영(범프)과 금속 반사 강도.
+   같은 캔버스 텍스처를 루미넌스 범프로 재사용해 추가 다운로드 없이 입체감을 준다. */
+(function v12PbrTune() {
+  var bumpy = [['stone', 0.42], ['stoneDark', 0.38], ['granite', 0.34], ['pave', 0.36],
+    ['paveDark', 0.34], ['roofTile', 0.30], ['dragonStone', 0.30], ['plaster', 0.18]];
+  for (var i = 0; i < bumpy.length; i++) {
+    var m = MATS[bumpy[i][0]];
+    if (!m || !m.map) continue;
+    m.bumpMap = m.map;
+    m.bumpScale = bumpy[i][1];
+    m.needsUpdate = true;
+  }
+  for (var k in MATS) {
+    var mm = MATS[k];
+    if (!mm || !mm.isMeshStandardMaterial) continue;
+    mm.envMapIntensity = (mm.metalness && mm.metalness > 0.4) ? 1.15 : 0.55;
+  }
+  MATS.gold.roughness = 0.24;
+  MATS.gold.metalness = 0.86;
+  MATS.goldDim.roughness = 0.36;
+  MATS.goldDim.metalness = 0.72;
+  MATS.roofTile.roughness = 0.66;
+  MATS.roofTile.metalness = 0.12;
+})();
 
 var UVS = {
   stone: 4, stoneDark: 4, granite: 4, pave: 4.4, paveDark: 4.4, roofTile: 4.2, roofEdge: 2,
@@ -6096,11 +6413,13 @@ var FREECAM = false;
 /* --------------------------------------------------------------- 시간대 */
 var PRESETS = {
   golden: {
-    top: 0x3d7ab6, bottom: 0xffe9ca, haze: 0xffd3a2, sun: 0xffdcb8, sunI: 3.7,
-    dir: [-0.58, 0.46, 0.54],
-    hemiSky: 0xd2e4ff, hemiGround: 0x5c5542, hemiI: 0.82, amb: 0.16,
-    fog: 0xecd6b8, fogD: 0.0001, exposure: 1.12, stars: 0, cloud: 0.52,
-    wDeep: 0x0d2f38, wShallow: 0x236a72, wSky: 0x7fa6b0, lantern: 0, paper: 0
+    /* V12 — 확정 시안(palace-v12-battle-concept)의 황혼 궁궐 톤으로 재조정:
+       짙은 남색 하늘 + 지평선 횃불 연기 + 낮게 깔린 안개 + 따뜻한 화점 */
+    top: 0x0d1e38, bottom: 0x3a2a22, haze: 0xa8622e, sun: 0xffb070, sunI: 2.75,
+    dir: [-0.55, 0.42, 0.62],
+    hemiSky: 0x7f9ac0, hemiGround: 0x3a2a1c, hemiI: 1.05, amb: 0.20,
+    fog: 0x241f22, fogD: 0.00028, exposure: 1.12, stars: 0.40, cloud: 0.22,
+    wDeep: 0x0a1420, wShallow: 0x16283c, wSky: 0x2b3e58, lantern: 1, paper: 0.8
   },
   day: {
     top: 0x2a74c0, bottom: 0xd8eefc, haze: 0xdfeef8, sun: 0xfff6e6, sunI: 3.5,
@@ -6115,6 +6434,14 @@ var PRESETS = {
     hemiSky: 0x3a5480, hemiGround: 0x191714, hemiI: 0.36, amb: 0.09,
     fog: 0x121a2c, fogD: 0.00016, exposure: 1.20, stars: 1.0, cloud: 0.15,
     wDeep: 0x0b1c2c, wShallow: 0x18384f, wSky: 0x22344f, lantern: 1, paper: 0.55
+  },
+  /* V12 — 밤보다 밝고 노을보다 어두운 전장 프리셋(선택용) */
+  dusk: {
+    top: 0x081426, bottom: 0x161c28, haze: 0x5c371c, sun: 0xff8a44, sunI: 0.95,
+    dir: [-0.55, 0.24, 0.62],
+    hemiSky: 0x24365a, hemiGround: 0x22170f, hemiI: 0.44, amb: 0.10,
+    fog: 0x15171d, fogD: 0.00046, exposure: 1.12, stars: 0.55, cloud: 0.18,
+    wDeep: 0x08111c, wShallow: 0x122234, wSky: 0x243650, lantern: 1, paper: 0.75
   }
 };
 var current = { name: 'golden' };
@@ -6124,10 +6451,11 @@ var cur = {
   haze: new THREE.Color(PRESETS.golden.haze), sun: new THREE.Color(PRESETS.golden.sun),
   hemiSky: new THREE.Color(PRESETS.golden.hemiSky), hemiGround: new THREE.Color(PRESETS.golden.hemiGround),
   fog: new THREE.Color(PRESETS.golden.fog),
-  dir: new THREE.Vector3(-0.58, 0.46, 0.54).normalize(),
-  sunI: 3.8, hemiI: 0.62, amb: 0.10, fogD: 0.00013, exposure: 1.04, stars: 0, cloud: 0.52,
+  dir: new THREE.Vector3(PRESETS.golden.dir[0], PRESETS.golden.dir[1], PRESETS.golden.dir[2]).normalize(),
+  sunI: PRESETS.golden.sunI, hemiI: PRESETS.golden.hemiI, amb: PRESETS.golden.amb, fogD: PRESETS.golden.fogD,
+  exposure: PRESETS.golden.exposure, stars: PRESETS.golden.stars, cloud: PRESETS.golden.cloud,
   wDeep: new THREE.Color(PRESETS.golden.wDeep), wShallow: new THREE.Color(PRESETS.golden.wShallow),
-  wSky: new THREE.Color(PRESETS.golden.wSky), lantern: 0, paper: 0
+  wSky: new THREE.Color(PRESETS.golden.wSky), lantern: PRESETS.golden.lantern, paper: PRESETS.golden.paper
 };
 var interiorLight = new THREE.PointLight(0xffe4cc, 210, 300, 1.7);
 interiorLight.position.set(0, 11.5, -212);
@@ -6195,10 +6523,25 @@ function tweenLight(dt) {
 
   MATS.lattice.emissiveIntensity = cur.paper * 1.15;
   MATS.glass.emissiveIntensity = cur.paper * 2.2;
-  for (var i = 0; i < lanternLights.length; i++) lanternLights[i].intensity = cur.lantern * 2.4;
-  interiorLight.intensity = 210 + cur.lantern * 400;
+  for (var i = 0; i < lanternLights.length; i++) lanternLights[i].intensity = cur.lantern * (i < 4 ? 120 : 70);
+  interiorLight.intensity = 210 + cur.lantern * 170;
   hallLight2.intensity = 110 + cur.lantern * 240;
   for (var c = 0; c < clouds.length; c++) clouds[c].s.material.opacity = (0.25 + (c % 4) * 0.06) * (cur.cloud / 0.55);
+}
+
+/* V12 — 조명 즉시 정착(스크린샷·테스트용): 트윈을 한 번에 끝낸다 */
+function snapLight() {
+  for (var i = 0; i < 60; i++) tweenLight(0.25);
+}
+
+/* V12 — 횃불 흔들림: 두 개의 다른 주기 사인을 섮어 불꽃이 탄다 */
+function updateTorches(t) {
+  for (var i = 0; i < lanternLights.length; i++) {
+    var base = cur.lantern * (i < 4 ? 120 : 70);
+    if (base <= 0) { lanternLights[i].intensity = 0; continue; }
+    var f = 0.84 + Math.sin(t * 7.3 + i * 2.1) * 0.10 + Math.sin(t * 17.7 + i * 5.3) * 0.05;
+    lanternLights[i].intensity = base * f;
+  }
 }
 
 /* --------------------------------------------------------------- 조작 */
@@ -6627,6 +6970,7 @@ function animate() {
   movePlayer(dt);
   updateCamera(dt);
   tweenLight(dt);
+  updateTorches(sjTick);
   updateZone();
   if (window.GAME) window.GAME.tick(dt);
   updateGearAnim(dt);
@@ -9676,7 +10020,7 @@ function gachaPanelBody() {
     if (!hh.sk) continue;
     var sk2 = HERO_SKILLS[hh.sk];
     var rcol = (GACHA.TIERS[hh.tier] || {}).col || '#999';
-    html += '<div class="card" style="border-color:' + rcol + '66"><div class="ico" style="filter:drop-shadow(0 0 6px ' + rcol + ')">' + hh.ic + '</div>' +
+    html += '<div class="card" style="border-color:' + rcol + '66">' + heroIco(hh) +
       '<div class="tx"><div class="nm">' + pick(hh.nm) + ' <span style="font-size:8.5px;color:' + rcol + '">' + pick(GACHA.TIERS[hh.tier]) + '</span>' +
       ' <span style="color:#8df3ff;font-size:8.5px">' + sk2.ic + ' ' + skillLabel(sk2) + '</span></div>' +
       '<div class="ds">' + skillDesc(sk2) + ' · ' + S('쿨 ', 'cd ') + sk2.cd + S('초', 's') + ' · ' + S('공격·체력 x', 'ATK & HP x') + hh.mul.toFixed(2) + '</div></div></div>';
@@ -9724,7 +10068,9 @@ function deckSlotsHtml(hs) {
   var usable = deckSlotCount();
   for (var d = 0; d < DECK_SLOT_MAX; d++) {
     var h = hs[d], golden = (d === DECK_SLOT_MAX - 1), open = d < usable;
-    html += '<div class="slot' + (h ? '' : ' empty') + (golden ? ' gold-slot' : '') + (golden && !open ? ' locked' : '') + '"' +
+    var art = h ? heroArt(h.id) : '';
+    html += '<div class="slot' + (h ? '' : ' empty') + (art ? ' art' : '') + (golden ? ' gold-slot' : '') + (golden && !open ? ' locked' : '') + '"' +
+      (art ? ' style="--art:url(' + art + ')"' : '') +
       (h ? ' data-a="unequip" data-v="' + h.id + '"' : (golden && !open ? ' data-a="slot5"' : '')) + '>' +
       (h ? ('<span class="si">' + h.ic + '</span><span class="sn">' + pick(h.nm) + '</span>' +
         '<span class="sm">x' + Math.round(heroMul(h.id) * 100) + '%</span>' +
@@ -9799,7 +10145,7 @@ function deckPanel() {
       var exb = exclusiveBadgeFor(h.id);
       var hlv = v9heroLevel(h.id), hjob = v9heroJob(h.id), canAdv = v9heroCanAdvance(h.id);
       var nx = v9heroNextTier(h.id);
-      html += '<div class="card" style="border-color:' + col + '55"><div class="ico">' + h.ic + '</div><div class="tx">' +
+      html += '<div class="card" style="border-color:' + col + '55">' + heroIco(h) + '<div class="tx">' +
         '<div class="nm">' + pick(h.nm) + (c.g ? ' <span style="color:#ffd660">★</span>' : '') +
         (hjob ? ' <span class="jobBadge j' + hjob + '">' + v9jobLabel(h.id) + '</span>' : '') +
         (sk ? ' <span style="color:#8df3ff;font-size:8.5px">' + sk.ic + ' ' + skillLabel(sk) + '</span>' : '') +
@@ -13015,6 +13361,59 @@ function boonInit() {
 }
 boonInit();
 
+/* ===================================================================== V12 — 블렌더 .glb 자동 교체 로드 훅
+   assets/models/manifest.json 에 적힌 .glb 를 GLTFLoader(ESM 동적 import)로 읽는다.
+   매니페스트가 비어 있으면 네트워크도 쓰지 않는다. 실패해도 전장은 그대로 진행된다. */
+var MODEL_MANIFEST_URL = 'assets/models/manifest.json';
+var MODEL_CACHE = {};
+var gltfModuleP = null;
+function loadGLTFModule() {
+  if (gltfModuleP) return gltfModuleP;
+  gltfModuleP = import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js')
+    .then(function (m) { return m.GLTFLoader; });
+  return gltfModuleP;
+}
+function countMeshes(root) {
+  var n = 0;
+  if (root && root.traverse) root.traverse(function (o) { if (o.isMesh) n++; });
+  return n;
+}
+function loadGLB(url) {
+  return loadGLTFModule().then(function (GLTFLoader) {
+    return new Promise(function (resolve, reject) {
+      new GLTFLoader().load(url, function (g) { MODEL_CACHE[url] = g; resolve(g); }, undefined, reject);
+    });
+  });
+}
+function autoLoadModels() {
+  /* file:// 에서는 fetch 가 막히므로(브라우저 정책) 로컬 파일 모드에서는 건너뛴다. */
+  if (location.protocol === 'file:') return;
+  fetch(MODEL_MANIFEST_URL, { cache: 'no-store' }).then(function (r) {
+    return r.ok ? r.json() : null;
+  }).then(function (man) {
+    if (!man || !man.models || !man.models.length) return;
+    for (var i = 0; i < man.models.length; i++) (function (it) {
+      var url = (typeof it === 'string') ? it : it.url;
+      if (!url) return;
+      loadGLB(url).then(function (g) {
+        if (it && it.place) {
+          var root = g.scene;
+          root.position.set(it.x || 0, it.y || 0, it.z || 0);
+          root.scale.setScalar(it.scale || 1);
+          root.rotation.y = it.rotY || 0;
+          root.traverse(function (o) {
+            if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+          });
+          world.add(root);
+        }
+      })['catch'](function (err) {
+        if (window.console) console.warn('[V12] glb load failed:', url, err && err.message);
+      });
+    })(man.models[i]);
+  })['catch'](function () {});
+}
+setTimeout(autoLoadModels, 1600);
+
 window.GAME = {
   tick: tick,
   renderFrame: renderCombatFrame,
@@ -13164,6 +13563,28 @@ window.GAME = {
   },
   heroBurst: function (force) { return heroBurst(force === true); },
   light: function (name) { setLight(name || 'golden'); return current.name; },
+  /* V12 — 실사 초상화 · PBR 씬 · GLB 훅 */
+  art: function (id) { return { hero: heroArt(id), job: jobArt(id) }; },
+  artStatus: function () {
+    var out = { heroes: {}, jobs: {}, banner: null };
+    for (var k in HERO_ART) out.heroes[k] = HERO_ART[k];
+    for (var j in JOB_ART) out.jobs[j] = JOB_ART[j];
+    var b = new Image(); b.src = 'assets/banners/battle-bg.jpg';
+    out.banner = b.src;
+    return out;
+  },
+  env: function () { return { pbr: !!sceneEnv, torches: lanternLights.length, lighting: current.name }; },
+  snapLight: snapLight,
+  lightInfo: function () {
+    return {
+      name: current.name, sunI: Math.round(sun.intensity * 100) / 100,
+      hemiI: Math.round(hemi.intensity * 100) / 100, exposure: Math.round(renderer.toneMappingExposure * 100) / 100,
+      fogD: Math.round(scene.fog.density * 100000) / 100, fogCol: '#' + scene.fog.color.getHexString(),
+      torch0: Math.round(lanternLights[0].intensity * 10) / 10, pbr: !!sceneEnv
+    };
+  },
+  loadGLB: function (url) { return loadGLB(url).then(function (g) { return { ok: true, meshes: countMeshes(g.scene), url: url }; }); },
+  models: function () { return Object.keys(MODEL_CACHE); },
   banner: function (title, sub, cls, hold) { bigBanner(title, sub, cls || 'wave', hold || 4.0); return true; },
   bannerTime: function () { return Math.round(bannerT * 100) / 100; },
   bannerClear: function () { bannerT = 0; var b = document.getElementById('banner'); if (b) b.className = ''; return true; },
@@ -13197,6 +13618,7 @@ window.GAME = {
   awaken: function (id) { var r = awakenHero(id); if (r.ok) showCutscene(r.hero); return r; },
   awakenable: function () { return awakenable(); },
   cutscene: function () { return { on: cutsceneT > 0, hero: cutsceneHero, t: Math.round(cutsceneT * 10) / 10 }; },
+  showCut: function (id) { return showCutscene(id); },
   heroCutscene: function (id) { return showCutscene(id); },
   cutsceneOff: function () { hideCutscene(); return true; },
   heroQuotes: function () {

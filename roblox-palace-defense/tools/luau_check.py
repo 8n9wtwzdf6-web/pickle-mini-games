@@ -30,6 +30,7 @@ FILES = [
     "ServerScriptService/13_V11Endgame.server.lua",
     "StarterPlayerScripts/04_PalaceClientHUD.client.lua",
     "StarterPlayerScripts/06_BoonUI.client.lua",
+    "StarterPlayerScripts/07_PbrLighting.client.lua",
 ]
 EXPR_PREV = set("= ( , { [ return or and .. + - * / % ^ < > <= >= == ~= #".split())
 

@@ -3298,4 +3298,73 @@ end
 
 function Boon.version() return Shared.BOON_VERSION end
 
+
+--[[ ============================================================
+  V12 — 리얼 PBR · 황혼 궁궐 조명 (palace-v12-battle-concept 확정 시안)
+  · Lighting.Technology = Future (rbxlx 의 Lighting 노드에 이미 4 로 들어 있다)
+  · 황혼 Atmosphere(연기·안개) + Bloom + ColorCorrection + SunRays
+  · 횃불 PointLight 를 태그(PalaceTorch) 또는 이름(Torch/Lantern/화로)으로 찾아 붙인다
+  · 블렌더에서 만든 .glb 의 SurfaceAppearance 텍스처를 파트 이름으로 매칭한다
+  · 실제 적용은 StarterPlayerScripts/07_PbrLighting.client.lua 가 한다
+  ============================================================ ]]
+Shared.V12_VERSION = "12.0"
+Shared.PBR = {}
+local PBR = Shared.PBR
+
+PBR.TAG = "PalaceTorch"
+
+-- 프리셋: 시안의 황혼(dusk)이 기본, 낮/밤은 기존 버튼과 호환
+PBR.LIGHTING = {
+	dusk = {
+		name = "dusk", clockTime = 18.35, brightness = 1.75, exposure = 0.12, environmentDiffuse = 0.55,
+		ambient = { 46, 40, 52 }, outdoor = { 132, 96, 78 }, shadowSoftness = 0.35,
+	},
+	day = {
+		name = "day", clockTime = 14.4, brightness = 2.6, exposure = 0.0, environmentDiffuse = 0.6,
+		ambient = { 72, 74, 84 }, outdoor = { 132, 138, 148 }, shadowSoftness = 0.25,
+	},
+	night = {
+		name = "night", clockTime = 22.0, brightness = 0.95, exposure = 0.18, environmentDiffuse = 0.45,
+		ambient = { 30, 34, 48 }, outdoor = { 58, 66, 88 }, shadowSoftness = 0.45,
+	},
+}
+PBR.DEFAULT_PRESET = "dusk"
+
+-- 황혼 연무: 지평선은 따뜻하고 위는 짙은 남색 (Haze 0 = 검정, 1 = 회백)
+PBR.ATMOSPHERE = {
+	density = 0.42, offset = 0.05, color = { 122, 96, 84 }, decay = { 74, 68, 72 },
+	glare = 0.35, haze = 0.9,
+}
+PBR.BLOOM = { intensity = 0.55, size = 30, threshold = 0.92 }
+PBR.COLOR = { brightness = -0.012, contrast = 0.1, saturation = 0.12, tint = { 255, 246, 232 } }
+PBR.SUNRAYS = { intensity = 0.06, spread = 0.55 }
+PBR.DOF = { focusDistance = 42, inFocusRadius = 60, farIntensity = 0.12, nearIntensity = 0 }
+
+-- 횃불: 부드러운 감쇠, 그림자 없음(성능), 두 주기 사인으로 흔든다
+PBR.TORCH = {
+	color = { 255, 150, 74 }, brightness = 2.4, range = 30, flicker = 0.16, shadows = false,
+	secondary = { color = { 255, 196, 132 }, brightness = 0.7, range = 9 },
+	names = { "torch", "lantern", "brazier", "화로", "횃불", "초롱" },
+}
+
+-- 블렌더 .glb 를 올린 뒤 여기에 파트 이름 → 텍스처 자산 ID 를 채운다 (rbxassetid://...)
+-- 예) ["GateRoof"] = { colorMap = "rbxassetid://0", normalMap = "rbxassetid://0",
+--                      roughnessMap = "rbxassetid://0", metalnessMap = "rbxassetid://0" }
+PBR.SURFACE = {}
+PBR.SURFACE_HINT = { "Albedo", "Normal", "Roughness", "Metallic" }
+
+function PBR.preset(id)
+	return PBR.LIGHTING[id or PBR.DEFAULT_PRESET] or PBR.LIGHTING[PBR.DEFAULT_PRESET]
+end
+
+-- 파트 이름이 횃불 후보인가 (태그가 있으면 항상 참)
+function PBR.isTorch(name)
+	local low = string.lower(tostring(name or ""))
+	for _, key in ipairs(PBR.TORCH.names) do
+		if string.find(low, string.lower(key), 1, true) then return true end
+	end
+	return false
+end
+
+
 return Shared

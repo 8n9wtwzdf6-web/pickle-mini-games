@@ -154,7 +154,11 @@
     html += '<div class="v10job">';
     for (var i = 0; i < list.length; i++) {
       var j = list[i];
-      html += '<div class="v10card' + (j.current ? ' on' : '') + '" data-a="v10" data-v="job|' + j.id + '">' +
+      var jart = (typeof jobArt === 'function') ? jobArt(j.id) : '';
+      html += '<div class="v10card' + (j.current ? ' on' : '') + (jart ? ' jobart' : '') + '"' +
+        (jart ? ' style="--art:url(' + jart + ')"' : '') +
+        ' data-a="v10" data-v="job|' + j.id + '">' +
+        (jart ? '<span class="v10jobArt"></span>' : '') +
         '<div class="hd"><span style="font-size:17px">' + j.ic + '</span><span class="ttl" style="color:' + j.col + '">' + nm({ ko: j.ko, en: j.en }) + '</span>' +
         (j.current ? '<span class="v10stat" style="margin:0 0 0 auto;margin-top:0"><span>' + S('사용 중', 'ACTIVE') + '</span></span>' : '') + '</div>' +
         '<div class="ds">' + S(j.dko, j.den) + '</div>' +
@@ -496,7 +500,11 @@
         'Five jobs · switch any time. Your pick sets your weapon and skill tree.') + '</p><div class="v10job">';
     for (var i = 0; i < list.length; i++) {
       var j = list[i];
-      html += '<div class="v10card' + (j.id === cur ? ' on' : '') + '" data-a="v10" data-v="jobpick|' + j.id + '">' +
+      var jart = (typeof jobArt === 'function') ? jobArt(j.id) : '';
+      html += '<div class="v10card' + (j.id === cur ? ' on' : '') + (jart ? ' jobart' : '') + '"' +
+        (jart ? ' style="--art:url(' + jart + ')"' : '') +
+        ' data-a="v10" data-v="jobpick|' + j.id + '">' +
+        (jart ? '<span class="v10jobArt"></span>' : '') +
         '<div class="hd"><span style="font-size:18px">' + j.ic + '</span><span class="ttl" style="color:' + j.col + '">' +
         nm({ ko: j.ko, en: j.en }) + '</span><span class="v10stat" style="margin-left:auto"><span>' + S(j.tags.ko, j.tags.en) + '</span></span></div>' +
         '<div class="ds">' + S(j.dko, j.den) + '</div></div>';

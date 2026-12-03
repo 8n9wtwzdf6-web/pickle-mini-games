@@ -27,12 +27,12 @@ with sync_playwright() as p:
       GAME.close(); GAME.killAll();
       document.getElementById('guide').classList.add('off');
       GAME.v10.job('warrior');
-      GAME.moveTo(0, 930); GAME.snapLight(); GAME.bannerClear();
+      GAME.moveTo(0, 780); GAME.snapLight(); GAME.bannerClear();
     }""")
     log("posed")
     pg.wait_for_timeout(500)
-    pg.evaluate("() => { GAME.setWave(2); GAME.wave(); }")
-    pg.wait_for_timeout(1600)
+    pg.evaluate("() => { GAME.setWave(9); GAME.wave(); }")
+    pg.wait_for_timeout(4200)
     pg.evaluate("() => { GAME.bannerClear(); GAME.snapLight(); }")
     pg.wait_for_timeout(1400)
     pg.screenshot(path=os.path.join(OUT, "palace-v12-live-battle.png"), timeout=60000)

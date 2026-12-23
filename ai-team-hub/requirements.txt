@@ -1,0 +1,2 @@
+streamlit>=1.40,<2
+litellm>=1.80,<2

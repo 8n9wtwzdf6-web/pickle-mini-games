@@ -58,6 +58,32 @@ def secret_found(value) -> bool:
     return bool(SECRET_RE.search(json.dumps(value, ensure_ascii=False)))
 
 
+def notify_discord(title: str, body: str = "") -> bool:
+    webhook = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
+    if not webhook:
+        return False
+    if not webhook.startswith(("https://discord.com/api/webhooks/", "https://discordapp.com/api/webhooks/")):
+        print("[watcher] Discord 알림 건너뜀: 올바른 웹훅 주소가 아님", file=sys.stderr)
+        return False
+    if secret_found(title) or secret_found(body):
+        body = "[비밀값 의심 문자열이 감지되어 본문을 생략했습니다.]"
+    content = f"**{title}**" + (f"\n{body}" if body else "")
+    content = content[:1900]
+    payload = json.dumps({"content": content}).encode("utf-8")
+    req = urllib.request.Request(
+        webhook,
+        data=payload,
+        headers={"Content-Type": "application/json", "User-Agent": "ai-team-hub-watcher"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10):
+            return True
+    except Exception as exc:
+        print(f"[watcher] Discord 알림 실패: {safe_error(exc)}", file=sys.stderr)
+        return False
+
+
 def safe_error(exc: Exception) -> str:
     allowed = {
         "AuthenticationError", "PermissionDeniedError", "NotFoundError",
@@ -318,19 +344,46 @@ def poll_once() -> int:
         if is_processed(req_id):
             continue
         print(f"[watcher] 요청 감지: {req_id}")
+        mode_label = "mock(0원)" if str(req.get("mode", "auto")).lower() == "mock" else "api"
+        task_preview = str(req.get("task", "")).strip()[:200]
+        notify_discord(
+            f"🟡 AI 협업실 시작 · {req_id}",
+            f"모드: `{mode_label}`\n요청: {task_preview}",
+        )
         status, md = run_request(req)
         out_file = RESULTS_DIR / f"{req_id}.md"
         out_file.write_text(md, encoding="utf-8")
         uploaded = upload_result(req_id, md)
         mark_processed(req_id, status)
         print(f"[watcher] 완료: {req_id} ({status}) | 로컬={out_file.name} | GitHub 업로드={uploaded}")
+        result_url = f"https://github.com/{OWNER}/{REPO}/blob/{BRANCH}/ai-team-hub/results/{req_id}.md"
+        icon = "🟢" if status == "ok" else "🔴"
+        tail = md.splitlines()
+        cost_line = next((ln for ln in tail if ln.startswith("- **응답 비용")), "")
+        summary_lines = [
+            f"상태: `{status}`",
+            cost_line.lstrip("- ") if cost_line else "",
+            f"GitHub 업로드: `{'완료' if uploaded else '미설정(로컬 저장됨)'}`",
+            f"결과 보기: {result_url}" if uploaded else f"로컬 파일: `results/{req_id}.md`",
+        ]
+        notify_discord(
+            f"{icon} AI 협업실 완료 · {req_id}",
+            "\n".join(ln for ln in summary_lines if ln),
+        )
         done += 1
     return done
 
 
 def main() -> None:
     print(f"[watcher] 시작: {OWNER}/{REPO}@{BRANCH} (간격 {POLL_SECONDS}초)")
-    print(f"[watcher] 활성 API 에이전트: {active_agents(mock=False) or '없음 (mock 요청만 실행)'}")
+    active = active_agents(mock=False)
+    print(f"[watcher] 활성 API 에이전트: {active or '없음 (mock 요청만 실행)'}")
+    discord_on = bool(os.getenv("DISCORD_WEBHOOK_URL", "").strip())
+    print(f"[watcher] Discord 알림: {'ON' if discord_on else 'OFF (DISCORD_WEBHOOK_URL 미설정)'}")
+    notify_discord(
+        "👀 AI 협업실 모니터링 시작",
+        f"브랜치: `{BRANCH}` · 활성 API: `{', '.join(active) if active else '없음 (mock만)'}`",
+    )
     while True:
         try:
             poll_once()

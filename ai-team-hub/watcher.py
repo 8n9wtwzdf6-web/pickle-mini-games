@@ -205,9 +205,11 @@ def call_model(model: str, prompt: str, run_id: str, run_cap: float, day_cap: fl
     except Exception:
         actual = 0.0
 
-    text = response.choices[0].message.content
+    msg = response.choices[0].message
+    text = getattr(msg, "content", None)
     if not isinstance(text, str) or not text.strip():
-        raise ValueError("Empty response")
+        reason = getattr(response.choices[0], "finish_reason", "unknown")
+        raise ValueError(f"Empty response (finish_reason={reason})")
     return text, actual, reserved
 
 
@@ -217,7 +219,7 @@ def run_request(req: dict) -> tuple[str, str]:
     mock = str(req.get("mode", "auto")).lower() == "mock"
     run_cap = min(float(req.get("run_cap_usd", 0.20)), 0.20)
     day_cap = min(float(req.get("day_cap_usd", 0.75)), 0.75)
-    max_tokens = min(int(req.get("max_tokens", 600)), 1500)
+    max_tokens = min(int(req.get("max_tokens", 1024)), 2048)
 
     if not req_id or not task:
         return "invalid", "# 오류\n`id` 또는 `task`가 비어 있습니다.\n"
@@ -238,8 +240,9 @@ def run_request(req: dict) -> tuple[str, str]:
     total_reserved = 0.0
     status = "ok"
 
-    # 3단계(초안 → 교차 검토 → 수정)
-    for phase in PHASES[:3]:
+    # 1명만 활성화된 경우 초안 1회로 빠르게 응답 (무료 쿼터·503·시간 절약)
+    phases_to_run = ["초안"] if len(agents) == 1 else PHASES[:3]
+    for phase in phases_to_run:
         for idx, agent in enumerate(agents):
             target = agents[(idx + 1) % len(agents)] if phase == "교차 검토" and len(agents) > 1 else None
             role = str(roles.get(agent, DEFAULT_ROLES[agent]))
@@ -267,8 +270,8 @@ def run_request(req: dict) -> tuple[str, str]:
         if status != "ok":
             break
 
-    # 최종 통합 (첫 활성 담당자)
-    if status == "ok":
+    # 최종 통합 (2명 이상일 때만 첫 활성 담당자가 수행)
+    if status == "ok" and len(agents) > 1:
         lead = agents[0]
         model = str(models.get(lead, DEFAULT_MODELS[lead][1]))
         role = str(roles.get(lead, DEFAULT_ROLES[lead]))

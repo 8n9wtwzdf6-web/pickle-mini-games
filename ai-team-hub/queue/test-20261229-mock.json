@@ -1,0 +1,10 @@
+{
+  "id": "test-20261229-mock",
+  "mode": "mock",
+  "task": "AI 협업실 자동 우편함(watcher.py) 왕복 연동 0원 모의 테스트",
+  "agents": [
+    "ChatGPT",
+    "Gemini",
+    "Claude"
+  ]
+}

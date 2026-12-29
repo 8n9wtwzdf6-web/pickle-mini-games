@@ -180,7 +180,7 @@ def build_prompt(task: str, role: str, agent: str, phase: str, target: str | Non
     )
 
 
-def call_model(model: str, prompt: str, run_id: str, run_cap: float, day_cap: float) -> tuple[str, float, float]:
+def call_model(model: str, prompt: str, run_id: str, run_cap: float, day_cap: float, max_tokens: int = 600) -> tuple[str, float, float]:
     from litellm import completion, completion_cost, token_counter, cost_per_token
 
     messages = [{"role": "user", "content": prompt}]
@@ -191,13 +191,13 @@ def call_model(model: str, prompt: str, run_id: str, run_cap: float, day_cap: fl
     except Exception:
         tokens = max(1, len(prompt) // 2)
     try:
-        inp, out = cost_per_token(model=model, prompt_tokens=tokens + 1024, completion_tokens=1500)
+        inp, out = cost_per_token(model=model, prompt_tokens=tokens + 1024, completion_tokens=max_tokens)
         est = (float(inp) + float(out)) * 2
     except Exception:
         est = 0.002
     reserved = reserve(run_id, max(est, 0.0001), run_cap, day_cap)
 
-    response = completion(model=model, messages=messages, max_tokens=1500, timeout=90, num_retries=0)
+    response = completion(model=model, messages=messages, max_tokens=max_tokens, timeout=180, num_retries=1)
     try:
         actual = float(completion_cost(completion_response=response))
         if not math.isfinite(actual) or actual < 0:
@@ -217,6 +217,7 @@ def run_request(req: dict) -> tuple[str, str]:
     mock = str(req.get("mode", "auto")).lower() == "mock"
     run_cap = min(float(req.get("run_cap_usd", 0.20)), 0.20)
     day_cap = min(float(req.get("day_cap_usd", 0.75)), 0.75)
+    max_tokens = min(int(req.get("max_tokens", 600)), 1500)
 
     if not req_id or not task:
         return "invalid", "# 오류\n`id` 또는 `task`가 비어 있습니다.\n"
@@ -249,7 +250,7 @@ def run_request(req: dict) -> tuple[str, str]:
                 actual, reserved = 0.0, 0.0
             else:
                 try:
-                    output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap)
+                    output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
                 except Exception as exc:
                     status = f"stopped_{safe_error(exc)}"
                     output = f"[중단됨: {safe_error(exc)}]"
@@ -276,7 +277,7 @@ def run_request(req: dict) -> tuple[str, str]:
             output = f"[모의 결과 — {lead} · 최종 통합] 참여 에이전트: {', '.join(agents)}"
         else:
             try:
-                output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap)
+                output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
                 total_cost += actual
                 total_reserved += reserved
             except Exception as exc:

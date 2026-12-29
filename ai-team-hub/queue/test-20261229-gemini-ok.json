@@ -1,0 +1,8 @@
+{
+  "id": "test-20261229-gemini-ok",
+  "mode": "auto",
+  "task": "한 줄로 밝게 인사하고, AI 협업실 GitHub 자동 우편함 + 무료 Gemini API 연동이 완료되었음을 축하해 주세요.",
+  "agents": [
+    "Gemini"
+  ]
+}

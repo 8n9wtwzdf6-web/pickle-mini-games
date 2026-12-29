@@ -30,7 +30,8 @@ BRANCH = os.getenv("AI_HUB_BRANCH", "ai-team-hub-20261223-1935")
 BASE_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = BASE_DIR / "results"
 DB_PATH = BASE_DIR / "budget.sqlite3"
-POLL_SECONDS = int(os.getenv("AI_HUB_POLL_SECONDS", "20"))
+_DEFAULT_POLL = "20" if os.getenv("GITHUB_TOKEN", "").strip() else "65"
+POLL_SECONDS = int(os.getenv("AI_HUB_POLL_SECONDS", _DEFAULT_POLL))
 
 DEFAULT_MODELS = {
     "ChatGPT": ("OPENAI_API_KEY", "openai/gpt-6-luna"),
@@ -88,10 +89,10 @@ def safe_error(exc: Exception) -> str:
     allowed = {
         "AuthenticationError", "PermissionDeniedError", "NotFoundError",
         "RateLimitError", "Timeout", "APIConnectionError", "BadRequestError",
-        "BudgetBlocked", "ValueError",
+        "BudgetBlocked", "ValueError", "HTTPError", "URLError",
     }
     name = type(exc).__name__
-    status = getattr(exc, "status_code", None)
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
     suffix = f" (HTTP {status})" if type(status) is int and 400 <= status <= 599 else ""
     return (name if name in allowed else "APIError") + suffix
 
@@ -334,6 +335,9 @@ def poll_once() -> int:
     for item in items:
         name = item.get("name", "")
         if not name.endswith(".json"):
+            continue
+        stem = name[:-5]
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", stem) and is_processed(stem):
             continue
         file_info = gh_request("GET", f"contents/ai-team-hub/queue/{name}?ref={BRANCH}")
         raw = base64.b64decode(file_info["content"]).decode("utf-8")

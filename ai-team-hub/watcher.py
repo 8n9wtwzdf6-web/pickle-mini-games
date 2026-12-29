@@ -210,6 +210,10 @@ def call_model(model: str, prompt: str, run_id: str, run_cap: float, day_cap: fl
     msg = response.choices[0].message
     text = getattr(msg, "content", None)
     if not isinstance(text, str) or not text.strip():
+        rc = getattr(msg, "reasoning_content", None)
+        if isinstance(rc, str) and rc.strip():
+            text = rc
+    if not isinstance(text, str) or not text.strip():
         reason = getattr(response.choices[0], "finish_reason", "unknown")
         raise ValueError(f"Empty response (finish_reason={reason})")
     return text, actual, reserved

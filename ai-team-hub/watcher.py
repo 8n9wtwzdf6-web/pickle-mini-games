@@ -150,7 +150,9 @@ def active_agents(requested: list[str] | None = None, mock: bool = False) -> lis
     return [n for n in names if os.getenv(DEFAULT_MODELS[n][0], "").strip()]
 
 
-def build_prompt(task: str, role: str, agent: str, phase: str, target: str | None, logs: list[dict]) -> str:
+def build_prompt(task: str, role: str, agent: str, phase: str, target: str | None, logs: list[dict], single_agent: bool = False) -> str:
+    if single_agent:
+        return task
     if phase == "초안":
         selected = []
     elif phase == "교차 검토":
@@ -247,7 +249,7 @@ def run_request(req: dict) -> tuple[str, str]:
             target = agents[(idx + 1) % len(agents)] if phase == "교차 검토" and len(agents) > 1 else None
             role = str(roles.get(agent, DEFAULT_ROLES[agent]))
             model = str(models.get(agent, DEFAULT_MODELS[agent][1]))
-            prompt = build_prompt(task, role, agent, phase, target, logs)
+            prompt = build_prompt(task, role, agent, phase, target, logs, single_agent=(len(agents) == 1))
             if mock:
                 output = f"[모의 결과 — {agent} · {phase}] 실제 API 호출 없음"
                 actual, reserved = 0.0, 0.0
@@ -255,8 +257,10 @@ def run_request(req: dict) -> tuple[str, str]:
                 try:
                     output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
                 except Exception as exc:
-                    status = f"stopped_{safe_error(exc)}"
-                    output = f"[중단됨: {safe_error(exc)}]"
+                    err_label = safe_error(exc)
+                    status = f"stopped_{err_label}"
+                    detail = f" — {str(exc)[:120]}" if isinstance(exc, ValueError) else ""
+                    output = f"[중단됨: {err_label}{detail}]"
                     logs.append({"agent": agent, "phase": phase, "target": target, "output": output})
                     break
             if secret_found(output):

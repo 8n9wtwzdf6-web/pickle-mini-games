@@ -1,0 +1,8 @@
+{
+  "id": "test-20261229-gemini-live",
+  "mode": "auto",
+  "task": "한 줄로 인사하고, AI 협업실 자동 우편함 연동이 정상 동작 중임을 짧게 확인해 주세요.",
+  "agents": [
+    "Gemini"
+  ]
+}

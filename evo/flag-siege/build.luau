@@ -1,0 +1,90 @@
+local R=require("@lune/roblox")
+local fs=require("@lune/fs")
+local compiler=require("@lune/luau")
+local A=require("./src/Arena")(R)
+local S=require("./src/Siege")
+local d=R.Instance.new("DataModel")
+local function make(parent,class,name)
+	local o=R.Instance.new(class);o.Name=name;o.Parent=parent;return o
+end
+local function script(parent,class,name)
+	local src=fs.readFile("src/"..name..".luau")
+	compiler.compile(src)
+	local o=make(parent,class,name);o.Source=src;return o
+end
+local V,C=R.Vector3.new,R.CFrame.new
+local w=d:GetService("Workspace");w.StreamingEnabled=false
+local camera=make(w,"Camera","Camera");w.CurrentCamera=camera
+camera.CFrame=R.CFrame.lookAt(V(0,112,74),V(0,0,0))
+local light=d:GetService("Lighting")
+light.Brightness=2.4;light.ClockTime=16.3
+light.Ambient=R.Color3.fromRGB(128,140,167)
+light.OutdoorAmbient=R.Color3.fromRGB(122,143,161)
+local stage=make(w,"Folder","SiegeStage")
+local function slab(n,hex,x,z,length,width,top,depth,fx)
+	return A.part(stage,n,hex,V(length,depth,width),C(x,top-depth/2,z),nil,fx)
+end
+slab("Floating foundation","142944",0,0,148,84,-.56,3.4)
+slab("Outer stone","28516A",0,0,146,82,-.31,.45)
+slab("Walkable court edge","57758A",0,0,141.3,77.6,-.08,.25)
+for x=-6,6 do
+	for z=-3,3 do
+		slab("Tessera",(x+z)%2==0 and "274A61" or "2D546A",x*10.6,z*10.5,10.42,10.33,0,.19)
+	end
+end
+for _,sign in ipairs({-1,1}) do
+	local color=sign==-1 and "41DDF5" or "FF9B63"
+	slab("Side rim","142B44",0,sign*39.2,144,3.4,.65,.8)
+	slab("Rim conductor","6CC3C5",0,sign*37.9,140,.28,.24,.21,true)
+	slab("End rim","142B44",sign*71.4,0,3.5,78,.65,.8)
+	slab("Rim conductor",color,sign*69.7,0,.29,72,.24,.21,true)
+	for i=-5,5 do
+		local x=i*12
+		slab("Side inlay",i==0 and "F6CB7E" or "426D84",x,sign*24,5.8,.42,.07,.08,true)
+	end
+	for i=-3,3 do
+		local n=i*10
+		if i~=0 then
+			A.part(stage,"Edge lantern","315470",V(1.4,1.42,1.4),C(sign*70.6,1.42,n),"Ball")
+			A.part(stage,"Edge ember",color,V(.68,.68,.68),C(sign*70.6,2.04,n),"Ball",true)
+		end
+	end
+	local x=S.rules.coreX*sign
+	A.disc(stage,"Base pad","18334A",x,.017,0,10.8,.055)
+	A.ring(stage,color,x,.07,0,9.2,28,.32)
+	A.disc(stage,"Core plinth","314D63",x,.58,0,3.8,1.11)
+	A.ring(stage,color,x,1.14,0,3.0,16,.42)
+	for i=0,5 do
+		local a=i*math.pi/3
+		A.part(stage,"Core cradle",sign==-1 and "447F92" or "91644A",V(.85,2.5,.91),
+			C(x+math.cos(a)*2.7,1.62,math.sin(a)*2.7)*R.CFrame.Angles(0,a,0))
+	end
+	A.part(stage,"Core heart",color,V(2.9,3.2,2.9),C(x,2.56,0)*R.CFrame.Angles(.74,.6,.74),nil,true)
+	local shield=A.part(stage,sign==-1 and "ShieldBlue" or "ShieldAmber",color,V(11.9,8.6,11.9),C(x,3.1,0),"Ball")
+	shield.Material=R.Enum.Material.Glass;shield.Transparency=.74;shield.CastShadow=false
+end
+A.disc(stage,"Flag inlay","304F63",0,.025,0,9.6,.09)
+A.ring(stage,"EFD295",0,.084,0,S.rules.flagR,36,.28)
+A.ring(stage,"527F8E",0,.067,0,10.4,36,.24)
+local beacon=make(stage,"Folder","Beacon")
+A.part(beacon,"Mast","B3D5DA",V(.39,4.7,.39),C(0,2.45,0))
+A.part(beacon,"Stand cap","FFF2B6",V(.89,.89,.89),C(0,4.74,0),"Ball",true)
+A.part(beacon,"Standard","FFC971",V(2.7,1.59,.32),C(1.31,3.71,0)*R.CFrame.Angles(0,0,-.12),nil,true)
+local rs=d:GetService("ReplicatedStorage")
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege"}) do script(rs,"ModuleScript",n) end
+local pipe=make(rs,"Folder","SiegeWire")
+make(pipe,"RemoteEvent","Input");make(pipe,"RemoteEvent","State")
+local sp=make(d:GetService("StarterPlayer"),"StarterPlayerScripts","StarterPlayerScripts")
+script(sp,"LocalScript","SiegeClient")
+script(d:GetService("ServerScriptService"),"Script","SiegeServer")
+local filename="EVO_Alpha_0.5_FlagSiege.rbxl"
+local bytes=R.serializePlace(d);fs.writeFile(filename,bytes)
+local reopened=R.deserializePlace(bytes)
+local a=reopened:GetService("ReplicatedStorage")
+local ws=reopened:GetService("Workspace")
+assert(a.SiegeWire.Input:IsA("RemoteEvent") and a.SiegeWire.State:IsA("RemoteEvent"))
+assert(ws.SiegeStage.Beacon.Standard.Anchored and ws.SiegeStage.ShieldBlue.Transparency>.7)
+assert(a.Siege.Source==fs.readFile("src/Siege.luau") and a.RubitMeshData.Source==fs.readFile("src/RubitMeshData.luau"))
+assert(reopened:GetService("ServerScriptService").SiegeServer.Source==fs.readFile("src/SiegeServer.luau"))
+assert(reopened:GetService("StarterPlayer").StarterPlayerScripts.SiegeClient.Source==fs.readFile("src/SiegeClient.luau"))
+print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"bytes",#bytes)

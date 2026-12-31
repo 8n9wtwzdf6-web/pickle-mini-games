@@ -1,0 +1,21 @@
+EVO Alpha 0.5 Flag Siege — automated verification, 2026-12-31
+lune 0.11.2
+PASS all scripts compiled and place reopened; Arena parts 347 bytes 177143
+PASS six slots, role preference, alternate teams, reconnect claims
+PASS protected core rejects both normal and forced attack
+PASS enemy enters circle, contest pauses then resumes without double-count
+PASS changing controller resets the capture and decoys cannot score
+PASS capturing opens only opposing core, damage tracked, exact expiry closes
+PASS destroy core wins and ends gameplay; no overkill in damage stats
+PASS unequal timeout gives win to higher core; tied timeout uses golden flag
+PASS stalemate overtime ends as draw
+PASS separate hero damage, KO, numerical display event, 7-second respawn
+PASS 3 roles: dash deals damage, displacement pushes, support heals
+PASS input rejects invalid values and does not trust speed; silence stops movement
+  full session at 126.6s, 1:3 captures, core 0:1800
+PASS bot-filled full match runs without invalid states
+PASS 12 rules / regression cases
+PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F damage, results (PC)
+PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F damage, results (touch)
+
+Not verified: live Roblox Studio, multiplayer human play, phone hardware.

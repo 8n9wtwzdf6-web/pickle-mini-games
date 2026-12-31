@@ -34,9 +34,13 @@ input.OnServerEvent:Connect(function(plr,action,x,z,held,key)
 		w.join=now
 		if s.done then
 			local old=s;s=S.new();epoch+=1
+			-- Claim the requesting player first so an earlier iteration cannot take the requested role or seat.
+			S.claim(s,u,x)
 			for _,other in ipairs(Players:GetPlayers()) do
-				local row=old.users[identity(other)]
-				if row then S.claim(s,identity(other),other==plr and x or row.role) end
+				if other~=plr then
+					local row=old.users[identity(other)]
+					if row then S.claim(s,identity(other),row.role) end
+				end
 			end
 		end
 		S.claim(s,u,x);balance();send(plr)

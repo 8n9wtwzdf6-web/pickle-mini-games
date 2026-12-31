@@ -237,7 +237,7 @@ local function show(p)
 		hint.Text=p.ot and "연장전: 다음 깃발을 점령하면 승리" or "상대를 원 밖으로 밀어내면 점령이 이어집니다."
 		flagLabel.Text=p.flag.contested and "경합" or p.flag.p>0 and tostring(rem) or "깃발"
 		progressBar.Size=UDim2.fromScale(math.clamp(p.flag.p/S.rules.hold,0,1),1)
-		progressBar.BackgroundColor3=col(palette[p.flag.team])
+		progressBar.BackgroundColor3=col(p.flag.contested and "E3A857" or palette[p.flag.team])
 	end
 	standard.Color=col(p.open~=0 and palette[-p.open] or palette[p.flag.team])
 	flagBill.Enabled=p.mode=="play"
@@ -257,7 +257,8 @@ local function show(p)
 	if p.mode=="finish" then
 		local side=p.winner==-1 and "청록 팀 승리" or p.winner==1 and "주황 팀 승리" or "무승부"
 		resultTitle.Text=a and p.winner~=0 and (p.winner==p.team and "승리" or "패배") or side
-		resultTitle.TextColor3=col(p.winner==p.team and "8EFFE0" or "FFD3B0")
+		local won=a~=nil and p.winner~=0 and p.winner==p.team
+		resultTitle.TextColor3=col(won and "8EFFE0" or p.winner==0 and "E8D8A8" or "FFD3B0")
 		local reasons={core="기지 파괴",time="제한시간 · 남은 기지 체력",overtime="연장 · 깃발 점령",draw="연장 시간 종료"}
 		resultMeta.Text=("%s  /  청록 %d : %d 주황"):format(reasons[p.reason] or "",p.blue,p.amber)
 		statTitle.Text=a and ("%s  ·  처치 %d / 쓰러짐 %d"):format(roles[a.role],a.stats.ko,a.stats.dead) or "관전 결과"

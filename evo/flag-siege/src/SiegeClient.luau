@@ -13,8 +13,28 @@ do
 	local ok,mod=pcall(function() return require(RS:WaitForChild("LightingPhase")) end)
 	if ok and type(mod)=="table" and type(mod.phaseFor)=="function" and type(mod.apply)=="function" then LightingPhase=mod end
 end
+-- Optional Blender hero/terrain modules: older builds or mocked harnesses without them keep the basic models.
+local BlenderCast=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("BlenderCast")) end)
+	if ok and type(mod)=="table" and type(mod.start)=="function" and type(mod.install)=="function" then BlenderCast=mod end
+end
+local BlenderTerrain=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("BlenderTerrain")) end)
+	if ok and type(mod)=="table" and type(mod.start)=="function" and type(mod.plan)=="function" then BlenderTerrain=mod end
+end
 local lighting=nil
 pcall(function() lighting=game:GetService("Lighting") end)
+-- Bake the Blender hero meshes (BASTION=Mesh42 TERRAGON, LUMI=Mesh41 LUMION) and the 36 terrain
+-- placements first: each temporary EditableMesh is destroyed right after its MeshPart is baked,
+-- before RubitVisual's nine non-fixed EditableMeshes claim the editable memory budget.
+local cast=BlenderCast and BlenderCast.start() or nil
+local terrain=nil
+if BlenderTerrain then
+	local ok,built=pcall(function() return BlenderTerrain.start(nil,workspace) end)
+	if ok then terrain=built end
+end
 local visual=Visual.start(require(RS:WaitForChild("RubitMeshData")),"RUBIT")
 local wire=RS:WaitForChild("SiegeWire")
 local remote,stream=wire:WaitForChild("Input"),wire:WaitForChild("State")
@@ -269,21 +289,27 @@ local flagBill,flagLabel=bill(standard,"깃발",158,37,3.2)
 local function visualActor(a,x,z)
 	local dark=a.role=="RUBIT" and (a.ult or a.decoy)
 	local m=A.actor(skins[a.role],dark and 15 or 1,dark)
-	local meshes=nil
-	if a.role=="RUBIT" and not dark then meshes=Visual.install(visual,m) end
+	local meshes,castReady=nil,false
+	if a.role=="RUBIT" then
+		if not dark then meshes=Visual.install(visual,m) end
+	elseif cast then
+		BlenderCast.install(cast,a.role,m)
+		castReady=BlenderCast.state(cast,a.role)=="ready"
+	end
 	local scale=S.roles[a.role].scale*(a.ult and 1.12 or .95)
 	m:ScaleTo(scale)
 	local root=m.PrimaryPart
 	-- Halo radius and overhead billboard height follow the role's scaled model height.
 	local assist=A.disc(m,"TeamHalo",palette[a.team],0,-.18,0,math.clamp(1.85*scale+.35,1.9,3.1),.12,true)
 	assist.Transparency=.47
-	local alt=a.role=="RUBIT" and 7.6*(a.ult and 1.12 or 1) or 5.2
+	local height=castReady and BlenderCast.roles and BlenderCast.roles[a.role] and BlenderCast.roles[a.role].height or 0
+	local alt=a.role=="RUBIT" and 7.6*(a.ult and 1.12 or 1) or (castReady and height*scale+1.3 or 5.2)
 	local overhead,tag=bill(root,"",113,33,alt)
 	local hpBg=panel(overhead,.11,.73,.78,.18,"1C2A38")
 	local fill=panel(hpBg,0,0,1,1,palette[a.team])
 	tag.Position=UDim2.fromScale(0,0);tag.Size=UDim2.fromScale(1,.69)
 	m:PivotTo(C(x,.35,z));m.Parent=clientWorld
-	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,halo=assist,team=nil,fillFrac=1}
+	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1}
 end
 local function float(e)
 	local p=A.part(clientWorld,"DamageAnchor",white,V(.1,.1,.1),C(e.x,4.4,e.z))
@@ -434,7 +460,8 @@ Run.RenderStepped:Connect(function(dt)
 					if a.hp>0 then
 						local r=actors[a.id]
 						local dark=a.role=="RUBIT" and (a.ult or a.decoy)
-						if r and (r.dark~=dark or a.role=="RUBIT" and not dark and visual.status=="ready" and r.meshStatus~="ready") then r.m:Destroy();r=nil end
+						local castReady=a.role~="RUBIT" and cast~=nil and BlenderCast.state(cast,a.role)=="ready"
+						if r and (r.dark~=dark or a.role=="RUBIT" and not dark and visual.status=="ready" and r.meshStatus~="ready" or r.castReady~=castReady) then r.m:Destroy();r=nil end
 						if not r then r=visualActor(a,a.x,a.z);actors[a.id]=r end
 						aliveIds[a.id]=true
 						local moving=math.abs(a.x-r.x)+math.abs(a.z-r.z)>.16

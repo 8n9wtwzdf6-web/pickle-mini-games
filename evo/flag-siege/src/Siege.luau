@@ -2,7 +2,7 @@
 local S = {}
 S.rules = {
 	duration = 360, hold = 6, breach = 20, flagDelay = 4, resetDelay = 5,
-	overtime = 60, respawn = 7, coreHP = 1800, coreX = 61,
+	overtime = 60, respawn = 7, coreHP = 2100, coreX = 61,
 	flagR = 8.4, xMax = 69, zMax = 37, tick = 1/30,
 }
 S.roles = {

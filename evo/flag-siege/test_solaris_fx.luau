@@ -205,7 +205,7 @@ local function row(over)
 	return a
 end
 local function snap(over)
-	local p={epoch=1,mode="play",t=10,left=350,ot=false,open=0,breach=0,blue=1800,amber=1800,blueTakes=0,amberTakes=0,
+	local p={epoch=1,mode="play",t=10,left=350,ot=false,open=0,breach=0,blue=2100,amber=2100,blueTakes=0,amberTakes=0,
 		flag={team=0,p=0,ready=0,contested=false},actors={},decoys={},events={},me=1,team=-1,charge=0,q=0,e=0}
 	for k,v in pairs(over or {}) do p[k]=v end
 	return p

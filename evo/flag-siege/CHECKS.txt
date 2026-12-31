@@ -1,11 +1,25 @@
-EVO Alpha 0.5 Flag Siege — automated verification, 2026-12-31 (Solaris 0.7 graphics port + mobile/security audit patch)
+EVO Alpha 0.5 Flag Siege — automated verification, 2026-12-31 (Blender 3D heroes BASTION/LUMI + terrain Mesh48-53 + coreHP 2100 balance; Solaris 0.7 graphics port + mobile/security audit patch)
 lune 0.11.2
-PASS all scripts compiled and place reopened; Arena parts 347 rim parts 93 bytes 184867
+PASS all scripts compiled and place reopened; Arena parts 347 rim parts 93 blender meshes 8 mesh source bytes 363297 bytes 399376
+PASS 58 / 58 Blender asset checks (test_blender_assets.luau)
+  data: all 8 copied Mesh*.luau (41,42,48..53) parse and equal evo/solaris sources
+  data: vertex/triangle/palette counts match (8 meshes, 8398 vertices, 14652 triangles); 0 out-of-range indices, 0 bad vertices/materials, 0 degenerate triangles
+  mapping: BASTION=Mesh42 TERRAGON (돌가온), LUMI=Mesh41 LUMION (빛모아), both normalised to 10 studs
+  evidence: evo/solaris Client.luau mobIds LUMION=41, TERRAGON=42; Studio.py names[9]=Lumion -> Mesh41, names[10]=Terragon -> Mesh42 (41+j-9); Cast.py terragon = volcano rock golem, lumion = light bird; Mesh5..40 = ten other heroes (no 돌가온/빛모아)
+  evidence: BlenderTerrain.source() equals evo/solaris Arena.details() (52 rows, same values)
+  terrain: radius constants bound every Mesh48..53 vertex within 0.05 stud; 52 rows -> drop 16 court + 15 camera-side, keep 21, add 15 re-coordinated backdrop rows = 36
+  terrain: all six Mesh48..53 types placed (48x8, 49x8, 50x1, 51x1, 52x5, 53x13); 30735 transformed vertices — 0 inside court |x|<=69,|z|<=37 and 0 on +Z camera side z>37
+  assets: static bake path (CreateDataModelContentAsync) destroys the source EditableMesh (0 kept); fixed-size bake (CreateEditableMeshAsync FixedSize=true) fallback destroys both; plain Solaris path keeps its mesh; nil budget / throwing / missing API / CreateMeshPartAsync failure return nil + reason and destroy the mesh
+  cast: BASTION (Mesh42) + LUMI (Mesh41) load via static bake (2 MeshParts, 2 source EditableMeshes destroyed); install clones into the actor model, strips basic pieces (keeps PrimaryPart + ShadowAura), part Anchored / CanCollide,CanTouch,CanQuery,CastShadow false; clone failure and nil budget fall back to the basic model with [EVO | MESH] warnings
+  RUBIT: RubitVisual still rigs all 9 Blender groups (pose kept); nil EditableMesh falls back with [EVO | MESH]
+  terrain runtime: 6 mesh types built once each (6 EditableMeshes destroyed), 36 cloned MeshParts under Workspace.BlenderTerrain, all Anchored / CanCollide,CanTouch,CanQuery,CastShadow false, 6 templates destroyed; nil budget skips all 6 with [EVO | MESH] warnings and places 0 parts
+  client: mocked SiegeClient starts BlenderTerrain (36 parts) and installs Blender_BASTION / Blender_LUMI on BASTION/LUMI actors (basic pieces stripped); with nil EditableMesh the game runs on basic models and logs two [EVO | MESH] hero warnings
 PASS Solaris 0.7 FX 1/1: LightingPhase.phaseFor boundaries 360/181/180/73/72/37/36/0s + overtime and apply sky1..sky4 (14/17.55/18.56/19.4h, 2.0/2.32/1.6/1.93)
 PASS Solaris 0.7 FX 2/2: exactly one BloomEffect SolarHalo (0.28/23/1.12) and one ColorCorrectionEffect SolarisGrade (0.17/0.075), GlobalShadows=true, initial Lighting=sky1, ReplicatedStorage.LightingPhase matches source
 PASS Solaris 0.7 FX 3/3: 93 rim parts (<=120) all Anchored / CanCollide,CanTouch,CanQuery,CastShadow false; 0 inside court |x|<=69 |z|<=37; 0 on the +Z camera side; 18 Stream parts with BaseY/DropH/Phase/DirZ; 347 court descendants preserved
 PASS Solaris 0.7 FX 4/4: mocked client applies Lighting only on phase change (sky1->sky2->sky3->sky4, overtime stays sky4, rematch resets), animates Stream parts from snapshot time, skips safely when Lighting/SolarisStreams are absent
 PASS 35 / 35 Solaris FX checks (test_solaris_fx.luau)
+PASS tuning: coreHP 2100 with 6s hold, 20s breach, 5s reset, 7s respawn, 360s + 60s overtime preserved
 PASS six slots, role preference, alternate teams, reconnect claims
 PASS protected core rejects both normal and forced attack
 PASS enemy enters circle, contest pauses then resumes without double-count
@@ -17,11 +31,17 @@ PASS stalemate overtime ends as draw
 PASS separate hero damage, KO, numerical display event, 7-second respawn
 PASS 3 roles: dash deals damage, displacement pushes, support heals
 PASS input rejects invalid values and does not trust speed; silence stops movement
-  full session at 126.6s, 1:3 captures, core 0:1800
+  full session at 128.9s, 1:3 captures, core 0:2100
 PASS bot-filled full match runs without invalid states
-PASS 12 rules / regression cases
+  pure-bot 3v3 at 360.0s, 4:5 captures, core 168:1536, sky2 180s / sky3 288s / sky4 324s
+PASS pure-bot 3v3 (no human seat) lasts into sky4 instead of an 82s snowball
+PASS 14 rules / regression cases
 PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F damage, results (PC)
 PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F damage, results (touch)
 PASS 73 / 73 mobile & security regression checks (test_mobile.luau: server NaN/Inf/type rejection, 32/s rate limit, disconnect seat release + state reset, rematch epoch, hybrid touch detection, multi-touch thumbstick isolation, deadzone, pressed/cooldown/ready button states, death/match-end/focus-loss/epoch input reset, safe-area layout at 844x390 / 667x375 / 932x430, portrait FOV, EditableMesh fallback [EVO | MESH] + success path)
+Total automated: build 1 + test_blender_assets 58 + test_siege 14 + test_transport 2 + test_mobile 73 + test_solaris_fx 35 = 183 PASS (0 FAIL).
+Balance note: coreHP 1800 -> 2100. Pure-bot 3v3 at 1800 ended at 81.90s (0:2 captures, core 0:1800, sky1 only); at 2100 it runs the full 360.0s (4:5 captures, core 168:1536, sky1 -> sky2 @180s -> sky3 @288s -> sky4 @324s).
+Hero mapping note: evo/solaris Mesh5..40 are ten other heroes; the only Solaris characters matching 돌가온/빛모아 are TERRAGON (Mesh42, rock/volcano golem) and LUMION (Mesh41, light bird). RUBIT keeps RubitVisual + RubitMeshData.
+Terrain note: 36 placements (21 safe rows from Solaris Arena.details() + 15 re-coordinated backdrop rows: 48x8, 49x8, 50x1, 51x1, 52x5, 53x13); all client-side MeshPart clones, CastShadow=false.
 
-Not verified: live Roblox Studio (sky phase look, bloom/grade intensity, rim waterfalls in frame), multiplayer human play, phone hardware (60fps with the new 93 rim parts + Lighting changes).
+Not verified: live Roblox Studio (Blender hero/terrain look in frame, hero scale/pivot feel, sky phase look, bloom/grade intensity, rim waterfalls in frame), CreateDataModelContentAsync / CreateEditableMeshAsync(FixedSize) / EditableMesh real memory budget on device, multiplayer human play, phone hardware (60fps with 36 terrain MeshParts + Blender hero meshes + 93 rim parts + Lighting changes).

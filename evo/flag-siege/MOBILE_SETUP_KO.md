@@ -91,17 +91,26 @@
 - **추가 파트 93개** (원본 212개보다 적은 ≤120 예산). 전부 `Anchored=true`, `CanCollide/CanTouch/CanQuery/CastShadow=false`. 코트(`|x|≤69`, `|z|≤37`) 침범 0개, 카메라 쪽(+Z, `z>37`) 가림 0개. 기존 코트 347개 파트·규칙(`Siege`/`SiegeServer`/`RubitVisual`/`RubitMeshData`)은 수정하지 않았습니다.
 - `SiegeClient`는 `LightingPhase`나 `SolarisStreams`가 없는 환경(구버전 빌드·모의 테스트)에서도 오류 없이 건너뜁니다.
 
+### 블렌더 3D 영웅·지형 전면 적용 (2026-12-31)
+- **영웅 3종**: 루빗은 기존 리깅 `RubitVisual.luau` + `RubitMeshData.luau`(9그룹·포즈) 유지. 돌가온(BASTION) → Solaris **TERRAGON(Mesh42, `src/blender/Mesh42.luau`)**, 빛모아(LUMI) → Solaris **LUMION(Mesh41, `src/blender/Mesh41.luau`)** 메시를 `src/BlenderCast.luau`가 설치해 기본 도형을 교체합니다(높이 10스터드 정규화 → 역할 배율 1.25/0.98 × 0.95/1.12 그대로 적용, 머리 위 이름표 높이도 모델 키에 맞춰 올림).
+- **EditableMesh 메모리 안전(`src/BlenderAssets.luau`)**: ① `CreateDataModelContentAsync` 정적 베이크 → ② `CreateEditableMeshAsync(Content.fromObject(mesh), {FixedSize=true})` → ③ Solaris식 `CreateMeshPartAsync` 순으로 `pcall` 시도, 원본 `EditableMesh`는 구운 직후 `Destroy()`. 실패·nil(메모리 예산)·API 부재·클론 실패는 `[EVO | MESH]` 경고 후 기본 도형 유지.
+- **지형 6종 36곳(`src/BlenderTerrain.luau`)**: Solaris `Arena.details()` 52행 중 코트 안 16곳·카메라 쪽(+Z, `z>37`) 15곳을 제외한 21곳 + 북쪽 배경·옆날개 재배치 15곳 = 36곳(48×8, 49×8, 50×1, 51×1, 52×5, 53×13). 6종당 1회만 메시를 굽고 `:Clone()` 재사용, 전부 `Anchored=true`·`CanCollide/CanTouch/CanQuery/CastShadow=false`, 코트 침범 0개.
+- **빌드 순서**: 클라이언트 시작 시 블렌더 영웅·지형을 먼저 구워(임시 EditableMesh는 즉시 파괴) 그 뒤 `RubitVisual`이 9개 비고정 EditableMesh를 만들게 했습니다.
+- **밸런스**: 기지 체력 `coreHP` 1800 → **2100**(6초 점령·20초 보호막·5초 재가동·7초 부활·360초·60초 연장은 그대로). 순수 봇 3대3이 81.9초에 끝나던 문제가 360초 만료 경기(4:5 점령, 168:1536)로 풀리며 sky1→sky2(180초)→sky3(288초)→sky4(324초)가 모두 재생됩니다.
+- **복사한 데이터 모듈**: `src/blender/Mesh41·42·48~53.luau` 8개(합 363,297바이트) → 빌드 시 `ReplicatedStorage.BlenderMeshes`에 포함. 기존 코트 347파트·외곽 폭포 93파트·HUD·터치·서버 규칙은 변경 없습니다.
+
 ## 4. 자동 검증 (Lune 0.11.2)
 
 ```sh
 cd evo/flag-siege
-lune run build          # Luau 컴파일 + rbxl 재개방 검증
-lune run test_siege     # 규칙 회귀 12건 + 봇 풀 매치
-lune run test_transport # 직렬화된 서버·클라이언트 PC/터치 모의 연결
-lune run test_mobile    # 이번 감사 회귀 73건(서버 검증·레이트리밋·이탈/재경기/터치 멀티터치·리셋·레이아웃·FOV·EditableMesh 폴백)
-lune run test_solaris_fx # Solaris 0.7 시각 효과 35건(조명 단계 경계·Bloom/Grade 중복 없음·외곽 파트 93개 안전·빛줄기·클라이언트 단계 전환)
+lune run build             # Luau 컴파일 + rbxl 재개방 검증 (blender meshes 8 포함)
+lune run test_siege        # 규칙 회귀 14건(튜닝 고정값·순수 봇 3대3 sky1~4 포함) + 봇 풀 매치
+lune run test_transport    # 직렬화된 서버·클라이언트 PC/터치 모의 연결
+lune run test_mobile       # 모바일·보안 감사 회귀 73건(서버 검증·레이트리밋·이탈/재경기/터치 멀티터치·리셋·레이아웃·FOV·EditableMesh 폴백)
+lune run test_solaris_fx   # Solaris 0.7 시각 효과 35건(조명 단계 경계·Bloom/Grade 중복 없음·외곽 파트 93개 안전·빛줄기·클라이언트 단계 전환)
+lune run test_blender_assets # 블렌더 영웅·지형 58건(메시 데이터·매핑 근거·에디터블메시 베이크/폴백·지형 36곳 코트 침범 0·클라이언트 설치)
 ```
 
 - 위 검사는 모두 **모의 서비스 기반 자동 검사**이며, 실제 Roblox Studio Play·실제 아이폰 하드웨어 검증이 아닙니다.
 - Studio F5 / Server & Clients / 실제 아이폰 확인 항목은 위 2장 절차를 따라 직접 확인해야 합니다.
-- 새 시각 효과 중 **실기기 미검증** 항목: ① 6분 동안 sky1→sky4 조명 전환의 체감 밝기·가독성(특히 sky3/sky4의 어두운 Ambient에서 영웅·깃발 색 구분), ② Bloom(0.28)/ColorCorrection(0.17·0.075) 세기가 실제 화면에서 과하지 않은지, ③ 외곽 폭포·빛줄기가 카메라에 들어오는지와 이동·포즈 시 자연스러운지, ④ 새 파트 93개 추가 후 아이폰 60fps·발열.
+- 실기기 미검증 항목: ① 6분 동안 sky1→sky4 조명 전환의 체감 밝기·가독성, ② Bloom(0.28)/ColorCorrection(0.17·0.075) 세기, ③ 외곽 폭포·빛줄기·블렌더 지형 36곳·영웅 메시(TERRAGON/LUMION)가 카메라에 들어오는지와 자연스러운지, ④ **실기기 EditableMesh 메모리 예산**(정적 베이크/고정 크기 변환/원본 Destroy가 실제로 통하는지, `RubitVisual` 9개 비고정 메시와 예산을 다투지 않는지), ⑤ 새 파트(외곽 93 + 지형 36 + 영웅 메시) 추가 후 아이폰 60fps·발열.

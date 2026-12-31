@@ -12,6 +12,11 @@ local function game(opts)
 end
 local checks={}
 local function test(name,func) checks[#checks+1]={name,func} end
+test("tuning: coreHP 2100 with 6s hold, 20s breach, 5s reset, 7s respawn, 360s + 60s overtime preserved",function()
+	local r=S.rules
+	assert(r.coreHP==2100 and r.hold==6 and r.breach==20 and r.resetDelay==5 and r.respawn==7
+		and r.duration==360 and r.overtime==60 and r.flagDelay==4 and r.coreX==61 and r.xMax==69 and r.zMax==37)
+end)
 test("six slots, role preference, alternate teams, reconnect claims",function()
 	local s=S.new()
 	for i=1,6 do
@@ -25,7 +30,7 @@ test("six slots, role preference, alternate teams, reconnect claims",function()
 end)
 test("protected core rejects both normal and forced attack",function()
 	local s,a=game();a.x,a.z=61,0;for _,q in ipairs(s.actors) do if q~=a then q.x,q.z=0,30 end end
-	assert(not S.act(s,a,"A") and not S.act(s,a,"F") and s.cores[1]==1800)
+	assert(not S.act(s,a,"A") and not S.act(s,a,"F") and s.cores[1]==S.rules.coreHP)
 end)
 test("enemy enters circle, contest pauses then resumes without double-count",function()
 	local s,a,b=game({flagDelay=0});a.x,a.z=1,0
@@ -53,7 +58,7 @@ test("capturing opens only opposing core, damage tracked, exact expiry closes",f
 	a.x,b.x=42,-61
 	assert(not S.act(s,a,"F") and not S.act(s,b,"F"))
 	a.x,a.z=60,0
-	assert(S.act(s,a,"F") and s.cores[1]==1720 and a.stats.core==80)
+	assert(S.act(s,a,"F") and s.cores[1]==S.rules.coreHP-80 and a.stats.core==80)
 	assert(not S.act(s,a,"A") and a.stats.hero==0)
 	sim(s,20.04)
 	assert(s.open==0 and not S.act(s,a,"F") and s.flag.ready>s.t)
@@ -117,6 +122,25 @@ test("bot-filled full match runs without invalid states",function()
 	assert(s.done and s.winner~=nil)
 	assert(s.captures[-1]+s.captures[1]>0)
 	print(("  full session at %.1fs, %d:%d captures, core %d:%d"):format(s.t,s.captures[-1],s.captures[1],s.cores[-1],s.cores[1]))
+end)
+test("pure-bot 3v3 (no human seat) lasts into sky4 instead of an 82s snowball",function()
+	local s=S.new()
+	assert(S.claim(s,77777,"RUBIT"))
+	S.release(s,77777)
+	assert(s.mode=="play" and s.users[77777]==nil)
+	local LP=require("./src/LightingPhase")
+	local lastPhase,phaseAt=nil,{}
+	for _=1,math.floor(400*30) do
+		S.step(s,1/30,false)
+		local phase=LP.phaseFor(math.max(0,s.rules.duration-s.t),s.rules.duration,s.ot)
+		if phase~=lastPhase then phaseAt[phase]=s.t;lastPhase=phase end
+		if s.done then break end
+	end
+	assert(s.done and s.winner~=nil)
+	assert(phaseAt.sky2 and phaseAt.sky3 and phaseAt.sky4,"all four lighting phases must play")
+	assert(s.t>=300 and s.captures[-1]+s.captures[1]>=5)
+	print(("  pure-bot 3v3 at %.1fs, %d:%d captures, core %d:%d, sky2 %.0fs / sky3 %.0fs / sky4 %.0fs"):format(
+		s.t,s.captures[-1],s.captures[1],s.cores[-1],s.cores[1],phaseAt.sky2,phaseAt.sky3,phaseAt.sky4))
 end)
 local errors=0
 for _,c in ipairs(checks) do

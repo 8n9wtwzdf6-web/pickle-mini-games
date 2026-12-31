@@ -85,7 +85,15 @@ local Rim=require("./src/SolarisRim")(R)
 Rim.build(w,A)
 local rimParts=#w.SolarisRim:GetChildren()+#w.SolarisStreams:GetChildren()
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","BlenderAssets","BlenderCast","BlenderTerrain"}) do script(rs,"ModuleScript",n) end
+-- Blender data modules (Solaris 0.7 Mesh41/42 heroes TERRAGON/LUMION + Mesh48..53 terrain), one-line JSON returns.
+local blender=make(rs,"Folder","BlenderMeshes")
+local meshNames={"Mesh41","Mesh42","Mesh48","Mesh49","Mesh50","Mesh51","Mesh52","Mesh53"}
+for _,n in ipairs(meshNames) do
+	local src=fs.readFile("src/blender/"..n..".luau")
+	compiler.compile(src)
+	local m=make(blender,"ModuleScript",n);m.Source=src
+end
 local pipe=make(rs,"Folder","SiegeWire")
 make(pipe,"RemoteEvent","Input");make(pipe,"RemoteEvent","State")
 local sp=make(d:GetService("StarterPlayer"),"StarterPlayerScripts","StarterPlayerScripts")
@@ -102,6 +110,12 @@ assert(a.Siege.Source==fs.readFile("src/Siege.luau") and a.RubitMeshData.Source=
 assert(reopened:GetService("ServerScriptService").SiegeServer.Source==fs.readFile("src/SiegeServer.luau"))
 assert(reopened:GetService("StarterPlayer").StarterPlayerScripts.SiegeClient.Source==fs.readFile("src/SiegeClient.luau"))
 assert(a.LightingPhase.Source==fs.readFile("src/LightingPhase.luau"))
+for _,n in ipairs({"BlenderAssets","BlenderCast","BlenderTerrain"}) do assert(a[n] and a[n].Source==fs.readFile("src/"..n..".luau"),n) end
+local blenderCount=0
+for _,n in ipairs(meshNames) do
+	assert(a.BlenderMeshes[n] and a.BlenderMeshes[n].Source==fs.readFile("src/blender/"..n..".luau"),n)
+	blenderCount+=#a.BlenderMeshes[n].Source
+end
 local rl=reopened:GetService("Lighting")
 local bloomCount,gradeCount=0,0
 for _,o in ipairs(rl:GetChildren()) do
@@ -109,4 +123,4 @@ for _,o in ipairs(rl:GetChildren()) do
 end
 assert(bloomCount==1 and gradeCount==1 and rl.SolarHalo and rl.SolarisGrade and rl.GlobalShadows==true)
 assert(ws.SolarisRim and ws.SolarisStreams and rimParts<=120)
-print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"bytes",#bytes)
+print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)

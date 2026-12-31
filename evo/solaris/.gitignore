@@ -1,0 +1,6 @@
+Solaris.json
+Details.json
+Solaris_*.png
+assets/*.png
+generate[1-4].py
+__pycache__/

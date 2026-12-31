@@ -1,0 +1,130 @@
+ReplicatedStorage.Mesh53 16119
+ReplicatedStorage.Mesh52 25783
+ReplicatedStorage.Mesh51 20280
+ReplicatedStorage.Mesh50 20280
+ReplicatedStorage.Mesh49 48073
+ReplicatedStorage.Mesh48 57931
+ReplicatedStorage.Mesh47 36002
+ReplicatedStorage.Mesh46 47122
+ReplicatedStorage.Mesh45 57170
+ReplicatedStorage.Mesh44 38314
+ReplicatedStorage.Mesh43 86657
+ReplicatedStorage.Mesh42 126272
+ReplicatedStorage.Mesh41 48559
+ReplicatedStorage.Mesh40 127429
+ReplicatedStorage.Mesh39 121037
+ReplicatedStorage.Mesh38 99898
+ReplicatedStorage.Mesh37 62719
+ReplicatedStorage.Mesh36 112521
+ReplicatedStorage.Mesh35 101059
+ReplicatedStorage.Mesh34 90961
+ReplicatedStorage.Mesh33 88935
+ReplicatedStorage.Mesh32 95968
+ReplicatedStorage.Mesh31 86288
+ReplicatedStorage.Mesh30 65460
+ReplicatedStorage.Mesh29 62543
+ReplicatedStorage.Mesh28 127769
+ReplicatedStorage.Mesh27 126208
+ReplicatedStorage.Mesh26 101205
+ReplicatedStorage.Mesh25 73718
+ReplicatedStorage.Mesh24 109896
+ReplicatedStorage.Mesh23 80930
+ReplicatedStorage.Mesh22 63403
+ReplicatedStorage.Mesh21 57968
+ReplicatedStorage.Mesh20 125643
+ReplicatedStorage.Mesh19 81355
+ReplicatedStorage.Mesh18 81240
+ReplicatedStorage.Mesh17 56863
+ReplicatedStorage.Mesh16 126922
+ReplicatedStorage.Mesh15 104817
+ReplicatedStorage.Mesh14 86969
+ReplicatedStorage.Mesh13 67462
+ReplicatedStorage.Mesh12 124429
+ReplicatedStorage.Mesh11 119471
+ReplicatedStorage.Mesh10 119140
+ReplicatedStorage.Mesh9 89951
+ReplicatedStorage.Mesh8 127766
+ReplicatedStorage.Mesh7 127321
+ReplicatedStorage.Mesh6 106463
+ReplicatedStorage.Mesh5 70502
+ReplicatedStorage.Mesh4 108057
+ReplicatedStorage.Mesh3 101295
+ReplicatedStorage.Mesh2 116315
+ReplicatedStorage.Mesh1 99156
+ReplicatedStorage.Rubbit 2589
+ReplicatedStorage.Match 10311
+ReplicatedStorage.Arena 17470
+ServerScriptService.Solo 53
+StarterPlayer.StarterPlayerScripts.EVO 24872
+2658735 4848
+4993
+PASS mock mesh build 1 2148 4096 <Vector3(7.768524, 7.9419403, 4.4237976)>
+PASS mock mesh build 2 2473 4718 <Vector3(9.594055, 8.831604, 4.611603)>
+PASS mock mesh build 3 2174 4040 <Vector3(11.7304535, 16.03778, 7.4151764)>
+PASS mock mesh build 4 2310 4396 <Vector3(12.648315, 12.989975, 6.7677307)>
+PASS mock mesh build 5 1530 2984 <Vector3(7.899414, 7.899994, 5.7013397)>
+PASS mock mesh build 6 2233 4346 <Vector3(9, 4.4989624, 4.6977386)>
+PASS mock mesh build 7 2644 5100 <Vector3(10.5, 8.243759, 6.704132)>
+PASS mock mesh build 8 2668 5100 <Vector3(12.699997, 9.215668, 6.888748)>
+PASS mock mesh build 9 1938 3760 <Vector3(7.645584, 7.899994, 5.1112976)>
+PASS mock mesh build 10 2530 4848 <Vector3(9, 8.449768, 5.1015472)>
+PASS mock mesh build 11 2530 4848 <Vector3(10.5, 9.974701, 5.029373)>
+PASS mock mesh build 12 2639 5042 <Vector3(12.699371, 12.699997, 4.9158173)>
+PASS mock mesh build 13 1463 2858 <Vector3(7.899994, 6.1397247, 3.9446716)>
+PASS mock mesh build 14 1845 3602 <Vector3(9, 6.684189, 6.7973175)>
+PASS mock mesh build 15 2182 4268 <Vector3(10.5, 8.399902, 8.693802)>
+PASS mock mesh build 16 2618 5100 <Vector3(12.699997, 11.488312, 11.557587)>
+PASS mock mesh build 17 1274 2484 <Vector3(7.899994, 6.447006, 5.7743835)>
+PASS mock mesh build 18 1779 3434 <Vector3(8.784531, 9, 7.463501)>
+PASS mock mesh build 19 1779 3434 <Vector3(8.881287, 10.5, 7.8624268)>
+PASS mock mesh build 20 2684 5100 <Vector3(12.634048, 12.699997, 9.401886)>
+PASS mock mesh build 21 1288 2468 <Vector3(6.447708, 4.7849426, 7.899994)>
+PASS mock mesh build 22 1408 2660 <Vector3(7.3454895, 5.4512024, 9)>
+PASS mock mesh build 23 1771 3286 <Vector3(8.569733, 7.352173, 10.5)>
+PASS mock mesh build 24 2328 4376 <Vector3(10.319382, 8.853668, 12.699997)>
+PASS mock mesh build 25 1622 3108 <Vector3(7.899994, 5.9480133, 5.4929504)>
+PASS mock mesh build 26 2169 4162 <Vector3(9, 4.752075, 3.9915771)>
+PASS mock mesh build 27 2660 5100 <Vector3(10.5, 5.3311157, 4.5055695)>
+PASS mock mesh build 28 2698 5100 <Vector3(12.699997, 8.0915985, 6.410904)>
+PASS mock mesh build 29 1395 2690 <Vector3(7.899994, 6.7128296, 4.2863617)>
+PASS mock mesh build 30 1454 2800 <Vector3(9, 6.3686676, 3.7369232)>
+PASS mock mesh build 31 1851 3594 <Vector3(10.5, 8.134018, 4.359741)>
+PASS mock mesh build 32 2044 3964 <Vector3(12.699997, 12.693985, 5.2732086)>
+PASS mock mesh build 33 1911 3690 <Vector3(7.899994, 6.089569, 5.8719025)>
+PASS mock mesh build 34 1956 3756 <Vector3(9, 7.4640503, 6.8211517)>
+PASS mock mesh build 35 2163 4146 <Vector3(10.5, 9.023376, 7.389099)>
+PASS mock mesh build 36 2434 4544 <Vector3(12.699997, 10.702103, 6.778122)>
+PASS mock mesh build 37 1402 2692 <Vector3(7.899994, 6.862747, 3.0969696)>
+PASS mock mesh build 38 2121 4106 <Vector3(9, 6.6174316, 2.986267)>
+PASS mock mesh build 39 2530 4908 <Vector3(10.5, 6.6916046, 3.0768738)>
+PASS mock mesh build 40 2664 5100 <Vector3(12.699997, 7.1458435, 3.2835083)>
+PASS mock mesh build 41 1125 2106 <Vector3(12, 8.168503, 3.2500458)>
+PASS mock mesh build 42 2658 5100 <Vector3(11.047775, 12, 11.200333)>
+PASS mock mesh build 43 1857 3542 <Vector3(16, 15.283188, 14.681427)>
+PASS mock mesh build 44 899 1754 <Vector3(4.3971405, 5, 3.4346771)>
+PASS mock mesh build 45 1291 2506 <Vector3(5, 3.227417, 2.4603577)>
+PASS mock mesh build 46 1091 2130 <Vector3(5, 3.6475525, 4.4380035)>
+PASS mock mesh build 47 852 1628 <Vector3(4.5030975, 5, 2.7607422)>
+PASS mock mesh build 48 1388 2124 <Vector3(13.284195, 9.914902, 10.059204)>
+PASS mock mesh build 49 1248 1872 <Vector3(11.535507, 4.243393, 5.989197)>
+PASS mock mesh build 50 472 876 <Vector3(12, 14.800003, 12)>
+PASS mock mesh build 51 472 876 <Vector3(12, 14.800003, 12)>
+PASS mock mesh build 52 594 1092 <Vector3(28, 31.069595, 28)>
+PASS mock mesh build 53 441 606 <Vector3(13.942505, 18.941101, 17.195404)>
+PASS hero selector: full cycle and reverse
+PASS 40/40, south goal, hold attack while scoring 40 54
+PASS client mock: load, menu, start, render, pause, resume, end, restart
+PASS four lighting phases
+PASS boss HUD at 7s
+PASS controls and camera PC
+PASS hero selector: full cycle and reverse
+PASS 40/40, south goal, hold attack while scoring 40 54
+PASS client mock: load, menu, start, render, pause, resume, end, restart
+PASS four lighting phases
+PASS boss HUD at 7s
+PASS controls and camera touch
+PASS real movement / hunting / scoring / evolution / recall / bot / timeout	180	39	252	8
+PASS real movement / hunting / scoring / evolution / recall / bot / timeout	600	39	288	8
+PASS boss windows / respawn / cancellation / 2x / goal unlock
+PASS scenery placement and fallback true 52 22 30
+PASS scenery placement and fallback false 0 12 30

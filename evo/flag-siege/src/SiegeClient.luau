@@ -25,6 +25,9 @@ local amberShield=workspace.SiegeStage:WaitForChild("ShieldAmber")
 
 local gui=Instance.new("ScreenGui")
 gui.Name="EVO_FlagSiege";gui.ResetOnSpawn=false;gui.DisplayOrder=10
+-- Keep the HUD inside the notch/home-indicator safe area on landscape phones and below the Roblox top bar.
+gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+gui.IgnoreGuiInset=false
 gui.Parent=localPlayer:WaitForChild("PlayerGui")
 local function place(o,x,y,w,h,anchor)
 	o.Position=UDim2.fromScale(x,y);o.Size=UDim2.fromScale(w,h)
@@ -49,6 +52,11 @@ local function text(p,str,x,y,w,h,options)
 	o.BorderSizePixel=0;o.Parent=p
 	local lim=Instance.new("UITextSizeConstraint");lim.MinTextSize=7;lim.MaxTextSize=options.size or 22;lim.Parent=o
 	if options.bg then rounded(o,options.radius) end
+	if options.button then o.AutoButtonColor=false end
+	return o
+end
+local function minSize(o,w,h)
+	local c=Instance.new("UISizeConstraint");c.Name="MinSize";c.MinSize=Vector2.new(w,h);c.Parent=o
 	return o
 end
 local touch=UIS.TouchEnabled and not UIS.KeyboardEnabled
@@ -73,10 +81,11 @@ local objective=text(hud,"",.2,.111,.6,.076,{bg="193847",fg="FFE1A6",size=24});o
 local objectiveBar=panel(hud,.27,.192,.46,.014,"285262")
 local progressBar=panel(objectiveBar,0,0,0,1,"FECB78")
 local hint=text(hud,"",.23,.221,.54,.057,{bg="142D3D",fg=muted,alpha=.19,size=16})
-local own=text(hud,"",.30,.884,.39,.055,{bg=navy,size=18})
-local life=panel(hud,.31,.943,.37,.020,"29495A")
+-- Bottom-centre status is kept clear of the right-hand touch cluster even at 667x375.
+local own=text(hud,"",.275,.884,.36,.055,{bg=navy,size=18})
+local life=panel(hud,.285,.943,.34,.020,"29495A")
 local lifeFill=panel(life,0,0,1,1,"5BE5A3")
-local death=text(hud,"",.31,.735,.38,.075,{bg=navy,fg="FFE5B4",size=20});death.Visible=false
+local death=text(hud,"",.27,.735,.38,.075,{bg=navy,fg="FFE5B4",size=20});death.Visible=false
 local rules=text(hud,"WASD 이동 · Space 공격 · Q 대시 · E 역할 기술 · R 각성 · F 기지 집중",.13,.958,.74,.036,{size=13,fg=muted});rules.Visible=not touch
 local result=panel(gui,.5,.50,.90,.78,navy,.01);result.AnchorPoint=Vector2.new(.5,.5);result.Visible=false
 local resultLimit=Instance.new("UISizeConstraint");resultLimit.MaxSize=Vector2.new(980,540);resultLimit.Parent=result
@@ -89,24 +98,47 @@ for i,n in ipairs(cardKeys) do
 	cards[i]=text(result,n,.044+(i-1)*.23,.445,.22,.23,{size=21,bg="234356"})
 end
 local again=text(result,"다시 경기",.30,.725,.40,.13,{button=true,bg="17616A",size=23})
+minSize(again,220,48)
 local rank=text(result,"테스트 경기 · 랭크 점수는 반영되지 않습니다.",.07,.875,.86,.07,{size=14,fg=muted})
-local pad=panel(hud,.016,.668,.18,.273,"1B3949",.25)
+local pad=panel(hud,.016,.640,.19,.296,"1B3949",.25)
 local padAspect=Instance.new("UIAspectRatioConstraint");padAspect.AspectRatio=1;padAspect.Parent=pad
-local stickVisual=text(pad,"이동",.5,.5,.62,.62,{bg="264F64",anchor=Vector2.new(.5,.5),size=16})
-local touchButtons={}
-local function touchButton(k,label,x,y,w,h)
-	local b=text(hud,label,x,y,w,h,{button=true,bg=k=="F" and "744321" or "234B65",alpha=.10,size=16})
-	b.Name="Action"..k;b.Visible=touch;touchButtons[k]=b
+pad.Active=true -- TextLabel/Frame children otherwise pass the first touch to the 3D world and InputBegan never fires
+local stickVisual=text(pad,"이동",.5,.5,.62,.62,{bg="264F64",anchor=Vector2.new(.5,.5),size=17})
+stickVisual.Active=false
+local touchButtons,touchPressed,buttonState={},{},{}
+local function touchButton(k,label,x,y,w,h,minW,minH,size)
+	local b=text(hud,label,x,y,w,h,{button=true,bg="234B65",alpha=.08,size=size or 17,anchor=Vector2.new(1,1)})
+	b.Name="Action"..k;b.Visible=touch;minSize(b,minW,minH);touchButtons[k]=b;buttonState[k]={base="234B65",fg=white}
+	return b
 end
-touchButton("A","공격",.823,.718,.157,.145)
-touchButton("Q","대시",.743,.610,.111,.092)
-touchButton("E","기술",.853,.575,.120,.098)
-touchButton("R","각성",.874,.453,.107,.098)
-touchButton("F","기지",.720,.772,.105,.090)
+-- Right-hand thumbs cluster anchored to the bottom-right corner: UISizeConstraint keeps every target
+-- at least 86x52 px while the scale sizes spread out on larger tablets.
+touchButton("A","공격",.982,.945,.166,.174,116,62,20)
+touchButton("Q","대시",.982,.752,.104,.128,86,52)
+touchButton("E","기술",.845,.752,.104,.128,86,52)
+touchButton("R","각성",.982,.600,.104,.128,86,52)
+touchButton("F","기지",.800,.945,.104,.128,86,52)
+local function paint(k)
+	local b=touchButtons[k];local s=buttonState[k]
+	if not b or not s then return end
+	local lit=k=="A" and "4B93BB" or k=="F" and "A86A36" or "3C7399"
+	local bg=touchPressed[k] and lit or s.base
+	local fg=touchPressed[k] and "FFFFFF" or s.fg
+	local bgc,fgc=col(bg),col(fg)
+	if b.BackgroundColor3~=bgc then b.BackgroundColor3=bgc end
+	if b.TextColor3~=fgc then b.TextColor3=fgc end
+end
+local function setButton(k,base,fg,label)
+	local s=buttonState[k]
+	if s.base~=base or s.fg~=fg then s.base=base;s.fg=fg end
+	local b=touchButtons[k]
+	if label and b.Text~=label then b.Text=label end
+	paint(k)
+end
 pad.Visible=touch
 
 local net,oldEpoch,meRole,heldTouch,stick,attack=false,nil,"RUBIT",nil,nil,false
-local stickX,stickZ=0,0
+local stickX,stickZ,sendTimer,lastX,lastZ,lastAttack=0,0,0,0,0,false
 local actors,seenEvent={},0
 local function direction()
 	if not touch then
@@ -121,6 +153,17 @@ local function send(key)
 	if not play() then return end
 	local x,z=direction()
 	remote:FireServer("move",x,z,attack,key)
+	lastX,lastZ,lastAttack,sendTimer=x,z,attack,0
+end
+local function resetInputs(notify)
+	-- Single cleanup for death, match end, epoch change, focus loss and device switch so a held finger can never stick.
+	local was=stick~=nil or heldTouch~=nil or attack or stickX~=0 or stickZ~=0
+	stick=nil;heldTouch=nil;attack=false;stickX,stickZ=0,0
+	for k in pairs(touchPressed) do touchPressed[k]=false;paint(k) end
+	stickVisual.Position=UDim2.fromScale(.5,.5)
+	if notify and was and play() then
+		remote:FireServer("move",0,0,false);lastX,lastZ,lastAttack,sendTimer=0,0,false,0
+	end
 end
 local function join(name)
 	meRole=name;entryStatus.Text="참가 요청 중…";remote:FireServer("join",name)
@@ -132,22 +175,40 @@ again.Activated:Connect(function() join(meRole) end)
 local function stickMove(pos)
 	local middle=pad.AbsolutePosition+pad.AbsoluteSize/2
 	local delta=Vector2.new(pos.X,pos.Y)-middle
-	local max=math.max(15,math.min(pad.AbsoluteSize.X,pad.AbsoluteSize.Y)*.38)
-	local vec=delta/math.max(max,delta.Magnitude)
-	stickX,stickZ=vec.X,vec.Y
-	stickVisual.Position=UDim2.fromScale(.5+vec.X*.29,.5+vec.Y*.29)
+	local radius=math.max(15,math.min(pad.AbsoluteSize.X,pad.AbsoluteSize.Y)*.38)
+	local dead=radius*.16
+	local mag=delta.Magnitude
+	if mag<=dead then
+		stickX,stickZ=0,0;stickVisual.Position=UDim2.fromScale(.5,.5);return
+	end
+	local scaled=math.clamp((mag-dead)/math.max(radius-dead,1),0,1)
+	local ux,uz=delta.X/mag,delta.Y/mag
+	stickX,stickZ=ux*scaled,uz*scaled
+	stickVisual.Position=UDim2.fromScale(.5+stickX*.29,.5+stickZ*.29)
 end
 pad.InputBegan:Connect(function(i)
 	if i.UserInputType~=Enum.UserInputType.Touch or not play() or stick then return end
 	stick=i;stickMove(i.Position)
 end)
+-- Finger-id tracking: only the input object that started on the pad drives the stick, so a thumb on the
+-- attack/skill buttons never steals, resets or fights the movement stick.
 UIS.InputChanged:Connect(function(i) if i==stick then stickMove(i.Position) end end)
 for _,k in ipairs({"Q","E","R","F"}) do
 	touchButtons[k].Activated:Connect(function() send(k) end)
 end
+for _,k in ipairs({"A","Q","E","R","F"}) do
+	local b=touchButtons[k]
+	b.InputBegan:Connect(function(i)
+		if i.UserInputType~=Enum.UserInputType.Touch and i.UserInputType~=Enum.UserInputType.MouseButton1 then return end
+		touchPressed[k]=true;paint(k)
+	end)
+	b.InputEnded:Connect(function(i)
+		if touchPressed[k] then touchPressed[k]=false;paint(k) end
+	end)
+end
 touchButtons.A.InputBegan:Connect(function(i)
 	if i.UserInputType~=Enum.UserInputType.Touch or not play() then return end
-	heldTouch=i;attack=true;send()
+	heldTouch=i;attack=true;touchPressed.A=true;paint("A");send()
 end)
 local pcActions={[Enum.KeyCode.Q]="Q",[Enum.KeyCode.E]="E",[Enum.KeyCode.R]="R",[Enum.KeyCode.F]="F"}
 UIS.InputBegan:Connect(function(i,used)
@@ -156,18 +217,17 @@ UIS.InputBegan:Connect(function(i,used)
 	elseif i.KeyCode==Enum.KeyCode.Space or i.UserInputType==Enum.UserInputType.MouseButton1 and not touch then attack=true;send() end
 end)
 UIS.InputEnded:Connect(function(i)
-	if i==heldTouch or i.KeyCode==Enum.KeyCode.Space or i.UserInputType==Enum.UserInputType.MouseButton1 and not touch then
-		heldTouch=nil;attack=false;send()
+	if i==heldTouch then
+		heldTouch=nil;attack=false;touchPressed.A=false;paint("A");send()
+	end
+	if (i.KeyCode==Enum.KeyCode.Space or i.UserInputType==Enum.UserInputType.MouseButton1 and not touch) and heldTouch==nil then
+		attack=false;send()
 	end
 	if i==stick then
 		stick=nil;stickX,stickZ=0,0;stickVisual.Position=UDim2.fromScale(.5,.5);send()
 	end
 end)
-UIS.WindowFocusReleased:Connect(function()
-	stick=nil;heldTouch=nil;attack=false;stickX,stickZ=0,0
-	stickVisual.Position=UDim2.fromScale(.5,.5)
-	if play() then remote:FireServer("move",0,0,false) end
-end)
+UIS.WindowFocusReleased:Connect(function() resetInputs(true) end)
 
 local function bill(parent,str,w,h,alt)
 	local b=Instance.new("BillboardGui");b.Size=UDim2.fromOffset(w,h);b.StudsOffsetWorldSpace=V(0,alt,0)
@@ -184,21 +244,23 @@ local function visualActor(a,x,z)
 	local scale=S.roles[a.role].scale*(a.ult and 1.12 or .95)
 	m:ScaleTo(scale)
 	local root=m.PrimaryPart
-	local assist=A.disc(m,"TeamHalo",palette[a.team],0,-.18,0,2.0,.12,true)
+	-- Halo radius and overhead billboard height follow the role's scaled model height.
+	local assist=A.disc(m,"TeamHalo",palette[a.team],0,-.18,0,math.clamp(1.85*scale+.35,1.9,3.1),.12,true)
 	assist.Transparency=.47
-	local overhead,tag=bill(root,"",113,33,a.role=="RUBIT" and 7.1 or 6.5)
+	local alt=a.role=="RUBIT" and 7.6*(a.ult and 1.12 or 1) or 5.2
+	local overhead,tag=bill(root,"",113,33,alt)
 	local hpBg=panel(overhead,.11,.73,.78,.18,"1C2A38")
 	local fill=panel(hpBg,0,0,1,1,palette[a.team])
 	tag.Position=UDim2.fromScale(0,0);tag.Size=UDim2.fromScale(1,.69)
 	m:PivotTo(C(x,.35,z));m.Parent=clientWorld
-	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,halo=assist}
+	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,halo=assist,team=nil,fillFrac=1}
 end
 local function float(e)
 	local p=A.part(clientWorld,"DamageAnchor",white,V(.1,.1,.1),C(e.x,4.4,e.z))
 	p.Transparency=1
 	local b,t=bill(p,e.k=="heal" and "+"..e.n or tostring(e.n),96,42,0)
 	t.TextColor3=col(e.k=="heal" and "77FFAD" or e.k=="core" and "FFD472" or "FFF6E8")
-	local set=Instance.new("UITextSizeConstraint");set.MinTextSize=16;set.MaxTextSize=30
+	local set=Instance.new("UITextSizeConstraint");set.MinTextSize=16;set.MaxTextSize=32
 	local pre=t:FindFirstChildOfClass("UITextSizeConstraint");if pre then pre:Destroy() end
 	set.Parent=t
 	Tween:Create(b,TweenInfo.new(.56,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{StudsOffsetWorldSpace=V(0,3.7,0)}):Play()
@@ -208,24 +270,27 @@ end
 local function meRow(p) return p and p.actors and p.actors[p.me] end
 local function show(p)
 	local a=meRow(p)
+	if p.mode~="play" and (stick or attack or heldTouch) then resetInputs(false) end
 	landing.Visible=p.mode=="lobby" or p.mode=="play" and not a
 	hud.Visible=p.mode=="play" and a~=nil
 	result.Visible=p.mode=="finish"
 	if p.mode=="play" and not a then
 		local full=true
 		for _,q in ipairs(p.actors) do if q.bot then full=false;break end end
-		entryStatus.Text=full and "현재 참가석이 꽉 찼어요." or "영웅을 골라 진행 중인 경기에 참가"
+		local status=full and "현재 참가석이 꽉 찼어요." or "영웅을 골라 진행 중인 경기에 참가"
+		if entryStatus.Text~=status then entryStatus.Text=status end
 	end
 	blue.Text=("청록 기지  %d"):format(p.blue)
 	amber.Text=("주황 기지  %d"):format(p.amber)
 	local second=math.max(0,math.ceil(p.left))
 	clock.Text=(p.ot and "연장  " or "")..("%d:%02d"):format(math.floor(second/60),second%60)
+	local urgent=p.open~=0 and p.breach<=5
 	if p.open~=0 then
 		local side=p.open==-1 and "청록" or "주황"
-		objective.Text=side.." 기지 보호막 해제  ·  "..math.ceil(p.breach).."초"
+		objective.Text=side.." 기지 보호막 해제  ·  "..math.ceil(p.breach).."초"..(urgent and "  !" or "")
 		hint.Text=p.team==p.open and "기지를 지켜라" or "적 기지를 공격하라"
 		progressBar.Size=UDim2.fromScale(math.clamp(p.breach/S.rules.breach,0,1),1)
-		progressBar.BackgroundColor3=col(palette[-p.open])
+		progressBar.BackgroundColor3=col(urgent and "FF6A4D" or palette[-p.open])
 		flagLabel.Text="공성 진행"
 	elseif p.flag.ready>0 then
 		objective.Text="깃발 등장  ·  "..math.ceil(p.flag.ready).."초"
@@ -239,21 +304,27 @@ local function show(p)
 		progressBar.Size=UDim2.fromScale(math.clamp(p.flag.p/S.rules.hold,0,1),1)
 		progressBar.BackgroundColor3=col(p.flag.contested and "E3A857" or palette[p.flag.team])
 	end
+	local objectiveColor=col(urgent and "FFA66B" or "FFE1A6")
+	if objective.TextColor3~=objectiveColor then objective.TextColor3=objectiveColor end
 	standard.Color=col(p.open~=0 and palette[-p.open] or palette[p.flag.team])
 	flagBill.Enabled=p.mode=="play"
 	blueShield.Transparency=p.open==-1 and 1 or .74
 	amberShield.Transparency=p.open==1 and 1 or .74
 	if a then
 		meRole=a.role
-		own.Text=("%s  %d/%d   ·   각성 %d%%"):format(roles[a.role],a.hp,a.max,math.floor(p.charge))
+		local ownText=("%s  %d/%d   ·   각성 %d%%"):format(roles[a.role],a.hp,a.max,math.floor(p.charge))
+		if own.Text~=ownText then own.Text=ownText end
 		lifeFill.Size=UDim2.fromScale(math.clamp(a.hp/a.max,0,1),1)
 		death.Visible=a.hp<=0
-		death.Text="부활까지 "..math.ceil(a.respawn).."초"
-		touchButtons.Q.Text=p.q>0 and ("대시\n"..math.ceil(p.q)) or "대시"
-		touchButtons.E.Text=p.e>0 and ("기술\n"..math.ceil(p.e)) or "기술"
-		touchButtons.R.Text=p.charge>=100 and "각성 가능" or "각성\n"..math.floor(p.charge).."%"
-		touchButtons.F.Visible=touch and p.open==-p.team and p.team~=0
+		local deathText="부활까지 "..math.ceil(a.respawn).."초"
+		if death.Text~=deathText then death.Text=deathText end
+		if a.hp<=0 and (stick or attack or heldTouch) then resetInputs(true) end
+		setButton("Q",p.q>0 and "16303F" or "235B80",p.q>0 and muted or white,p.q>0 and ("대시\n"..math.ceil(p.q)) or "대시")
+		setButton("E",p.e>0 and "16303F" or "235B80",p.e>0 and muted or white,p.e>0 and ("기술\n"..math.ceil(p.e)) or "기술")
+		if p.charge>=100 then setButton("R","8A5A16","FFE9A8","각성 가능")
+		else setButton("R","16303F",muted,"각성\n"..math.floor(p.charge).."%") end
 	end
+	touchButtons.F.Visible=touch and a~=nil and p.open==-p.team and p.team~=0
 	if p.mode=="finish" then
 		local side=p.winner==-1 and "청록 팀 승리" or p.winner==1 and "주황 팀 승리" or "무승부"
 		resultTitle.Text=a and p.winner~=0 and (p.winner==p.team and "승리" or "패배") or side
@@ -269,6 +340,7 @@ end
 stream.OnClientEvent:Connect(function(p)
 	if p.epoch~=oldEpoch then
 		oldEpoch=p.epoch;seenEvent=0
+		resetInputs(false)
 		for _,a in pairs(actors) do a.m:Destroy() end
 		table.clear(actors)
 	end
@@ -280,17 +352,42 @@ stream.OnClientEvent:Connect(function(p)
 		end
 	end
 end)
+-- Hybrid laptops/tablets: follow the last real input so touch controls appear on touch and the PC layout on keyboard.
+-- Mouse input is deliberately ignored because Studio's Device Emulator converts mouse clicks into touches.
+local function setTouchMode(on)
+	if touch==on then return end
+	touch=on
+	resetInputs(false)
+	pad.Visible=touch;rules.Visible=not touch
+	for k in pairs(touchButtons) do touchButtons[k].Visible=touch end
+	if touch then touchButtons.F.Visible=false end
+	if type(net)=="table" then show(net) end
+end
+if UIS.LastInputTypeChanged then
+	UIS.LastInputTypeChanged:Connect(function(inputType)
+		if not UIS.TouchEnabled then return end
+		if inputType==Enum.UserInputType.Touch then setTouchMode(true)
+		elseif inputType==Enum.UserInputType.Keyboard and UIS.KeyboardEnabled then setTouchMode(false) end
+	end)
+end
 remote:FireServer("hello")
-local sendIn=0
 local eye=nil
 Run.RenderStepped:Connect(function(dt)
-	sendIn+=dt
-	if sendIn>=.065 and play() then sendIn%=.065;send() end
+	sendTimer+=dt
+	if play() then
+		local x,z=direction()
+		-- Send immediately when the stick/keys/attack actually change, otherwise a 0.22s keep-alive (server timeout 0.39s).
+		if sendTimer>=.065 and (math.abs(x-lastX)>.02 or math.abs(z-lastZ)>.02 or attack~=lastAttack or sendTimer>=.22) then
+			remote:FireServer("move",x,z,attack)
+			lastX,lastZ,lastAttack,sendTimer=x,z,attack,0
+		end
+	elseif sendTimer>.22 then sendTimer=.22 end
 	local p=net
 	local center=V(0,0,0)
 	if type(p)=="table" then
 		local aliveIds={}
 		if p.mode~="lobby" then
+			local mix=1-math.exp(-dt*19)
 			for _,list in ipairs({p.actors,p.decoys}) do
 				for _,a in ipairs(list) do
 					if a.hp>0 then
@@ -299,7 +396,6 @@ Run.RenderStepped:Connect(function(dt)
 						if r and (r.dark~=dark or a.role=="RUBIT" and not dark and visual.status=="ready" and r.meshStatus~="ready") then r.m:Destroy();r=nil end
 						if not r then r=visualActor(a,a.x,a.z);actors[a.id]=r end
 						aliveIds[a.id]=true
-						local mix=1-math.exp(-dt*19)
 						local moving=math.abs(a.x-r.x)+math.abs(a.z-r.z)>.16
 						r.x+=(a.x-r.x)*mix;r.z+=(a.z-r.z)*mix
 						local punch=(a.swing or 0)>0 and math.sin(math.pi*math.clamp(a.swing/.20,0,1)) or 0
@@ -308,9 +404,11 @@ Run.RenderStepped:Connect(function(dt)
 						local basis=CFrame.lookAt(pos,pos+V(a.fx,0,a.fz))*C(0,.12*punch,-.29*punch)*CFrame.Angles(-.14*punch,0,0)
 						r.m:PivotTo(basis)
 						if r.meshes then Visual.pose(r.meshes,basis,r.scale,p.t,moving,punch) end
-						r.tag.Text=a.decoy and (a.team==p.team and "아군 잔상" or roles[a.role]) or roles[a.role]..(a.bot and "  BOT" or a.id==p.me and "  나" or "")
-						r.tag.TextColor3=col(palette[a.team])
-						r.fill.Size=UDim2.fromScale(math.clamp(a.hp/a.max,0,1),1)
+						local want=a.decoy and (a.team==p.team and "아군 잔상" or roles[a.role]) or roles[a.role]..(a.bot and "  BOT" or a.id==p.me and "  나" or "")
+						if r.tag.Text~=want then r.tag.Text=want end
+						if r.team~=a.team then r.team=a.team;r.tag.TextColor3=col(palette[a.team]) end
+						local frac=math.clamp(a.hp/a.max,0,1)
+						if r.fillFrac~=frac then r.fillFrac=frac;r.fill.Size=UDim2.fromScale(frac,1) end
 					end
 				end
 			end
@@ -324,7 +422,15 @@ Run.RenderStepped:Connect(function(dt)
 	end
 	local camera=workspace.CurrentCamera
 	if camera then
-		camera.CameraType=Enum.CameraType.Scriptable;camera.FieldOfView=53
+		if camera.CameraType~=Enum.CameraType.Scriptable then camera.CameraType=Enum.CameraType.Scriptable end
+		-- Widen the vertical FOV on portrait/narrow aspect ratios so the flag and hero stay in frame like on desktop.
+		local fov=53
+		local vp=camera.ViewportSize
+		if vp and vp.Y>0 then
+			local aspect=vp.X/vp.Y
+			if aspect<1.25 then fov=math.clamp(math.deg(2*math.atan(math.tan(math.rad(53)/2)*1.25/math.max(aspect,.25))),53,78) end
+		end
+		if camera.FieldOfView~=fov then camera.FieldOfView=fov end
 		eye=eye and eye:Lerp(center,1-math.exp(-dt*15)) or center
 		local off=play() and (touch and V(0,49,34) or V(0,42,30)) or V(0,112,74)
 		camera.CFrame=CFrame.lookAt(eye+off,eye);camera.Focus=C(eye)

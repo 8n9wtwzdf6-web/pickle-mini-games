@@ -2,6 +2,7 @@
 
 **파일**: EVO_Alpha_0.5_FlagSiege.rbxl  
 **실행**: PC Roblox Studio → File → Open from File → F5 → 화면에서 영웅 선택.  
+**아이폰(모바일) 세팅·비공개 게시 절차**: [MOBILE_SETUP_KO.md](MOBILE_SETUP_KO.md) 참고.  
 **같은 서버 테스트**: Test → Server & Clients로 2~6개 플레이어 세션을 열고, 각 세션에서 영웅을 선택합니다. 서버당 플레이 슬롯은 6개이며 플레이어가 없는 자리는 봇으로 채웁니다. 나머지는 관전 대기 상태입니다. F5 한 명이면 본인+봇 5명의 3대3입니다. 공개 배포, 서버 간 매칭, 랭크, 저장은 포함하지 않습니다.
 
 ## 한 판 규칙
@@ -36,9 +37,10 @@ Lune 0.11.2에서 수행했습니다.
 lune run build
 lune run test_siege
 lune run test_transport
+lune run test_mobile
 ```
 
-`CHECKS.txt`: place 재개방·Luau 컴파일·경기 규칙 12건·실제 빌드에 포함된 서버/클라이언트 코드의 PC 및 터치 모의 연결 결과. Roblox Studio 플레이 및 실기기에서 직접 실행한 기록은 아닙니다.
+`CHECKS.txt`: place 재개방·Luau 컴파일·경기 규칙 12건·실제 빌드에 포함된 서버/클라이언트 코드의 PC 및 터치 모의 연결, 모바일/보안 감사 회귀 73건 결과. Roblox Studio 플레이 및 실기기에서 직접 실행한 기록은 아닙니다.
 
 ### Studio에서 추가로 할 확인
 1. PC F5를 누르고 루빗 선택. 캐릭터가 정상 표시되는지, 지연 없이 이동하는지, 깃발 중앙의 메시와 배너가 보이는지 확인.

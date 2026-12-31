@@ -70,6 +70,8 @@ function Visual.start(data, name)
 		local resources = {}
 		local ok, result = pcall(function()
 			local asset = game:GetService("AssetService")
+			assert(asset and type(asset.CreateEditableMesh) == "function", "EditableMesh API unavailable")
+			assert(type(data) == "table" and type(data.groups) == "table", "Rubit mesh data unavailable")
 			local pieces = {}
 			for _, group in ipairs(data.groups) do
 				pieces[#pieces+1] = makePart(asset, group, data, resources)
@@ -84,10 +86,11 @@ function Visual.start(data, name)
 			print("[EVO] " .. state.name .. " Blender mesh ready")
 		else
 			for i = #resources,1,-1 do
-				resources[i]:Destroy()
+				pcall(function() resources[i]:Destroy() end)
 			end
 			state.status = "fallback"
-			warn("[EVO] " .. state.name .. " Blender mesh unavailable; original model retained: " .. tostring(result))
+			state.reason = tostring(result)
+			warn("[EVO | MESH] " .. state.name .. " EditableMesh fallback, basic model kept: " .. tostring(result))
 		end
 	end)
 	return state
@@ -108,7 +111,8 @@ function Visual.install(state, model)
 	if not ok then
 		for _, row in ipairs(parts) do row.part:Destroy() end
 		state.status = "fallback"
-		warn("[EVO] " .. state.name .. " Blender clone unavailable; original model retained: " .. tostring(issue))
+		state.reason = tostring(issue)
+		warn("[EVO | MESH] " .. state.name .. " clone fallback, basic model kept: " .. tostring(issue))
 		return nil
 	end
 	local keep = {}

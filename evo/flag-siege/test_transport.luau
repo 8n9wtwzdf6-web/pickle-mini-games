@@ -57,7 +57,7 @@ local function inspect(mobile)
 	function rs:WaitForChild(n) if n=="SiegeWire" then return wire end;return n end
 	local run={Heartbeat=h,RenderStepped=signal()}
 	local keyState={}
-	local uis={TouchEnabled=mobile,KeyboardEnabled=not mobile,InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal()}
+	local uis={TouchEnabled=mobile,KeyboardEnabled=not mobile,InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),LastInputTypeChanged=signal()}
 	function uis:IsKeyDown(k) return keyState[k] or false end
 	local stage={ShieldBlue=create("Part"),ShieldAmber=create("Part"),Beacon={Standard=create("Part")}}
 	function stage:WaitForChild(n) return self[n] end

@@ -1,6 +1,6 @@
-EVO Alpha 0.5 Flag Siege — automated verification, 2026-12-31
+EVO Alpha 0.5 Flag Siege — automated verification, 2026-12-31 (mobile/security audit patch)
 lune 0.11.2
-PASS all scripts compiled and place reopened; Arena parts 347 bytes 177143
+PASS all scripts compiled and place reopened; Arena parts 347 bytes 180787
 PASS six slots, role preference, alternate teams, reconnect claims
 PASS protected core rejects both normal and forced attack
 PASS enemy enters circle, contest pauses then resumes without double-count
@@ -17,5 +17,6 @@ PASS bot-filled full match runs without invalid states
 PASS 12 rules / regression cases
 PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F damage, results (PC)
 PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F damage, results (touch)
+PASS 73 / 73 mobile & security regression checks (test_mobile.luau: server NaN/Inf/type rejection, 32/s rate limit, disconnect seat release + state reset, rematch epoch, hybrid touch detection, multi-touch thumbstick isolation, deadzone, pressed/cooldown/ready button states, death/match-end/focus-loss/epoch input reset, safe-area layout at 844x390 / 667x375 / 932x430, portrait FOV, EditableMesh fallback [EVO | MESH] + success path)
 
 Not verified: live Roblox Studio, multiplayer human play, phone hardware.

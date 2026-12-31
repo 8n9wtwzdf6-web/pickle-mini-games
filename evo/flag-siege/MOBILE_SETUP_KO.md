@@ -84,6 +84,13 @@
 - 보호막 해제 **남은 5초 이하**일 때 목표 문구 색 강조 + `!` 표시, 진행 바를 주황색(`FF6A4D`)으로 바꿔 폐막 임박을 알림. (6초 점령 / 20초 보호막 / 5초 재가동 / 7초 부활 / 6분 / 60초 연장 규칙·좌표·충돌은 변경 없음)
 - 피해·회복 숫자 최대 크기 30 → 32.
 
+### Solaris 0.7 1순위 시각 효과 이식 (규칙·코트 무변경)
+- **4단계 조명 (`src/LightingPhase.luau`)**: 남은 시간 비율 `>50%`=`sky1`(14시), `>20%`=`sky2`(17.55시), `>10%`=`sky3`(18.56시), `≤10%` 또는 연장전=`sky4`(19.4시). `apply()`는 단계가 **바뀔 때만** `Lighting`을 갱신합니다(매 프레임 속성 덮어쓰기 없음). 재경기(새 에포크)에서는 `sky1`부터 다시 시작합니다.
+- **후처리**: `Lighting`에 `GlobalShadows=true`, `BloomEffect "SolarHalo"`(Intensity 0.28 · Size 23 · Threshold 1.12) 1개, `ColorCorrectionEffect "SolarisGrade"`(Saturation 0.17 · Contrast 0.075) 1개만 생성합니다(중복 없음).
+- **외곽 폭포·빛줄기 (`src/SolarisRim.luau`, 빌드 시 생성)**: 북쪽 배경 `z≈-42`의 `Weir` 1개 + 7줄 폭포 3군데, 좌우 끝 `x≈±74`의 5줄 폭포 3군데씩. 하강 빛줄기 `Stream` 18개는 `Workspace.SolarisStreams` 폴더에 두고 `BaseY`·`DropH`·`Phase`·`DirZ` 속성으로 클라이언트가 스냅샷 시간 기준으로 내립니다.
+- **추가 파트 93개** (원본 212개보다 적은 ≤120 예산). 전부 `Anchored=true`, `CanCollide/CanTouch/CanQuery/CastShadow=false`. 코트(`|x|≤69`, `|z|≤37`) 침범 0개, 카메라 쪽(+Z, `z>37`) 가림 0개. 기존 코트 347개 파트·규칙(`Siege`/`SiegeServer`/`RubitVisual`/`RubitMeshData`)은 수정하지 않았습니다.
+- `SiegeClient`는 `LightingPhase`나 `SolarisStreams`가 없는 환경(구버전 빌드·모의 테스트)에서도 오류 없이 건너뜁니다.
+
 ## 4. 자동 검증 (Lune 0.11.2)
 
 ```sh
@@ -92,7 +99,9 @@ lune run build          # Luau 컴파일 + rbxl 재개방 검증
 lune run test_siege     # 규칙 회귀 12건 + 봇 풀 매치
 lune run test_transport # 직렬화된 서버·클라이언트 PC/터치 모의 연결
 lune run test_mobile    # 이번 감사 회귀 73건(서버 검증·레이트리밋·이탈/재경기/터치 멀티터치·리셋·레이아웃·FOV·EditableMesh 폴백)
+lune run test_solaris_fx # Solaris 0.7 시각 효과 35건(조명 단계 경계·Bloom/Grade 중복 없음·외곽 파트 93개 안전·빛줄기·클라이언트 단계 전환)
 ```
 
 - 위 검사는 모두 **모의 서비스 기반 자동 검사**이며, 실제 Roblox Studio Play·실제 아이폰 하드웨어 검증이 아닙니다.
 - Studio F5 / Server & Clients / 실제 아이폰 확인 항목은 위 2장 절차를 따라 직접 확인해야 합니다.
+- 새 시각 효과 중 **실기기 미검증** 항목: ① 6분 동안 sky1→sky4 조명 전환의 체감 밝기·가독성(특히 sky3/sky4의 어두운 Ambient에서 영웅·깃발 색 구분), ② Bloom(0.28)/ColorCorrection(0.17·0.075) 세기가 실제 화면에서 과하지 않은지, ③ 외곽 폭포·빛줄기가 카메라에 들어오는지와 이동·포즈 시 자연스러운지, ④ 새 파트 93개 추가 후 아이폰 60fps·발열.

@@ -38,9 +38,10 @@ lune run build
 lune run test_siege
 lune run test_transport
 lune run test_mobile
+lune run test_solaris_fx
 ```
 
-`CHECKS.txt`: place 재개방·Luau 컴파일·경기 규칙 12건·실제 빌드에 포함된 서버/클라이언트 코드의 PC 및 터치 모의 연결, 모바일/보안 감사 회귀 73건 결과. Roblox Studio 플레이 및 실기기에서 직접 실행한 기록은 아닙니다.
+`CHECKS.txt`: place 재개방·Luau 컴파일·경기 규칙 12건·실제 빌드에 포함된 서버/클라이언트 코드의 PC 및 터치 모의 연결, 모바일/보안 감사 회귀 73건, Solaris 0.7 시각 효과(4단계 조명·Bloom/Grade·외곽 폭포) 35건 결과. Roblox Studio 플레이 및 실기기에서 직접 실행한 기록은 아닙니다.
 
 ### Studio에서 추가로 할 확인
 1. PC F5를 누르고 루빗 선택. 캐릭터가 정상 표시되는지, 지연 없이 이동하는지, 깃발 중앙의 메시와 배너가 보이는지 확인.

@@ -7,6 +7,14 @@ local Debris=game:GetService("Debris")
 local S=require(RS:WaitForChild("Siege"))
 local A=require(RS:WaitForChild("Arena"))({Vector3=Vector3,CFrame=CFrame,Instance=Instance,Enum=Enum,Color3=Color3})
 local Visual=require(RS:WaitForChild("RubitVisual"))
+-- Optional Solaris lighting module: older builds or mock harnesses without it simply skip the sky cycle.
+local LightingPhase=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("LightingPhase")) end)
+	if ok and type(mod)=="table" and type(mod.phaseFor)=="function" and type(mod.apply)=="function" then LightingPhase=mod end
+end
+local lighting=nil
+pcall(function() lighting=game:GetService("Lighting") end)
 local visual=Visual.start(require(RS:WaitForChild("RubitMeshData")),"RUBIT")
 local wire=RS:WaitForChild("SiegeWire")
 local remote,stream=wire:WaitForChild("Input"),wire:WaitForChild("State")
@@ -140,6 +148,28 @@ pad.Visible=touch
 local net,oldEpoch,meRole,heldTouch,stick,attack=false,nil,"RUBIT",nil,nil,false
 local stickX,stickZ,sendTimer,lastX,lastZ,lastAttack=0,0,0,0,0,false
 local actors,seenEvent={},0
+-- Solaris 0.7 sky phase state: written to Lighting only when the phase actually changes.
+local lastPhase=nil
+-- Solaris light streams (Workspace.SolarisStreams): collected once, then animated from snapshot time.
+local streams=nil
+local function collectStreams()
+	if streams then return streams end
+	local ok,folder=pcall(function() return workspace:FindFirstChild("SolarisStreams") end)
+	if not ok or not folder then return nil end
+	local list={}
+	for _,s in ipairs(folder:GetChildren()) do
+		if s:IsA("BasePart") then
+			local baseY=s:GetAttribute("BaseY");local dropH=s:GetAttribute("DropH")
+			if type(baseY)=="number" and type(dropH)=="number" and dropH>0 then
+				local pos=s.Position
+				list[#list+1]={part=s,x=pos.X,z=pos.Z+(s:GetAttribute("DirZ") or 0),baseY=baseY,dropH=dropH,
+					phase=s:GetAttribute("Phase") or 0,speed=s:GetAttribute("Speed") or 6}
+			end
+		end
+	end
+	streams=list
+	return list
+end
 local function direction()
 	if not touch then
 		local x=(UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0)-(UIS:IsKeyDown(Enum.KeyCode.A) and 1 or 0)
@@ -339,7 +369,7 @@ local function show(p)
 end
 stream.OnClientEvent:Connect(function(p)
 	if p.epoch~=oldEpoch then
-		oldEpoch=p.epoch;seenEvent=0
+		oldEpoch=p.epoch;seenEvent=0;lastPhase=nil
 		resetInputs(false)
 		for _,a in pairs(actors) do a.m:Destroy() end
 		table.clear(actors)
@@ -385,6 +415,17 @@ Run.RenderStepped:Connect(function(dt)
 	local p=net
 	local center=V(0,0,0)
 	if type(p)=="table" then
+		if LightingPhase and lighting then
+			local phase=LightingPhase.phaseFor(p.left,S.rules.duration,p.ot)
+			if phase~=lastPhase then lastPhase=phase;LightingPhase.apply(lighting,phase,Color3) end
+		end
+		local list=streams or collectStreams()
+		if list and #list>0 then
+			local t=type(p.t)=="number" and p.t or 0
+			for _,s in ipairs(list) do
+				s.part.Position=V(s.x,s.baseY-((t*s.speed+s.phase)%s.dropH),s.z)
+			end
+		end
 		local aliveIds={}
 		if p.mode~="lobby" then
 			local mix=1-math.exp(-dt*19)

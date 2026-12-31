@@ -16,10 +16,21 @@ local V,C=R.Vector3.new,R.CFrame.new
 local w=d:GetService("Workspace");w.StreamingEnabled=false
 local camera=make(w,"Camera","Camera");w.CurrentCamera=camera
 camera.CFrame=R.CFrame.lookAt(V(0,112,74),V(0,0,0))
+local LP=require("./src/LightingPhase")
 local light=d:GetService("Lighting")
-light.Brightness=2.4;light.ClockTime=16.3
-light.Ambient=R.Color3.fromRGB(128,140,167)
-light.OutdoorAmbient=R.Color3.fromRGB(122,143,161)
+local sky1=LP.presets.sky1
+light.Brightness=sky1.brightness;light.ClockTime=sky1.clockTime
+light.Ambient=R.Color3.fromRGB(sky1.ambient[1],sky1.ambient[2],sky1.ambient[3])
+light.OutdoorAmbient=R.Color3.fromRGB(sky1.outdoorAmbient[1],sky1.outdoorAmbient[2],sky1.outdoorAmbient[3])
+light.GlobalShadows=true
+-- Solaris 0.7 post-processing: exactly one Bloom and one ColorCorrection (clear any stale copies first).
+for _,o in ipairs(light:GetChildren()) do
+	if o:IsA("BloomEffect") or o:IsA("ColorCorrectionEffect") then o:Destroy() end
+end
+local bloom=make(light,"BloomEffect","SolarHalo")
+bloom.Intensity=.28;bloom.Size=23;bloom.Threshold=1.12
+local grade=make(light,"ColorCorrectionEffect","SolarisGrade")
+grade.Saturation=.17;grade.Contrast=.075
 local stage=make(w,"Folder","SiegeStage")
 local function slab(n,hex,x,z,length,width,top,depth,fx)
 	return A.part(stage,n,hex,V(length,depth,width),C(x,top-depth/2,z),nil,fx)
@@ -70,8 +81,11 @@ local beacon=make(stage,"Folder","Beacon")
 A.part(beacon,"Mast","B3D5DA",V(.39,4.7,.39),C(0,2.45,0))
 A.part(beacon,"Stand cap","FFF2B6",V(.89,.89,.89),C(0,4.74,0),"Ball",true)
 A.part(beacon,"Standard","FFC971",V(2.7,1.59,.32),C(1.31,3.71,0)*R.CFrame.Angles(0,0,-.12),nil,true)
+local Rim=require("./src/SolarisRim")(R)
+Rim.build(w,A)
+local rimParts=#w.SolarisRim:GetChildren()+#w.SolarisStreams:GetChildren()
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase"}) do script(rs,"ModuleScript",n) end
 local pipe=make(rs,"Folder","SiegeWire")
 make(pipe,"RemoteEvent","Input");make(pipe,"RemoteEvent","State")
 local sp=make(d:GetService("StarterPlayer"),"StarterPlayerScripts","StarterPlayerScripts")
@@ -87,4 +101,12 @@ assert(ws.SiegeStage.Beacon.Standard.Anchored and ws.SiegeStage.ShieldBlue.Trans
 assert(a.Siege.Source==fs.readFile("src/Siege.luau") and a.RubitMeshData.Source==fs.readFile("src/RubitMeshData.luau"))
 assert(reopened:GetService("ServerScriptService").SiegeServer.Source==fs.readFile("src/SiegeServer.luau"))
 assert(reopened:GetService("StarterPlayer").StarterPlayerScripts.SiegeClient.Source==fs.readFile("src/SiegeClient.luau"))
-print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"bytes",#bytes)
+assert(a.LightingPhase.Source==fs.readFile("src/LightingPhase.luau"))
+local rl=reopened:GetService("Lighting")
+local bloomCount,gradeCount=0,0
+for _,o in ipairs(rl:GetChildren()) do
+	if o:IsA("BloomEffect") then bloomCount+=1 elseif o:IsA("ColorCorrectionEffect") then gradeCount+=1 end
+end
+assert(bloomCount==1 and gradeCount==1 and rl.SolarHalo and rl.SolarisGrade and rl.GlobalShadows==true)
+assert(ws.SolarisRim and ws.SolarisStreams and rimParts<=120)
+print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"bytes",#bytes)

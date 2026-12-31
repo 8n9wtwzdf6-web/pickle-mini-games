@@ -1,6 +1,11 @@
-EVO Alpha 0.5 Flag Siege — automated verification, 2026-12-31 (mobile/security audit patch)
+EVO Alpha 0.5 Flag Siege — automated verification, 2026-12-31 (Solaris 0.7 graphics port + mobile/security audit patch)
 lune 0.11.2
-PASS all scripts compiled and place reopened; Arena parts 347 bytes 180787
+PASS all scripts compiled and place reopened; Arena parts 347 rim parts 93 bytes 184867
+PASS Solaris 0.7 FX 1/1: LightingPhase.phaseFor boundaries 360/181/180/73/72/37/36/0s + overtime and apply sky1..sky4 (14/17.55/18.56/19.4h, 2.0/2.32/1.6/1.93)
+PASS Solaris 0.7 FX 2/2: exactly one BloomEffect SolarHalo (0.28/23/1.12) and one ColorCorrectionEffect SolarisGrade (0.17/0.075), GlobalShadows=true, initial Lighting=sky1, ReplicatedStorage.LightingPhase matches source
+PASS Solaris 0.7 FX 3/3: 93 rim parts (<=120) all Anchored / CanCollide,CanTouch,CanQuery,CastShadow false; 0 inside court |x|<=69 |z|<=37; 0 on the +Z camera side; 18 Stream parts with BaseY/DropH/Phase/DirZ; 347 court descendants preserved
+PASS Solaris 0.7 FX 4/4: mocked client applies Lighting only on phase change (sky1->sky2->sky3->sky4, overtime stays sky4, rematch resets), animates Stream parts from snapshot time, skips safely when Lighting/SolarisStreams are absent
+PASS 35 / 35 Solaris FX checks (test_solaris_fx.luau)
 PASS six slots, role preference, alternate teams, reconnect claims
 PASS protected core rejects both normal and forced attack
 PASS enemy enters circle, contest pauses then resumes without double-count
@@ -19,4 +24,4 @@ PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F
 PASS serialized server/client: start, 3v3 seats, move, flag HUD, shield state, F damage, results (touch)
 PASS 73 / 73 mobile & security regression checks (test_mobile.luau: server NaN/Inf/type rejection, 32/s rate limit, disconnect seat release + state reset, rematch epoch, hybrid touch detection, multi-touch thumbstick isolation, deadzone, pressed/cooldown/ready button states, death/match-end/focus-loss/epoch input reset, safe-area layout at 844x390 / 667x375 / 932x430, portrait FOV, EditableMesh fallback [EVO | MESH] + success path)
 
-Not verified: live Roblox Studio, multiplayer human play, phone hardware.
+Not verified: live Roblox Studio (sky phase look, bloom/grade intensity, rim waterfalls in frame), multiplayer human play, phone hardware (60fps with the new 93 rim parts + Lighting changes).

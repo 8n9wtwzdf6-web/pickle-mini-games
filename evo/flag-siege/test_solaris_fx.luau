@@ -37,14 +37,14 @@ do
 		local store,writes={},{}
 		local light=setmetatable({},{__index=function(_,k) return store[k] end,
 			__newindex=function(_,k,v) writes[k]=(writes[k] or 0)+1;store[k]=v end})
-		check(LP.apply(light,"sky1",R.Color3)==true and store.ClockTime==14 and store.Brightness==2.0
-			and near(store.Ambient,R.Color3.fromRGB(135,145,170)) and near(store.OutdoorAmbient,R.Color3.fromRGB(168,185,214)),"LightingPhase.apply sky1 values")
-		check(LP.apply(light,"sky2",R.Color3)==true and store.ClockTime==17.55 and store.Brightness==2.32
-			and near(store.Ambient,R.Color3.fromRGB(168,121,146)) and near(store.OutdoorAmbient,R.Color3.fromRGB(221,159,146)),"LightingPhase.apply sky2 values")
-		check(LP.apply(light,"sky3",R.Color3)==true and store.ClockTime==18.56 and store.Brightness==1.6
-			and near(store.Ambient,R.Color3.fromRGB(85,78,133)) and near(store.OutdoorAmbient,R.Color3.fromRGB(121,134,189)),"LightingPhase.apply sky3 values")
-		check(LP.apply(light,"sky4",R.Color3)==true and store.ClockTime==19.4 and store.Brightness==1.93
-			and near(store.Ambient,R.Color3.fromRGB(83,66,125)) and near(store.OutdoorAmbient,R.Color3.fromRGB(139,118,188)),"LightingPhase.apply sky4 values")
+		check(LP.apply(light,"sky1",R.Color3)==true and store.ClockTime==13.2 and store.Brightness==2.35
+			and near(store.Ambient,R.Color3.fromRGB(165,185,212)) and near(store.OutdoorAmbient,R.Color3.fromRGB(198,220,245)),"LightingPhase.apply sky1 values (bright Unite noon: 13.2h / 2.35 / 165,185,212 / 198,220,245)")
+		check(LP.apply(light,"sky2",R.Color3)==true and store.ClockTime==17.55 and store.Brightness==2.38
+			and near(store.Ambient,R.Color3.fromRGB(182,138,156)) and near(store.OutdoorAmbient,R.Color3.fromRGB(229,176,162)),"LightingPhase.apply sky2 values (lifted sunset: 17.55h / 2.38 / 182,138,156 / 229,176,162)")
+		check(LP.apply(light,"sky3",R.Color3)==true and store.ClockTime==18.56 and store.Brightness==1.74
+			and near(store.Ambient,R.Color3.fromRGB(99,94,148)) and near(store.OutdoorAmbient,R.Color3.fromRGB(137,150,202)),"LightingPhase.apply sky3 values (lifted dusk: 18.56h / 1.74 / 99,94,148 / 137,150,202)")
+		check(LP.apply(light,"sky4",R.Color3)==true and store.ClockTime==19.4 and store.Brightness==2.04
+			and near(store.Ambient,R.Color3.fromRGB(97,84,141)) and near(store.OutdoorAmbient,R.Color3.fromRGB(153,135,202)),"LightingPhase.apply sky4 values (lifted night: 19.4h / 2.04 / 97,84,141 / 153,135,202)")
 		check(LP.apply(light,"sky9",R.Color3)==false and writes.ClockTime==4,"LightingPhase.apply ignores unknown phase names without touching Lighting")
 	end)
 	if not ok then check(false,"LightingPhase block errored: "..tostring(err)) end
@@ -67,8 +67,8 @@ do
 		check(#grades==1 and gr and gr.Name=="SolarisGrade" and math.abs(gr.Saturation-.17)<1e-4 and math.abs(gr.Contrast-.075)<1e-4,
 			"place: exactly one ColorCorrectionEffect 'SolarisGrade' (Saturation 0.17, Contrast 0.075)")
 		check(light.GlobalShadows==true,"place: Lighting.GlobalShadows=true")
-		check(light.ClockTime==14 and math.abs(light.Brightness-2.0)<1e-4 and near(light.Ambient,R.Color3.fromRGB(135,145,170))
-			and near(light.OutdoorAmbient,R.Color3.fromRGB(168,185,214)),"place: initial Lighting is Solaris sky1 (14h / 2.0 / 135,145,170 / 168,185,214)")
+		check(math.abs(light.ClockTime-13.2)<1e-3 and math.abs(light.Brightness-2.35)<1e-4 and near(light.Ambient,R.Color3.fromRGB(165,185,212))
+			and near(light.OutdoorAmbient,R.Color3.fromRGB(198,220,245)),"place: initial Lighting is bright Unite sky1 (13.2h / 2.35 / 165,185,212 / 198,220,245)")
 		local lp=rs:FindFirstChild("LightingPhase")
 		check(lp~=nil and lp:IsA("ModuleScript") and lp.Source==fs.readFile("src/LightingPhase.luau"),
 			"place: ReplicatedStorage.LightingPhase ModuleScript present and matches src/LightingPhase.luau")
@@ -78,7 +78,7 @@ do
 		local extra,streams={},{}
 		if rim then for _,p in ipairs(rim:GetDescendants()) do if p:IsA("BasePart") then extra[#extra+1]=p end end end
 		if sf then for _,p in ipairs(sf:GetDescendants()) do if p:IsA("BasePart") then extra[#extra+1]=p;streams[#streams+1]=p end end end
-		check(#extra>0 and #extra<=120,"rim: added perimeter parts "..#extra.." (budget <= 120)")
+		check(#extra>0 and #extra<=140,"rim: added perimeter parts "..#extra.." (budget <= 140)")
 		check(#streams>0 and #streams==#sf:GetChildren(),"rim: SolarisStreams holds the animated Stream parts ("..#streams..")")
 
 		local badFlag,intrude,front,sight=0,0,0,0
@@ -95,6 +95,17 @@ do
 		check(intrude==0,"rim: 0 added parts enter the court box |x|<=69, |z|<=37")
 		check(front==0,"rim: 0 added parts on the +Z camera side (z>37)")
 		check(sight==0,"rim: 0 added parts between camera and court (north backdrop z<=-40 or side ends |x|>=73)")
+		local crest,finial,glass,glassBad=0,0,0,0
+		for _,p in ipairs(extra) do
+			if p.Name=="GoldCrest" then crest+=1
+			elseif p.Name=="GoldFinial" then finial+=1
+			elseif p.Name=="TealGlass" then
+				glass+=1
+				if p.Material~=R.Enum.Material.Glass or not near(p.Color,R.Color3.fromHex("2CD7E8")) then glassBad+=1 end
+			end
+		end
+		check(crest==9 and finial==6 and glass==6 and glassBad==0 and crest+finial+glass==21 and #extra==114,
+			"rim: 114 parts = 93 Solaris rim/streams + 21 Unite accents (9 GoldCrest + 6 GoldFinial #E8C15A + 6 TealGlass #2CD7E8 Glass)")
 		local attrBad=0
 		for _,p in ipairs(streams) do
 			local b,d,ph,dz=p:GetAttribute("BaseY"),p:GetAttribute("DropH"),p:GetAttribute("Phase"),p:GetAttribute("DirZ")
@@ -115,6 +126,7 @@ end
 --============================================================ 3) mocked client: phase switch + stream animation
 local file=R.deserializePlace(fs.readFile("EVO_Alpha_0.5_FlagSiege.rbxl"))
 local clientSource=file:GetService("StarterPlayer").StarterPlayerScripts.SiegeClient.Source
+local VfxFactory=require("./src/UniteVfx")
 local function newClient(opts)
 	opts=opts or {}
 	local all={}
@@ -186,6 +198,7 @@ local function newClient(opts)
 		require=function(k)
 			if k=="Siege" then return require("./src/Siege") end
 			if k=="LightingPhase" then return LP end
+			if k=="UniteVfx" then return VfxFactory end
 			if k=="Arena" then return require("./src/Arena") end
 			if k=="RubitVisual" then return {start=function() return {status="fallback"} end,install=function() return nil end} end
 			if k=="RubitMeshData" then return {} end
@@ -215,22 +228,22 @@ do
 	local ok,err=pcall(function()
 		local c=newClient()
 		c:fire(snap({left=360,t=1}));c:tick(1)
-		check(c.store.ClockTime==14 and c.store.Brightness==2.0 and near(c.store.Ambient,R.Color3.fromRGB(135,145,170)),
-			"client: full-time snapshot applies sky1 to Lighting")
+		check(c.store.ClockTime==13.2 and c.store.Brightness==2.35 and near(c.store.Ambient,R.Color3.fromRGB(165,185,212)),
+			"client: full-time snapshot applies bright Unite sky1 to Lighting")
 		c:fire(snap({left=300,t=2}));c:fire(snap({left=200,t=3}));c:fire(snap({left=181,t=4}));c:tick(3)
 		check(c.writes.ClockTime==1 and c.writes.Brightness==1 and c.writes.Ambient==1 and c.writes.OutdoorAmbient==1,
 			"client: same-phase snapshots (360..181s) never rewrite Lighting")
 		c:fire(snap({left=180,t=5}));c:tick(1)
-		check(c.store.ClockTime==17.55 and c.store.Brightness==2.32 and near(c.store.OutdoorAmbient,R.Color3.fromRGB(221,159,146)) and c.writes.ClockTime==2,
+		check(c.store.ClockTime==17.55 and c.store.Brightness==2.38 and near(c.store.OutdoorAmbient,R.Color3.fromRGB(229,176,162)) and c.writes.ClockTime==2,
 			"client: 180s switches once to sky2")
 		c:fire(snap({left=72,t=6}));c:tick(1)
-		check(c.store.ClockTime==18.56 and c.store.Brightness==1.6 and near(c.store.Ambient,R.Color3.fromRGB(85,78,133)),"client: 72s switches to sky3")
+		check(c.store.ClockTime==18.56 and c.store.Brightness==1.74 and near(c.store.Ambient,R.Color3.fromRGB(99,94,148)),"client: 72s switches to sky3")
 		c:fire(snap({left=36,t=7}));c:tick(1)
-		check(c.store.ClockTime==19.4 and c.store.Brightness==1.93 and near(c.store.Ambient,R.Color3.fromRGB(83,66,125)),"client: 36s switches to sky4")
+		check(c.store.ClockTime==19.4 and c.store.Brightness==2.04 and near(c.store.Ambient,R.Color3.fromRGB(97,84,141)),"client: 36s switches to sky4")
 		c:fire(snap({left=20,ot=true,t=8}));c:tick(1)
 		check(c.writes.ClockTime==4,"client: overtime stays sky4 without rewriting")
 		c:fire(snap({epoch=2,left=350,ot=false,t=0}));c:tick(1)
-		check(c.store.ClockTime==14 and c.writes.ClockTime==5,"client: rematch epoch resets and re-applies sky1")
+		check(c.store.ClockTime==13.2 and c.writes.ClockTime==5,"client: rematch epoch resets and re-applies sky1")
 	end)
 	if not ok then check(false,"client lighting block errored: "..tostring(err)) end
 end
@@ -264,6 +277,83 @@ do
 		check(true,"client: missing Lighting/SolarisStreams (old build or mock) skips safely")
 	end)
 	if not ok then check(false,"client no-fx block errored: "..tostring(err)) end
+end
+
+--============================================================ 4) UniteVfx: gold flag pillar, cyan ring/arrow
+local function findAll(h,name,class)
+	local out={}
+	for _,o in ipairs(h.all) do if o.Name==name and (class==nil or o.ClassName==class) then out[#out+1]=o end end
+	return out
+end
+local function descendants(o)
+	local out={}
+	local function walk(p) for _,ch in ipairs(p:GetChildren()) do out[#out+1]=ch;walk(ch) end end
+	walk(o)
+	return out
+end
+do
+	local ok,err=pcall(function()
+		local c=newClient()
+		c:fire(snap({left=350,t=0,actors={row({x=4,z=-3,fx=0,fz=1})}}));c:tick(2)
+		local root=findAll(c,"UniteVfx","Folder")[1]
+		local list={}
+		for _,o in ipairs(c.all) do
+			if o.ClassName=="Part" and (o.Name:find("^FlagPillar") or o.Name:find("^Range") or o.Name:find("^AimArrow")) then list[#list+1]=o end
+		end
+		local pillar=findAll(c,"FlagPillar","Part")[1]
+		local core=findAll(c,"FlagPillarCore","Part")[1]
+		local base=findAll(c,"FlagPillarBase","Part")[1]
+		local top,bottom=findAll(c,"FlagPillarTop","Part"),findAll(c,"FlagPillarBottom","Part")
+		local pos=pillar and pillar.CFrame.Position
+		check(root~=nil and root.Parent~=nil and pillar~=nil and core~=nil and base~=nil and #top==12 and #bottom==12
+			and tostring(pillar.Shape)==tostring(R.Enum.PartType.Cylinder) and tostring(pillar.Material)==tostring(R.Enum.Material.Neon)
+			and near(pillar.Color,R.Color3.fromHex("FFC44A")) and math.abs(pillar.Transparency-0.62)<0.04
+			and math.abs(pillar.Size.X-7.2)<1e-4 and math.abs(pillar.Size.Z-4.6)<1e-4 and math.abs(pos.X)<1e-6 and math.abs(pos.Z)<1e-6 and math.abs(pos.Y-4.1)<1e-4,
+			"vfx: FlagPillar at centre (0,0) — translucent gold Neon cylinder (H 7.2, d 4.6, ~0.62) + core + base disc + 12-segment gold top/bottom rings")
+		local bad=0
+		for _,p in ipairs(list) do
+			if p.ClassName=="Part" and not (p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false and p.CastShadow==false) then bad+=1 end
+		end
+		check(#list==64 and bad==0,"vfx: all 64 UniteVfx parts (27 pillar + 30 range ring incl. pivot + 7 aim arrow) Anchored, CanCollide/CanTouch/CanQuery/CastShadow false (no camera or collision blocking)")
+		local ringFill=findAll(c,"RangeFill","Part")[1]
+		local arcs=findAll(c,"RangeRing","Part")
+		local bars=findAll(c,"AimArrow","Part")
+		local ringModel=findAll(c,"HeroRange","Model")[1]
+		local arrowModel=findAll(c,"AimArrowPivot","Part")[1].Parent
+		check(#arcs==28 and ringFill~=nil and near(ringFill.Color,R.Color3.fromHex("52E8FF")) and near(arcs[1].Color,R.Color3.fromHex("52E8FF"))
+			and math.abs(ringFill.Size.Y-23)<1e-6 and ringModel.Parent~=nil,
+			"vfx: cyan hero range ring #52E8FF = 28 arcs + fill disc, RUBIT reach radius 11.5 (fill diameter 23)")
+		local rp=ringModel.cf and ringModel.cf.Position
+		check(rp~=nil and math.abs(rp.X-4)<1e-4 and math.abs(rp.Z-(-3))<1e-4 and math.abs(rp.Y-0.14)<1e-6,
+			"vfx: range ring follows my hero's interpolated ground position (4,-3) at y 0.14")
+		local lv=arrowModel.cf.LookVector
+		check(#bars==6 and math.abs(lv.X-0)<1e-4 and math.abs(lv.Z-1)<1e-4 and arrowModel.Parent~=nil,
+			"vfx: AimArrow 6 cyan chevron bars point along hero facing (fx,fz)=(0,1)")
+		c:fire(snap({left=350,t=0.3,actors={row({role="LUMI",x=10,z=2,fx=-1,fz=0})}}));c:tick(1)
+		local seg=2*14*math.tan(math.pi/28)+0.05
+		check(math.abs(ringFill.Size.Y-28)<1e-6 and math.abs(ringFill.Size.Z-28)<1e-6 and math.abs(arcs[1].Size.X-seg)<1e-4
+			and math.abs(ringModel.cf.Position.X-10)<1e-4 and math.abs(arrowModel.cf.LookVector.X-(-1))<1e-4,
+			"vfx: LUMI role resizes the ring to reach 14 (fill 28, arc chord 5.264) and both follow the new position/facing")
+		local function coreLook(over)
+			c:fire(snap(over));c:tick(1)
+			return pillar.Color,pillar.Transparency
+		end
+		local col1,a1=coreLook({left=350,t=0,flag={team=-1,p=2,contested=false,ready=0},actors={row()}})
+		local col2,a2=coreLook({left=350,t=0,flag={team=-1,p=2,contested=true,ready=0},actors={row()}})
+		local col3,a3=coreLook({left=350,t=0,open=1,breach=12,flag={team=1,p=0,contested=false,ready=0},actors={row()}})
+		local col4,a4=coreLook({left=350,t=0,flag={team=0,p=0,contested=false,ready=3},actors={row()}})
+		check(near(col1,R.Color3.fromHex("4EE6FF")) and math.abs(a1-0.56)<0.01
+			and near(col2,R.Color3.fromHex("FFA63D")) and math.abs(a2-0.54)<0.01
+			and near(col3,R.Color3.fromHex("FF8A62")) and math.abs(a3-0.50)<0.01
+			and near(col4,R.Color3.fromHex("E8C15A")) and math.abs(a4-0.74)<0.01,
+			"vfx: pillar shifts lightly by state — capturing team 0.56, contested amber 0.54, breach team 0.50, waiting dim gold 0.74")
+		c:fire(snap({left=350,t=0,actors={row({hp=0,respawn=5})}}));c:tick(1)
+		check(ringModel.Parent==nil and arrowModel.Parent==nil and pillar.Parent.Parent~=nil,
+			"vfx: downed hero hides the range ring and aim arrow, the gold pillar stays")
+		c:fire(snap({mode="finish",winner=-1,reason="core",left=0,actors={row()}}));c:tick(1)
+		check(pillar.Parent.Parent==nil,"vfx: leaving play (result screen / lobby) hides the flag pillar")
+	end)
+	if not ok then check(false,"vfx block errored: "..tostring(err)) end
 end
 
 local passed,failed=0,0

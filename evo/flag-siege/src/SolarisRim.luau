@@ -100,6 +100,37 @@ return function(R)
 			end
 		end
 
+		-- Unite-style gold trim + teal glass accents (official art reference 2026-12-31). 21 small parts,
+		-- all outside the court and off the camera side; the rim folder total stays within 140 parts.
+		local GLASS = R.Enum.Material.Glass
+		local function accent(x, z)
+			-- Glass keeps the neon colour but reads as a translucent teal crystal panel.
+			local p = add("TealGlass", "2CD7E8", v(1.1, 2.4, 0.7), c(x, 1.32, z), nil, true)
+			p.Material = GLASS
+			p.Transparency = 0.18
+			return p
+		end
+		-- North: a gold crest lip under each cascade cluster, gold finial posts at both ends, and four
+		-- teal crystal panels set against the weir between the waterfalls.
+		for _, X in ipairs({ -46, 0, 46 }) do
+			add("GoldCrest", "E8C15A", v(5.9, 0.3, 0.95), c(X, 0.86, NORTH_Z + 0.05), nil, true)
+			for _, s in ipairs({ -1, 1 }) do
+				add("GoldFinial", "E8C15A", v(0.44, 1.55, 0.44), c(X + s * 3.15, 1.65, NORTH_Z + 0.08), nil, true)
+			end
+		end
+		for _, x in ipairs({ -69, -23, 23, 69 }) do
+			accent(x, NORTH_Z - 0.35)
+		end
+		-- Side ends: a gold crest lip under each side cascade cluster and one teal pylon between them.
+		for _, s in ipairs({ -1, 1 }) do
+			for _, zc in ipairs({ -30, -18, -6 }) do
+				add("GoldCrest", "E8C15A", v(0.95, 0.3, 4.6), c(s * (SIDE_X + 0.05), 0.8, zc), nil, true)
+			end
+			local pylon = add("TealGlass", "2CD7E8", v(0.8, 2.6, 1.2), c(s * (SIDE_X + 0.1), 1.42, -24), nil, true)
+			pylon.Material = GLASS
+			pylon.Transparency = 0.18
+		end
+
 		return total
 	end
 

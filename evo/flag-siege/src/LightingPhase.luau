@@ -4,11 +4,14 @@ local LightingPhase = {}
 
 LightingPhase.DURATION = 360
 
+-- Unite-style bright clear daytime tone (official art reference, 2026-12-31): sky1 is a brighter, bluer
+-- noon sky; sky2..sky4 keep the Solaris sunset/dusk/night progression but are lifted a little so the
+-- court, heroes and HUD stay readable in the last minutes of a match.
 LightingPhase.presets = {
-	sky1 = { clockTime = 14, ambient = { 135, 145, 170 }, outdoorAmbient = { 168, 185, 214 }, brightness = 2.0 },
-	sky2 = { clockTime = 17.55, ambient = { 168, 121, 146 }, outdoorAmbient = { 221, 159, 146 }, brightness = 2.32 },
-	sky3 = { clockTime = 18.56, ambient = { 85, 78, 133 }, outdoorAmbient = { 121, 134, 189 }, brightness = 1.6 },
-	sky4 = { clockTime = 19.4, ambient = { 83, 66, 125 }, outdoorAmbient = { 139, 118, 188 }, brightness = 1.93 },
+	sky1 = { clockTime = 13.2, ambient = { 165, 185, 212 }, outdoorAmbient = { 198, 220, 245 }, brightness = 2.35 },
+	sky2 = { clockTime = 17.55, ambient = { 182, 138, 156 }, outdoorAmbient = { 229, 176, 162 }, brightness = 2.38 },
+	sky3 = { clockTime = 18.56, ambient = { 99, 94, 148 }, outdoorAmbient = { 137, 150, 202 }, brightness = 1.74 },
+	sky4 = { clockTime = 19.4, ambient = { 97, 84, 141 }, outdoorAmbient = { 153, 135, 202 }, brightness = 2.04 },
 }
 
 -- Pure: remaining seconds / match duration / overtime flag -> phase name.

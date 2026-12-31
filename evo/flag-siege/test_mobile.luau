@@ -276,7 +276,7 @@ do
 		pad.InputBegan:fire(f1)
 		local f2=touch(780,340)
 		actionA.InputBegan:fire(f2)
-		check(actionA.BackgroundColor3==R.Color3.fromHex("4B93BB"),"touch: attack button shows pressed colour while held")
+		check(actionA.BackgroundColor3==R.Color3.fromHex("8E55D6"),"touch: attack button shows pressed colour while held")
 		c:tick(3)
 		m=c:lastSent()
 		check(m and m[2]>.9 and m[4]==true,"touch: stick + attack both reported while two fingers held")
@@ -289,7 +289,7 @@ do
 		actionA.InputEnded:fire(f2);c.uis.InputEnded:fire(f2);c:tick(3)
 		m=c:lastSent()
 		check(m and m[2]>.9 and m[4]==false,"touch: releasing attack finger stops attack but keeps stick input")
-		check(actionA.BackgroundColor3==R.Color3.fromHex("235B80") or actionA.BackgroundColor3~=R.Color3.fromHex("4B93BB"),"touch: attack button releases pressed colour")
+		check(actionA.BackgroundColor3==R.Color3.fromHex("5B2F86"),"touch: attack button releases pressed colour (purple base)")
 		-- left thumb drags left: direction flips
 		f1.Position=R.Vector3.new(10,470,0)
 		c.uis.InputChanged:fire(f1);c:tick(3)
@@ -300,7 +300,7 @@ do
 		check(m and math.abs(m[2])<1e-6 and math.abs(m[3])<1e-6 and m[4]==false,"touch: lifting stick finger sends stop")
 		-- skill button cooldown/disabled visuals
 		actionQ.InputBegan:fire(touch(700,290))
-		check(actionQ.BackgroundColor3==R.Color3.fromHex("3C7399"),"touch: skill button shows pressed colour")
+		check(actionQ.BackgroundColor3==R.Color3.fromHex("1FA3B8"),"touch: skill button shows pressed colour")
 		actionQ.InputEnded:fire(touch(700,290))
 		c:fire(snap({actors={row()},q=3.2,charge=40}))
 		check(actionQ.Text=="대시\n4" and actionQ.BackgroundColor3==R.Color3.fromHex("16303F"),"touch: cooldown button shows remaining seconds and disabled colour")
@@ -383,20 +383,22 @@ do
 			return dx>0.5 and dy>0.5
 		end
 		local keys={"A","Q","E","R","F"}
+		local diam={A=112,Q=80,E=80,R=80,F=76}
 		for _,vp in ipairs({{844,390,"iPhone 14 landscape"},{667,375,"iPhone SE landscape"},{932,430,"iPhone 15 Pro Max landscape"}}) do
 			local W,H,label=vp[1],vp[2],vp[3]
 			local rects={}
-			local okSize=true;local okBounds=true;local okSide=true
+			local okSize=true;local okBounds=true;local okSide=true;local okRound=true
 			for _,k in ipairs(keys) do
 				local o=c.byName("Action"..k)
 				rects[k]=rect(o,W,H)
 				local r=rects[k]
-				local minW,minH=(k=="A") and 116 or 86,(k=="A") and 62 or 52
-				if r.w<minW-.01 or r.h<minH-.01 then okSize=false;print("  small target",label,k,r.w,r.h) end
+				if r.w<diam[k]-.01 or r.h<diam[k]-.01 then okSize=false;print("  small target",label,k,r.w,r.h) end
+				if math.abs(r.w-r.h)>.01 then okRound=false;print("  not a circle",label,k,r.w,r.h) end
 				if r.x<W*.45 or r.x+r.w>W-4 or r.y<0 or r.y+r.h>H-4 then okBounds=false;print("  out of bounds",label,k,r.x,r.y,r.w,r.h) end
 				if r.x<W*.5 then okSide=false end
 			end
-			check(okSize,"layout "..label.." ("..W.."x"..H.."): all touch targets >= 86x52 px (attack >= 116x62)")
+			check(okSize,"layout "..label.." ("..W.."x"..H.."): circular targets — attack 112px, dash/skill/ult 80px, siege 76px")
+			check(okRound,"layout "..label..": every touch button is a true circle (width == height)")
 			check(okBounds,"layout "..label..": every button inside the screen with 4px margin")
 			check(okSide,"layout "..label..": button cluster stays on the right half")
 			local clash=nil
@@ -422,6 +424,65 @@ do
 		end
 	end)
 	if not ok then check(false,"layout block errored: "..tostring(err)) end
+end
+
+-- circular glass HUD style (Unite official art reference, 2026-12-31)
+do
+	local ok,err=pcall(function()
+		local c=newClient({touch=true,keyboard=false})
+		c:fire(snap({actors={row()},charge=40}));c:tick(1)
+		local function corner(o) return o and o:FindFirstChildOfClass("UICorner") end
+		local function rim(o) return o and o:FindFirstChildOfClass("UIStroke") end
+		local function isCircle(o)
+			local k=corner(o)
+			return k~=nil and k.CornerRadius.Scale==1 and k.CornerRadius.Offset==0
+		end
+		local aBtn,cBtn,eBtn,rBtn,fBtn=c.byName("ActionA"),c.byName("ActionQ"),c.byName("ActionE"),c.byName("ActionR"),c.byName("ActionF")
+		local allCircle=true
+		for _,o in ipairs({aBtn,cBtn,eBtn,rBtn,fBtn}) do if not isCircle(o) then allCircle=false end end
+		local function rimIs(o,hex,w)
+			local st=rim(o)
+			return st~=nil and st.Color==R.Color3.fromHex(hex) and st.Thickness==w and tostring(st.ApplyStrokeMode)==tostring(R.Enum.ApplyStrokeMode.Border)
+		end
+		check(allCircle and rimIs(aBtn,"E8C15A",4) and rimIs(cBtn,"2CD7E8",3) and rimIs(rBtn,"C837D8",3) and rimIs(fBtn,"FFB067",3)
+			and aBtn.BackgroundColor3==R.Color3.fromHex("5B2F86") and cBtn.BackgroundColor3==R.Color3.fromHex("14636F")
+			and rBtn.BackgroundColor3==R.Color3.fromHex("3E1650") and fBtn.BackgroundColor3==R.Color3.fromHex("6E4420"),
+			"style: five circular glass buttons (CornerRadius Scale=1) with rim colours — attack purple #5B2F86 + gold #E8C15A 4px, dash teal #2CD7E8, ult magenta #C837D8, siege amber #FFB067")
+		check(rimIs(eBtn,"B07CFF",3),"style: E skill rim starts with RUBIT violet #B07CFF")
+		c:fire(snap({actors={row({role="BASTION"})},charge=40}));c:tick(1)
+		local bastion=rimIs(eBtn,"FF9B63",3)
+		c:fire(snap({actors={row({role="LUMI"})},charge=40}));c:tick(1)
+		local lumi=rimIs(eBtn,"5BE5A3",3)
+		check(bastion and lumi,"style: E skill rim follows the role colour (BASTION #FF9B63 → LUMI #5BE5A3)")
+		c:fire(snap({actors={row()},charge=100}));c:tick(1)
+		local ready=rimIs(rBtn,"FFD35C",5) and rBtn.Text=="각성 가능" and rBtn.BackgroundColor3==R.Color3.fromHex("8A5A16")
+		c:fire(snap({actors={row()},charge=40}));c:tick(1)
+		check(ready and rimIs(rBtn,"C837D8",3),"style: ult rims gold #FFD35C 5px when awakened and returns to magenta 3px afterwards")
+		c:fire(snap({actors={row()},q=3.2,charge=40}));c:tick(1)
+		local dim=rimIs(cBtn,"2A4C5A",2)
+		c:fire(snap({actors={row()},charge=40}));c:tick(1)
+		check(dim and rimIs(cBtn,"2CD7E8",3),"style: dash rim dims to #2A4C5A 2px on cooldown and restores #2CD7E8 3px when ready")
+		local pad
+		for _,o in ipairs(c.all) do if o.ClassName=="Frame" and o.Position and o.Position.X.Scale>.015 and o.Position.X.Scale<.017 then pad=o end end
+		local padRim=c.byName("PadRim")
+		local knob
+		for _,o in ipairs(pad:GetChildren()) do if o.ClassName=="TextLabel" then knob=o end end
+		check(pad~=nil and isCircle(pad) and rimIs(pad,"E8C15A",3) and pad.BackgroundTransparency<.6
+			and padRim~=nil and isCircle(padRim) and rimIs(padRim,"2CD7E8",2)
+			and knob~=nil and isCircle(knob) and rimIs(knob,"52E8FF",2.5) and knob.Text=="",
+			"style: joystick is a circular translucent glass pad — gold outer rim #E8C15A, cyan glass inner ring + round knob (#52E8FF)")
+		local capsules=true
+		for _,o in ipairs(c.all) do
+			if o.Parent and o.Parent.ClassName=="Frame" then
+				local t=type(o.Text)=="string" and o.Text or ""
+				if t:find("청록 기지") or t:find("주황 기지") then
+					if not (isCircle(o) and rimIs(o,"E8C15A",2.5)) then capsules=false end
+				end
+			end
+		end
+		check(capsules,"style: top score capsules (blue/amber/clock) are rounded pills with a gold #E8C15A 2.5px rim")
+	end)
+	if not ok then check(false,"style block errored: "..tostring(err)) end
 end
 
 -- camera FOV adaptation for narrow/portrait aspect

@@ -24,6 +24,15 @@ do
 	local ok,mod=pcall(function() return require(RS:WaitForChild("BlenderTerrain")) end)
 	if ok and type(mod)=="table" and type(mod.start)=="function" and type(mod.plan)=="function" then BlenderTerrain=mod end
 end
+-- Optional Unite-style VFX module (gold flag pillar, cyan hero range ring and aim arrow).
+local UniteVfx=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("UniteVfx")) end)
+	if ok and type(mod)=="function" then
+		local ok2,vfx=pcall(mod,{Vector3=Vector3,CFrame=CFrame,Instance=Instance,Enum=Enum,Color3=Color3})
+		if ok2 and type(vfx)=="table" and type(vfx.start)=="function" and type(vfx.update)=="function" then UniteVfx=vfx end
+	end
+end
 local lighting=nil
 pcall(function() lighting=game:GetService("Lighting") end)
 -- Bake the Blender hero meshes (BASTION=Mesh42 TERRAGON, LUMI=Mesh41 LUMION) and the 36 terrain
@@ -36,6 +45,11 @@ if BlenderTerrain then
 	if ok then terrain=built end
 end
 local visual=Visual.start(require(RS:WaitForChild("RubitMeshData")),"RUBIT")
+local vfx=nil
+if UniteVfx then
+	local ok,h=pcall(UniteVfx.start,workspace)
+	if ok then vfx=h end
+end
 local wire=RS:WaitForChild("SiegeWire")
 local remote,stream=wire:WaitForChild("Input"),wire:WaitForChild("State")
 local localPlayer=Players.LocalPlayer
@@ -64,6 +78,18 @@ local function place(o,x,y,w,h,anchor)
 end
 local function rounded(o,n)
 	local a=Instance.new("UICorner");a.CornerRadius=UDim.new(0,n or 11);a.Parent=o
+end
+-- Unite-style circular glass controls: full-radius UICorner (CornerRadius Scale=1) with a coloured UIStroke rim.
+local function circle(o)
+	local old=o:FindFirstChildOfClass("UICorner")
+	if old then old:Destroy() end
+	local a=Instance.new("UICorner");a.CornerRadius=UDim.new(1,0);a.Parent=o
+	return a
+end
+local function stroke(o,hex,thick,trans)
+	local s=Instance.new("UIStroke");s.Color=col(hex);s.Thickness=thick or 2;s.Transparency=trans or 0
+	s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;s.Parent=o
+	return s
 end
 local function panel(p,x,y,w,h,hex,a)
 	local o=Instance.new("Frame");place(o,x,y,w,h);o.BorderSizePixel=0
@@ -105,6 +131,8 @@ local hud=panel(gui,0,0,1,1,navy,1);hud.Visible=false
 local blue=text(hud,"",.16,.015,.25,.081,{bg="154960",fg="BDF6FF",size=23})
 local amber=text(hud,"",.59,.015,.25,.081,{bg="583A2E",fg="FFD0A5",size=23})
 local clock=text(hud,"",.417,.015,.166,.081,{bg=navy,size=23})
+-- Gold-rimmed navy capsules for the top score bar.
+for _,o in ipairs({blue,amber,clock}) do circle(o);stroke(o,"E8C15A",2.5) end
 local objective=text(hud,"",.2,.111,.6,.076,{bg="193847",fg="FFE1A6",size=24});objective.Name="Objective"
 local objectiveBar=panel(hud,.27,.192,.46,.014,"285262")
 local progressBar=panel(objectiveBar,0,0,0,1,"FECB78")
@@ -128,29 +156,44 @@ end
 local again=text(result,"다시 경기",.30,.725,.40,.13,{button=true,bg="17616A",size=23})
 minSize(again,220,48)
 local rank=text(result,"테스트 경기 · 랭크 점수는 반영되지 않습니다.",.07,.875,.86,.07,{size=14,fg=muted})
-local pad=panel(hud,.016,.640,.19,.296,"1B3949",.25)
+local pad=panel(hud,.016,.640,.19,.296,"0E2C3D",.45)
 local padAspect=Instance.new("UIAspectRatioConstraint");padAspect.AspectRatio=1;padAspect.Parent=pad
+circle(pad);stroke(pad,"E8C15A",3)
+local padRim=panel(pad,.055,.055,.89,.89,"2CD7E8",1)
+padRim.Name="PadRim";circle(padRim);stroke(padRim,"2CD7E8",2,.35);padRim.Active=false
 pad.Active=true -- TextLabel/Frame children otherwise pass the first touch to the 3D world and InputBegan never fires
-local stickVisual=text(pad,"이동",.5,.5,.62,.62,{bg="264F64",anchor=Vector2.new(.5,.5),size=17})
+local stickVisual=text(pad,"",.5,.5,.42,.42,{bg="8FE9F7",alpha=.35,anchor=Vector2.new(.5,.5),size=17})
+circle(stickVisual);stroke(stickVisual,"52E8FF",2.5,.1)
 stickVisual.Active=false
 local touchButtons,touchPressed,buttonState={},{},{}
-local function touchButton(k,label,x,y,w,h,minW,minH,size)
-	local b=text(hud,label,x,y,w,h,{button=true,bg="234B65",alpha=.08,size=size or 17,anchor=Vector2.new(1,1)})
-	b.Name="Action"..k;b.Visible=touch;minSize(b,minW,minH);touchButtons[k]=b;buttonState[k]={base="234B65",fg=white}
+-- Unite-style circular glass buttons: fixed pixel diameters (true circles at every aspect ratio) with a
+-- coloured rim. Anchored bottom-right: A big purple/gold attack, R magenta ult (gold ring when ready),
+-- Q teal dash, E role-ringed skill, F amber siege button (visible only while a core is open).
+local buttonStyle={
+	A={base="5B2F86",lit="8E55D6",fg="FFFFFF",ring="E8C15A",ringW=4},
+	Q={base="14636F",lit="1FA3B8",fg="FFFFFF",ring="2CD7E8",ringW=3},
+	E={base="24406B",lit="3F6FA8",fg="FFFFFF",ring="B07CFF",ringW=3},
+	R={base="3E1650",lit="7B2E9E",fg="FFFFFF",ring="C837D8",ringW=3},
+	F={base="6E4420",lit="B87434",fg="FFE9C4",ring="FFB067",ringW=3},
+}
+local roleRing={RUBIT="B07CFF",BASTION="FF9B63",LUMI="5BE5A3"}
+local function touchButton(k,label,x,y,d,size)
+	local st=buttonStyle[k]
+	local b=text(hud,label,x,y,1,1,{button=true,bg=st.base,alpha=.10,size=size or 17,anchor=Vector2.new(1,1)})
+	b.Name="Action"..k;b.Visible=touch;b.Size=UDim2.fromOffset(d,d);minSize(b,d,d)
+	circle(b);local rim=stroke(b,st.ring,st.ringW)
+	touchButtons[k]=b;buttonState[k]={base=st.base,fg=st.fg,lit=st.lit,stroke=rim,ring=st.ring,ringW=st.ringW}
 	return b
 end
--- Right-hand thumbs cluster anchored to the bottom-right corner: UISizeConstraint keeps every target
--- at least 86x52 px while the scale sizes spread out on larger tablets.
-touchButton("A","공격",.982,.945,.166,.174,116,62,20)
-touchButton("Q","대시",.982,.752,.104,.128,86,52)
-touchButton("E","기술",.845,.752,.104,.128,86,52)
-touchButton("R","각성",.982,.600,.104,.128,86,52)
-touchButton("F","기지",.800,.945,.104,.128,86,52)
+touchButton("A","공격",.985,.975,112,22)
+touchButton("R","각성",.985,.655,80,18)
+touchButton("F","기지",.985,.420,76,17)
+touchButton("Q","대시",.800,.985,80,18)
+touchButton("E","기술",.800,.700,80,18)
 local function paint(k)
 	local b=touchButtons[k];local s=buttonState[k]
 	if not b or not s then return end
-	local lit=k=="A" and "4B93BB" or k=="F" and "A86A36" or "3C7399"
-	local bg=touchPressed[k] and lit or s.base
+	local bg=touchPressed[k] and s.lit or s.base
 	local fg=touchPressed[k] and "FFFFFF" or s.fg
 	local bgc,fgc=col(bg),col(fg)
 	if b.BackgroundColor3~=bgc then b.BackgroundColor3=bgc end
@@ -162,6 +205,12 @@ local function setButton(k,base,fg,label)
 	local b=touchButtons[k]
 	if label and b.Text~=label then b.Text=label end
 	paint(k)
+end
+local function setRing(k,hex,width)
+	local s=buttonState[k]
+	if not s or not s.stroke then return end
+	if s.ring~=hex then s.ring=hex;s.stroke.Color=col(hex) end
+	if s.ringW~=width then s.ringW=width;s.stroke.Thickness=width end
 end
 pad.Visible=touch
 
@@ -375,10 +424,12 @@ local function show(p)
 		local deathText="부활까지 "..math.ceil(a.respawn).."초"
 		if death.Text~=deathText then death.Text=deathText end
 		if a.hp<=0 and (stick or attack or heldTouch) then resetInputs(true) end
-		setButton("Q",p.q>0 and "16303F" or "235B80",p.q>0 and muted or white,p.q>0 and ("대시\n"..math.ceil(p.q)) or "대시")
-		setButton("E",p.e>0 and "16303F" or "235B80",p.e>0 and muted or white,p.e>0 and ("기술\n"..math.ceil(p.e)) or "기술")
-		if p.charge>=100 then setButton("R","8A5A16","FFE9A8","각성 가능")
-		else setButton("R","16303F",muted,"각성\n"..math.floor(p.charge).."%") end
+		setButton("Q",p.q>0 and "16303F" or "14636F",p.q>0 and muted or white,p.q>0 and ("대시\n"..math.ceil(p.q)) or "대시")
+		setRing("Q",p.q>0 and "2A4C5A" or "2CD7E8",p.q>0 and 2 or 3)
+		setButton("E",p.e>0 and "16303F" or "24406B",p.e>0 and muted or white,p.e>0 and ("기술\n"..math.ceil(p.e)) or "기술")
+		setRing("E",roleRing[a.role] or "B07CFF",3)
+		if p.charge>=100 then setButton("R","8A5A16","FFE9A8","각성 가능");setRing("R","FFD35C",5)
+		else setButton("R","3E1650",white,"각성\n"..math.floor(p.charge).."%");setRing("R","C837D8",3) end
 	end
 	touchButtons.F.Visible=touch and a~=nil and p.open==-p.team and p.team~=0
 	if p.mode=="finish" then
@@ -482,6 +533,12 @@ Run.RenderStepped:Connect(function(dt)
 			end
 		end
 		for id,r in pairs(actors) do if not aliveIds[id] then r.m:Destroy();actors[id]=nil end end
+		if vfx then
+			local hr=meRow(p)
+			local hv=hr and actors[p.me]
+			UniteVfx.update(vfx,{play=play(),t=type(p.t)=="number" and p.t or 0,flag=p.flag,open=p.open,
+				hero=hr and {x=hv and hv.x or hr.x,z=hv and hv.z or hr.z,fx=hr.fx,fz=hr.fz,role=hr.role,alive=hr.hp>0} or nil})
+		end
 		local a=meRow(p)
 		if a and p.mode=="play" then
 			local r=actors[p.me]

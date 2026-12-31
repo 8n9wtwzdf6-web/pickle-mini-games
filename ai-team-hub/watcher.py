@@ -97,6 +97,34 @@ def safe_error(exc: Exception) -> str:
     return (name if name in allowed else "APIError") + suffix
 
 
+# 일시적(재시도 가능) 공급자 오류: 해당 에이전트 단계만 건너뛰고 워크플로우를 계속 진행한다.
+TRANSIENT_HTTP_STATUS = {408, 429, 500, 502, 503, 504}
+TRANSIENT_ERROR_NAMES = {
+    "Timeout", "TimeoutError", "ReadTimeout", "ConnectTimeout", "WriteTimeout",
+    "APITimeoutError", "APIConnectionError", "ConnectError", "ConnectionError",
+    "RateLimitError", "ServiceUnavailableError", "InternalServerError", "OverloadedError",
+}
+
+
+def is_transient_error(exc: Exception) -> bool:
+    """HTTP 503/429/5xx, 타임아웃·연결 오류, 빈 응답(ValueError 'Empty response')만 일시 오류로 본다.
+
+    BudgetBlocked·인증/권한/잘못된 요청 오류는 일시 오류가 아니므로 기존처럼 즉시 중단한다.
+    """
+    if isinstance(exc, BudgetBlocked):
+        return False
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if type(status) is int and status in TRANSIENT_HTTP_STATUS:
+        return True
+    if isinstance(exc, ValueError):
+        return "empty response" in str(exc).lower()
+    for cls in type(exc).__mro__:
+        name = cls.__name__
+        if name in TRANSIENT_ERROR_NAMES or name.endswith("Timeout") or name.endswith("ConnectionError"):
+            return True
+    return False
+
+
 def _init_db(db: sqlite3.Connection) -> None:
     db.execute("CREATE TABLE IF NOT EXISTS charges (run_id TEXT, day TEXT, units INTEGER)")
     db.execute("CREATE TABLE IF NOT EXISTS stops (reason TEXT)")
@@ -166,6 +194,8 @@ def build_prompt(task: str, role: str, agent: str, phase: str, target: str | Non
     else:
         selected = [e for e in logs if e["phase"] == "수정"] or logs[-3:]
 
+    # 일시 오류로 건너뛴 단계는 다른 에이전트 프롬프트의 참고 자료에서 제외
+    selected = [e for e in selected if not str(e.get("output", "")).startswith("[건너뜀:")]
     trimmed = [
         {**e, "output": e["output"][:2000] + ("\n[길이 제한으로 생략됨]" if len(e["output"]) > 2000 else "")}
         for e in selected
@@ -245,12 +275,19 @@ def run_request(req: dict) -> tuple[str, str]:
     total_cost = 0.0
     total_reserved = 0.0
     status = "ok"
+    skipped: dict[str, str] = {}  # 일시 오류로 건너뛴 에이전트 -> safe_error 라벨
+    abort = False  # 안전/예산 차단 또는 비일시 오류로 워크플로우 즉시 중단
 
     # 1명만 활성화된 경우 초안 1회로 빠르게 응답 (무료 쿼터·503·시간 절약)
     phases_to_run = ["초안"] if len(agents) == 1 else PHASES[:3]
     for phase in phases_to_run:
         for idx, agent in enumerate(agents):
-            target = agents[(idx + 1) % len(agents)] if phase == "교차 검토" and len(agents) > 1 else None
+            if agent in skipped:
+                continue
+            target = None
+            if phase == "교차 검토" and len(agents) > 1:
+                others = [a for a in agents[idx + 1:] + agents[:idx] if a not in skipped]
+                target = others[0] if others else None
             role = str(roles.get(agent, DEFAULT_ROLES[agent]))
             model = str(models.get(agent, DEFAULT_MODELS[agent][1]))
             prompt = build_prompt(task, role, agent, phase, target, logs, single_agent=(len(agents) == 1))
@@ -262,48 +299,96 @@ def run_request(req: dict) -> tuple[str, str]:
                     output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
                 except Exception as exc:
                     err_label = safe_error(exc)
+                    if is_transient_error(exc):
+                        # 일시적 503·429·타임아웃·빈 응답: 이 에이전트 단계만 건너뛰고 나머지로 계속
+                        skipped[agent] = err_label
+                        logs.append({
+                            "agent": agent, "phase": phase, "target": target,
+                            "output": f"[건너뜀: {err_label}]",
+                        })
+                        continue
                     status = f"stopped_{err_label}"
                     detail = f" — {str(exc)[:120]}" if isinstance(exc, ValueError) else ""
                     output = f"[중단됨: {err_label}{detail}]"
                     logs.append({"agent": agent, "phase": phase, "target": target, "output": output})
+                    abort = True
                     break
             if secret_found(output):
                 status = "blocked_secret_output"
                 output = "[응답에서 비밀값 의심 문자열이 감지되어 저장을 차단했습니다.]"
                 logs.append({"agent": agent, "phase": phase, "target": target, "output": output})
+                abort = True
                 break
             total_cost += actual
             total_reserved += reserved
             logs.append({"agent": agent, "phase": phase, "target": target, "output": output})
-        if status != "ok":
+        if abort:
             break
 
-    # 최종 통합 (2명 이상일 때만 첫 활성 담당자가 수행)
-    if status == "ok" and len(agents) > 1:
-        lead = agents[0]
-        model = str(models.get(lead, DEFAULT_MODELS[lead][1]))
-        role = str(roles.get(lead, DEFAULT_ROLES[lead]))
-        prompt = build_prompt(task, role, lead, "최종 통합", None, logs)
-        if mock:
-            output = f"[모의 결과 — {lead} · 최종 통합] 참여 에이전트: {', '.join(agents)}"
+    # 최종 통합 (2명 이상일 때만 살아 있는 첫 담당자가 수행)
+    if status == "ok" and not abort and len(agents) > 1:
+        surviving = [a for a in agents if a not in skipped]
+        if not surviving:
+            # 모든 에이전트가 건너뛰어진 경우에만 중단 상태 유지
+            status = f"stopped_{list(skipped.values())[-1] if skipped else 'APIError'}"
         else:
-            try:
-                output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
+            final_done = False
+            final_err = None
+            for lead in surviving:
+                model = str(models.get(lead, DEFAULT_MODELS[lead][1]))
+                role = str(roles.get(lead, DEFAULT_ROLES[lead]))
+                prompt = build_prompt(task, role, lead, "최종 통합", None, logs)
+                if mock:
+                    output = f"[모의 결과 — {lead} · 최종 통합] 참여 에이전트: {', '.join(agents)}"
+                    actual, reserved = 0.0, 0.0
+                else:
+                    try:
+                        output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
+                    except Exception as exc:
+                        err_label = safe_error(exc)
+                        if is_transient_error(exc):
+                            skipped[lead] = err_label
+                            final_err = err_label
+                            logs.append({
+                                "agent": lead, "phase": "최종 통합", "target": None,
+                                "output": f"[건너뜀: {err_label}]",
+                            })
+                            continue
+                        status = f"stopped_{err_label}"
+                        logs.append({
+                            "agent": lead, "phase": "최종 통합", "target": None,
+                            "output": f"[중단됨: {err_label}]",
+                        })
+                        abort = True
+                        break
+                if secret_found(output):
+                    status = "blocked_secret_output"
+                    output = "[응답에서 비밀값 의심 문자열이 감지되어 저장을 차단했습니다.]"
+                    logs.append({"agent": lead, "phase": "최종 통합", "target": None, "output": output})
+                    abort = True
+                    break
                 total_cost += actual
                 total_reserved += reserved
-            except Exception as exc:
-                status = f"stopped_{safe_error(exc)}"
-                output = f"[중단됨: {safe_error(exc)}]"
-        if secret_found(output):
-            status = "blocked_secret_output"
-            output = "[응답에서 비밀값 의심 문자열이 감지되어 저장을 차단했습니다.]"
-        logs.append({"agent": lead, "phase": "최종 통합", "target": None, "output": output})
+                logs.append({"agent": lead, "phase": "최종 통합", "target": None, "output": output})
+                final_done = True
+                break
+            if not abort:
+                if final_done:
+                    if skipped:
+                        status = "ok_partial"
+                else:
+                    status = f"stopped_{final_err or 'APIError'}"
+
+    # 단일 에이전트가 건너뛰어진 경우에는 최종 결과물이 없으므로 중단 상태
+    if status == "ok" and skipped and len(agents) == 1:
+        status = f"stopped_{list(skipped.values())[-1]}"
 
     header = [
         f"# AI 협업실 자동 결과 · {req_id}",
         f"- **상태**: `{status}`",
         f"- **모드**: `{'mock' if mock else 'api'}`",
         f"- **참여 에이전트**: {', '.join(agents)}",
+        *( [f"- **건너뜀(일시 오류)**: {', '.join(f'{a} ({e})' for a, e in skipped.items())}"] if skipped else [] ),
         f"- **응답 비용 / 예약 누적**: `${total_cost:.6f}` / `${total_reserved:.6f}`",
         f"- **완료 시각(UTC)**: `{datetime.now(timezone.utc).isoformat()}`",
         f"- **원 요청**: {task}",
@@ -378,7 +463,7 @@ def poll_once() -> int:
         mark_processed(req_id, status)
         print(f"[watcher] 완료: {req_id} ({status}) | 로컬={out_file.name} | GitHub 업로드={uploaded}")
         result_url = f"https://github.com/{OWNER}/{REPO}/blob/{BRANCH}/ai-team-hub/results/{req_id}.md"
-        icon = "🟢" if status == "ok" else "🔴"
+        icon = "🟢" if status == "ok" else ("🟡" if status == "ok_partial" else "🔴")
         tail = md.splitlines()
         cost_line = next((ln for ln in tail if ln.startswith("- **응답 비용")), "")
         summary_lines = [

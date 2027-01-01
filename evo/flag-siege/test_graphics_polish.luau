@@ -196,13 +196,13 @@ do
 				end
 			end
 		end
-		check(#parts == Polish.TOTAL and Polish.TOTAL == 215, "polish: exactly 215 overlay parts in Workspace.ArenaPolish")
+		check(#parts == Polish.TOTAL and Polish.TOTAL == 218, "polish: exactly 218 overlay parts in Workspace.ArenaPolish")
 		local badName, totalNamed = 0, 0
 		for name, want in pairs(Polish.COUNTS) do
 			totalNamed += want
 			if (byName[name] or 0) ~= want then badName += 1 end
 		end
-		check(badName == 0 and totalNamed == Polish.TOTAL, "polish: per-name counts match the plan (CaptureCyan 28, CaptureGold 24, RuneTick 12, CompassGem 4, RuneStone 8, LaneCircuit 6, LaneCrystal 6, LaneArrow 24, LaneCurb 4, SanctumHalo 32, SanctumGold 32, SanctumArc 24, SanctumPylon 4, SanctumCap 4, SanctumLight/FlagLight 3)")
+		check(badName == 0 and totalNamed == Polish.TOTAL, "polish: per-name counts match the plan (MedallionStone/Inner/Core 3, CaptureCyan 28, CaptureGold 24, RuneTick 12, CompassGem 4, RuneStone 8, LaneCircuit 6, LaneCrystal 6, LaneArrow 24, LaneCurb 4, SanctumHalo 32, SanctumGold 32, SanctumArc 24, SanctumPylon 4, SanctumCap 4, SanctumLight/FlagLight 3)")
 		check(badFlags == 0 and badSmooth == 0, "polish: every part is Anchored=true, CanCollide/CanTouch/CanQuery/CastShadow=false and Smooth-surfaced (no gameplay collision, raycast or shadow change)")
 		check(outOfSlab == 0 and courtOut == 0, "polish: every part sits on the arena slab (|x|<=73, |z|<=41) and the capture rings + lane circuits stay inside the court box |x|<=69, |z|<=37")
 		check(tooTall == 0 and maxTop <= 2.8, ("polish: nothing rises above the hero camera line (highest part top %.2f <= %.1f studs)"):format(maxTop, Polish.MAX_TOP))
@@ -231,13 +231,13 @@ do
 			if not nearRGB(p.Color, 0x2C, 0xD7, 0xE8) or p.Material ~= R.Enum.Material.Neon then cyanHex = false end
 		end
 		for _, p in ipairs(gold) do
-			if not nearRGB(p.Color, 0xF0, 0xC1, 0x4B) or p.Material ~= R.Enum.Material.Metal then goldHex = false end
+			if not nearRGB(p.Color, 0xE6, 0xB1, 0x3C) or p.Material ~= R.Enum.Material.Metal then goldHex = false end
 		end
 		check(
 			radial(cyan, 0, 0, Polish.CAPTURE.cyan, 0.05) == 0 and cyanHex
 				and radial(gold, 0, 0, Polish.CAPTURE.gold, 0.05) == 0 and goldHex
 				and radial(ticks, 0, 0, Polish.CAPTURE.tick, 0.05) == 0 and radial(gems, 0, 0, Polish.CAPTURE.rune, 0.05) == 0 and radial(stones, 0, 0, Polish.CAPTURE.rune, 0.05) == 0,
-			"polish: central capture rings are concentric at (0,0) — cyan Neon #2CD7E8 r11.25, warm Metal gold #F0C14B r12.15, 12 rune ticks r12.95, 4 glass gems + 8 marble stones r14.45"
+			"polish: central capture medallion is concentric at (0,0) — cream Marble discs + cyan Neon #2CD7E8 r11.25, royal Metal gold #E6B13C r12.15, 12 rune ticks r12.95, 4 glass gems + 8 marble stones r14.45"
 		)
 		local lanes, arrows, curbs, crystals = group("LaneCircuit"), group("LaneArrow"), group("LaneCurb"), group("LaneCrystal")
 		local laneBad, lanesByZ = 0, {}
@@ -251,7 +251,7 @@ do
 		end
 		check(
 			laneBad == 0 and lanesByZ[-14] == 2 and lanesByZ[0] == 2 and lanesByZ[14] == 2 and #crystals == 6 and #arrows == 24 and #curbs == 4,
-			"polish: 6 cyan lane circuits run from |x|=11.35 to 48.4 on the three hero lanes (z=-14,0,14) with 6 glass crystals, 24 inward chevron bars and 4 Slate curbs"
+			"polish: 6 cyan lane circuits run from |x|=11.35 to 48.4 on the three hero lanes (z=-14,0,14) with 6 glass crystals, 24 inward chevron bars and 4 gold ribbon rails flanking the centre lane"
 		)
 		local halos, sgold, arcs, pylons, caps = group("SanctumHalo"), group("SanctumGold"), group("SanctumArc"), group("SanctumPylon"), group("SanctumCap")
 		local haloBad, arcBad, pylonBad = 0, 0, 0
@@ -768,11 +768,16 @@ do
 	if not ok then check(false, "asset scan block errored: " .. tostring(err)) end
 end
 
---============================================================ 9) Warm cream court + GardenArena (2027-01-01)
+--============================================================ 9) Warm cream court + GardenArena v3 oval stadium (2027-01-01, v3)
 do
 	local GardenFactory = require("./src/GardenArena")
 	local Garden = GardenFactory(R)
 	local Siege = require("./src/Siege")
+	local OVAL = Garden.OVAL
+	local function ovalE(p) -- superellipse value at the part centre: 1.0 = exactly on the oval boundary
+		local pos = p.CFrame.Position
+		return (math.abs(pos.X) / OVAL.a) ^ OVAL.n + (math.abs(pos.Z) / OVAL.b) ^ OVAL.n
+	end
 	local ok, err = pcall(function()
 		-- 9a) GardenArena folder in the place: counts, flags, placement, shadows.
 		local garden = ws:FindFirstChild("GardenArena")
@@ -798,48 +803,130 @@ do
 				end
 			end
 		end
-		check(#parts == Garden.TOTAL and Garden.TOTAL == 732, ("garden: exactly %d GardenArena parts in the place"):format(Garden.TOTAL))
+		check(#parts == Garden.TOTAL and Garden.TOTAL == 1058, ("garden: exactly %d GardenArena parts in the place (v3 oval stadium)"):format(Garden.TOTAL))
 		local badName, named = 0, 0
 		for name, want in pairs(Garden.COUNTS) do
 			named += want
 			if (byName[name] or 0) ~= want then badName += 1 end
 		end
-		check(badName == 0 and named == Garden.TOTAL, "garden: per-name counts match the plan (122 rim wall, 4 lawns, 14 trees, 19 bushes, 16 grass clumps, 18 flowers, 8 boulders, 6 ponds, grandstand + 48 spectators, 36 terrain pedestals)")
+		for name in pairs(byName) do if not Garden.COUNTS[name] then badName += 1 end end
+		check(badName == 0 and named == Garden.TOTAL, "garden: per-name counts match the plan (oval parapet, promenade + gold/cyan inlays, terraces, arched sanctuary gates, 4-tier curved grandstand + aqueduct outlets, terrain pedestals)")
 		check(badFlags == 0 and badSmooth == 0, "garden: every part Anchored=true, CanCollide/CanTouch/CanQuery=false, Smooth-surfaced")
 		check(insideCourt == 0, "garden: zero garden parts touch the playable court box |x|<=69, |z|<=37")
 		check(tooTall == 0 and camSideTall == 0, ("garden: tallest part %.2f <= %.1f studs and nothing on the +Z camera side rises above %.1f studs"):format(maxTop, Garden.MAX_TOP, Garden.MAX_TOP_CAMERA_SIDE))
-		check(casters > 0 and casters <= Garden.MAX_SHADOW_CASTERS, ("garden: only trees/bushes/boulders cast shadows (%d <= %d mobile GPU budget)"):format(casters, Garden.MAX_SHADOW_CASTERS))
-		check(groups.RimWall == 1 and groups.Garden == 1 and groups.Grandstand == 1 and groups.TerrainBase == 1, "garden: 4 sub-folders RimWall / Garden / Grandstand / TerrainBase")
-		-- 9b) Rim wall: gold rail/post + teal glass panels on the court rims.
-		local glassGold, goldOk, panelGlass = 0, 0, 0
-		for _, p in ipairs(parts) do
-			if p.Name == "RimGlass" then
-				if nearRGB(p.Color, 0x2C, 0xD7, 0xE8) and p.Material == R.Enum.Material.Glass and math.abs(p.Transparency - 0.30) < 1e-3 then panelGlass += 1 end
-			elseif p.Name == "RimRail" or p.Name == "RimPost" then
-				if nearRGB(p.Color, 0xF0, 0xC1, 0x4B) and p.Material == R.Enum.Material.Metal then goldOk += 1 end
-			end
+		check(casters > 0 and casters <= Garden.MAX_SHADOW_CASTERS, ("garden: only trees/hedges/boulders cast shadows (%d <= %d mobile GPU budget)"):format(casters, Garden.MAX_SHADOW_CASTERS))
+		check(groups.OvalWall == 1 and groups.Concourse == 1 and groups.SkyGardens == 1 and groups.Gates == 1 and groups.Grandstand == 1 and groups.TerrainBase == 1, "garden: 6 sub-folders OvalWall / Concourse / SkyGardens / Gates / Grandstand / TerrainBase")
+		local function named(name)
+			local out = {}
+			for _, p in ipairs(parts) do if p.Name == name then out[#out + 1] = p end end
+			return out
 		end
-		check(#parts > 0 and panelGlass == 34 and goldOk == 46, "garden: rim wall — 34 translucent teal Glass panels #2CD7E8 + 46 gold Metal rails/posts #F0C14B")
-		-- 9c) Grandstand: NE island, 48 spectators, faces the court.
-		local seats, standParts = 0, 0
-		local sx0, sx1 = math.huge, -math.huge
-		for _, p in ipairs(parts) do
-			if p.Name == "Spectator" then seats += 1 end
-			if p.Parent and p.Parent.Name == "Grandstand" then
-				standParts += 1
-				local px, _, pz = p.CFrame.Position.X, p.CFrame.Position.Y, p.CFrame.Position.Z
-				if px < sx0 then sx0 = px end
-				if px > sx1 then sx1 = px end
-			end
+		-- 9b) Curved oval parapet: 32 wall sectors on the superellipse, teal Glass band, gold crest + posts.
+		local walls, glassOk, baseOk, crestOk, wallOnOval = named("WallBase"), 0, 0, 0, 0
+		for _, p in ipairs(walls) do
+			if p.Material == R.Enum.Material.Marble and nearRGB(p.Color, 0xF3, 0xE4, 0xC4) then baseOk += 1 end
+			local e = ovalE(p)
+			if e > 0.93 and e < 1.07 then wallOnOval += 1 end
 		end
-		check(seats == 48 and standParts >= 80 and sx0 > 60 and sx1 < 100, "garden: grandstand sits on the far north-east island (x 60..100, z < -40) with 48 colourful spectators")
-		-- 9d) Terrain pedestals cover all 36 planner rows (reeds 8, crystals 2, tree islands 8, crags 13, sky cities 5).
-		local collars, cragBush, skyKeel = 0, 0, 0
-		for _, p in ipairs(parts) do
-			if p.Name == "IslandCollar" then collars += 1 elseif p.Name == "CragBush" then cragBush += 1 elseif p.Name == "SkyKeel" then skyKeel += 1 end
+		for _, p in ipairs(named("WallGlass")) do
+			if p.Material == R.Enum.Material.Glass and nearRGB(p.Color, 0x2C, 0xD7, 0xE8) and math.abs(p.Transparency - 0.22) < 1e-3 then glassOk += 1 end
 		end
-		check(collars == 18 and cragBush == 26 and skyKeel == 15, "garden: every outer terrain placement is grounded — 18 island collars (8 reeds + 2 crystals + 8 tree islands), 13 crag root keels + bushes, 5 sky-city keels")
-		-- 9e) Warm cream court recolour in SiegeStage (still 347 parts) + cyan lanes / gold capture ring.
+		for _, p in ipairs(named("WallCrest")) do
+			if p.Material == R.Enum.Material.Metal and nearRGB(p.Color, 0xF0, 0xC1, 0x4B) then crestOk += 1 end
+		end
+		check(#walls == 32 and baseOk == 32 and wallOnOval == 32 and glassOk == 32 and crestOk == 32 and #named("WallPost") == 10 and #named("WallCap") == 10,
+			"garden: curved oval parapet — 32 WallBase sectors on the superellipse |x/110|^2.35+|z/66|^2.35=1, 32 teal Glass panels #2CD7E8 (0.22), 32 gold Metal crest rails, 10 gold posts + 10 glowing caps")
+		check(#named("StandPillar") == 6 and #named("StandCapital") == 6 and #named("StandFinial") == 6, "garden: stand back wall carries 6 marble pillars with gold capitals + glowing finials")
+		-- 9c) Promenade ring + concentric gold/cyan inlay bands + floating hull skirt.
+		local promOnRing = 0
+		for _, p in ipairs(named("Promenade")) do
+			local e = ovalE(p)
+			if e > 0.86 and e < 1.02 then promOnRing += 1 end
+		end
+		check(#named("Promenade") == 36 and promOnRing == 36 and #named("InlayGold") == 36 and #named("InlayCyan") == 36,
+			"garden: 36-sector travertine promenade ring on the oval with 36 gold + 36 cyan concentric inlay bands")
+		check(#named("SkirtFace") == 36 and #named("SkirtRock") == 44 and #named("SkirtKeel") == 8 and #named("Deck") == 8 and #named("GateDeck") == 2,
+			"garden: inner deck slabs close every gap to the court (8 Deck + 2 GateDeck) and a 3-band floating rock hull (36 SkirtFace + 44 SkirtRock + 8 SkirtKeel) carries the bowl")
+		-- 9d) Arched sanctuary gates at x = +-96: voussoir arch + gold rim, pillars, glowing core rings in team colours.
+		local ringBlue, ringAmber, ringRad = 0, 0, true
+		for _, p in ipairs(named("GateRing")) do
+			local pos = p.CFrame.Position
+			local r = math.sqrt((math.abs(pos.X) - 96) ^ 2 + (pos.Y - Garden.GATE.ringY) ^ 2 + pos.Z ^ 2)
+			if math.abs(r - Garden.GATE.ringR) > 0.06 then ringRad = false end
+			if pos.X < 0 and nearRGB(p.Color, 0x4E, 0xE6, 0xFF) then ringBlue += 1 end
+			if pos.X > 0 and nearRGB(p.Color, 0xFF, 0x9B, 0x63) then ringAmber += 1 end
+		end
+		local archMinZ, archMaxZ, archTop, archN = math.huge, -math.huge, -math.huge, 0
+		for _, p in ipairs(named("GateArch")) do
+			local x0, x1, y0, y1, z0, z1 = aabb(p)
+			if z0 < archMinZ then archMinZ = z0 end
+			if z1 > archMaxZ then archMaxZ = z1 end
+			if y1 > archTop then archTop = y1 end
+			archN += 1
+		end
+		check(archN == 18 and #named("GateTrim") == 18 and #named("GateKey") == 2 and #named("GateGem") == 2 and #named("GatePillar") == 8 and #named("GateCapital") == 4 and #named("GatePlinth") == 6
+			and archMinZ < -12.5 and archMaxZ > 12.5 and archTop > 9.5 and archTop < 10.8,
+			("garden: two monumental arched gates at x=+-96 — 18 voussoir blocks spanning z %.1f..%.1f (crown %.1f), 18 gold rim blocks, gold keystone + finial gem, 8 fluted pillars, 4 gold capitals, 6 stepped plinth tiers"):format(archMinZ, archMaxZ, archTop))
+		check(#named("GateRing") == 20 and ringBlue == 10 and ringAmber == 10 and ringRad and #named("GateCore") == 2, "garden: gate core rings — 10 blue #4EE6FF (west) + 10 amber #FF9B63 (east) Neon segments on the 2.7-stud ring at y 8.15 around the gate core gem")
+		-- 9e) Sweeping curved 4-tier amphitheater on the north arc + carved aqueduct waterfall outlets.
+		local tierNorth, tierTopMin, tierTopMax = 0, math.huge, -math.huge
+		for _, p in ipairs(named("StandTier")) do
+			local _, _, _, y1, z0, z1 = aabb(p)
+			if z1 < -40 then tierNorth += 1 end
+			if y1 < tierTopMin then tierTopMin = y1 end
+			if y1 > tierTopMax then tierTopMax = y1 end
+		end
+		local onArc, seatNorth = 0, 0
+		for _, p in ipairs(named("Spectator")) do
+			local _, _, _, _, z0, z1 = aabb(p)
+			if z1 < -40 then seatNorth += 1 end
+		end
+		for _, p in ipairs(named("PodiumTile")) do
+			local e = ovalE(p)
+			if e > 0.70 and e < 1.05 then onArc += 1 end
+		end
+		check(#named("StandTier") == 40 and tierNorth == 40 and #named("StandRail") == 40 and #named("Spectator") == 30 and seatNorth == 30 and #named("PodiumTile") == 10 and #named("PodiumLawn") == 10,
+			("garden: sweeping curved 4-tier marble amphitheater on the north arc (220..320 deg) — 40 StandTier blocks (tops %.2f..%.2f), 40 gold nosing rails, 30 colourful spectators, 10 podium tiles + 10 podium lawns"):format(tierTopMin, tierTopMax))
+		local outl, basin, alcove, banner = {}, 0, 0, 0
+		for _, p in ipairs(named("AqJamb")) do
+			local pos = p.CFrame.Position
+			local bx = pos.X < -23 and -46 or (pos.X > 23 and 46 or 0)
+			outl[bx] = true
+		end
+		local nOutl = 0
+		for _ in pairs(outl) do nOutl += 1 end
+		for _, p in ipairs(named("AqWater")) do
+			local pos = p.CFrame.Position
+			if nearRGB(p.Color, 0x6F, 0xD8, 0xFF) and pos.Y > 0.9 and pos.Y < 1.3 and pos.Z < -40 and pos.Z > -43.5 then basin += 1 end
+		end
+		for _, p in ipairs(named("AqAlcove")) do
+			if nearRGB(p.Color, 0x2C, 0xD7, 0xE8) and p.Material == R.Enum.Material.Glass then alcove += 1 end
+		end
+		local banCols = {}
+		for _, p in ipairs(named("Banner")) do banCols[p.Color.R .. "_" .. p.Color.G .. "_" .. p.Color.B] = true end
+		local nBan = 0
+		for _ in pairs(banCols) do nBan += 1 end
+		check(#named("AqJamb") == 6 and nOutl == 3 and #named("AqLip") == 3 and #named("AqArch") == 12 and basin == 3 and #named("AqueductWall") == 1 and #named("AqueductCoping") == 1 and alcove == 4 and #named("Banner") == 5 and nBan == 3 and #named("BannerPole") == 5,
+			"garden: carved north aqueduct front wall — 3 arched waterfall outlets at x = -46/0/46 (6 jambs, 3 spout lips, 12 arch voussoirs, 3 mist-line basins), 4 teal Glass alcoves, 5 awning banners in blue/amber/gold")
+		-- 9f) Sky-garden terraces: grass rings + curbs, wing beds, fluffy multi-puff trees, hedges, flowers, lanterns.
+		local canopies, canopyParts = 0, 0
+		for _, p in ipairs(named("TreeCanopy")) do canopyParts += 1 end
+		check(#named("TerraceA") == 18 and #named("TerraceB") == 12 and #named("TerraceCurb") == 30 and #named("WingBed") == 2 and #named("WingBedTop") == 2 and #named("WingCurb") == 2 and #named("SouthBed") == 1 and #named("CornerBed") == 4,
+			"garden: tiered sky-garden terraces — 18 TerraceA + 12 TerraceB grass rings with 30 moss-stone curbs, 2 wing beds + 2 inner beds + 2 curbs, south bed and 4 corner beds")
+		check(#named("TreeTrunk") == 24 and canopyParts == 56 and #named("TreeTrunk") == 8 * 3, "garden: 8 fluffy multi-cluster trees — 3 tapered trunk segments + 7 overlapping canopy puffs each (24 trunks, 56 canopy puffs)")
+		check(#named("Hedge") >= 80 and #named("Hedge") % 2 == 0 and #named("FlowerLeaf") == #named("FlowerPetal") and #named("GrassTuft") > 0 and #named("LanternPost") == 4 and #named("LanternLight") == 4 and #named("LanternCap") == 4 and #named("Boulder") % 2 == 0,
+			"garden: hedge banks, pastel flower clusters (leaf+blossom pairs), grass tufts, 4 stone lantern posts with glowing heads, boulders")
+		-- 9g) Terrain pedestals: 8 tree islands + 2 outer reed islands grounded, 5 sky-city keels. Crags + 2 inner reeds sit inside the bowl;
+		-- the 2 crystals and 6 inner reeds now stand inside the stadium (sanctuary deck / wing beds).
+		local collars, skyKeel, soil, rockTip = #named("IslandCollar"), #named("SkyKeel"), #named("IslandSoil"), #named("IslandRockTip")
+		local outsideCollars = 0
+		for _, p in ipairs(named("IslandCollar")) do
+			local pos = p.CFrame.Position
+			if (math.abs(pos.X) / 110) ^ 2.35 + (math.abs(pos.Z) / 66) ^ 2.35 > 1.0 then outsideCollars += 1 end
+		end
+		check(collars == 8 and soil == 8 and #named("IslandRock") == 16 and rockTip == 8 and skyKeel == 15 and #named("CragKeel") == 0 and #named("CragBush") == 0 and #named("SkyKeel") == 15 and outsideCollars == 8,
+			"garden: every visible outer terrain placement is grounded — 8 tree-island pedestals (collar+soil+2 rock+tip) outside the oval, 5 sky-city keels (15); the 2 inner tree islands and all crags sit behind the stand wall / under the bowl deck")
+		-- 9h) Warm cream court recolour in SiegeStage (still 347 parts) + cyan lanes / gold capture ring.
 		local stage = ws:FindFirstChild("SiegeStage")
 		local cream, warmRim, cyanLanes, warmInlay = 0, 0, 0, 0
 		if stage then
@@ -856,26 +943,24 @@ do
 			end
 		end
 		check(#ws.SiegeStage:GetDescendants() == 347 and cream == 91 and warmRim == 4 and cyanLanes == 4 and warmInlay == 22, "court: SiegeStage keeps 347 parts — 91 warm cream Tessera #D8BE9A/#C9AC84, 4 warm stone rims, 4 cyan rim conductors #2CD7E8, 22 warm gold inlays")
-		local laneCyan, goldRing = 0, 0
-		for _, p in ipairs(parts) do
-			-- (garden parts carry no lane names; ArenaPolish is checked below)
-		end
+		local laneCyan, goldRing, medallion = 0, 0, 0
 		local polish = ws:FindFirstChild("ArenaPolish")
 		if polish then
 			for _, p in ipairs(polish:GetDescendants()) do
 				if p:IsA("BasePart") and (p.Name == "LaneCircuit" or p.Name == "LaneArrow") and nearRGB(p.Color, 0x2C, 0xD7, 0xE8) and p.Material == R.Enum.Material.Neon then laneCyan += 1 end
-				if p:IsA("BasePart") and p.Name == "CaptureGold" and nearRGB(p.Color, 0xF0, 0xC1, 0x4B) then goldRing += 1 end
+				if p:IsA("BasePart") and p.Name == "CaptureGold" and nearRGB(p.Color, 0xE6, 0xB1, 0x3C) then goldRing += 1 end
+				if p:IsA("BasePart") and (p.Name == "MedallionStone" or p.Name == "MedallionInner" or p.Name == "MedallionCore") then medallion += 1 end
 			end
 		end
-		check(laneCyan == 30 and goldRing == 24, "court: ArenaPolish lane circuits/chevrons glow cyan #2CD7E8 (30 Neon) and the capture ring is warm gold #F0C14B (24 Metal arcs)")
-		-- 9f) Hero visual scale balance (Siege.roles scale × 0.95 idle): RUBIT 8.5-9.0, BASTION 10.2-10.8, LUMI ~8.5.
+		check(laneCyan == 30 and goldRing == 24 and medallion == 3, "court: ArenaPolish lane circuits/chevrons glow cyan #2CD7E8 (30 Neon), the capture ring is royal gold #E6B13C (24 Metal arcs) around the 3-disc cream medallion")
+		-- 9i) Hero visual scale balance (Siege.roles scale × 0.95 idle): RUBIT 8.5-9.0, BASTION 10.2-10.8, LUMI ~8.5.
 		local rubitH = 6.35 * Siege.roles.RUBIT.scale * 0.95
 		local bastionH = 10 * Siege.roles.BASTION.scale * 0.95
 		local lumiH = 10 * Siege.roles.LUMI.scale * 0.95
 		check(Siege.roles.RUBIT.scale == 1.45 and Siege.roles.BASTION.scale == 1.10 and Siege.roles.LUMI.scale == 0.90
 			and rubitH >= 8.5 and rubitH <= 9.0 and bastionH >= 10.2 and bastionH <= 10.8 and lumiH >= 8.2 and lumiH <= 8.8,
 			("hero scale: RUBIT ×1.45 (%.2f studs), BASTION ×1.10 (%.2f), LUMI ×0.90 (%.2f) — no 2x disparity"):format(rubitH, bastionH, lumiH))
-		-- 9g) Warm sky2 sunset preset (higher sun, peach ambient/outdoor, atmosphere tint).
+		-- 9j) Warm sky2 sunset preset (higher sun, peach ambient/outdoor, atmosphere tint).
 		local s2 = LP.presets.sky2
 		check(s2.clockTime == 17.0 and s2.brightness == 2.42 and s2.ambient[1] > s2.ambient[2] and s2.ambient[2] > s2.ambient[3]
 			and s2.outdoorAmbient[1] > s2.outdoorAmbient[3] + 60 and s2.atmosphere.color[1] == 255 and s2.atmosphere.color[2] <= 210,

@@ -2,8 +2,10 @@
 -- Nothing here collides, touches, blocks queries/raycasts or casts a shadow, and nothing is placed in
 -- Workspace.SiegeStage: the original 347 court parts, flag/core coordinates and rules stay untouched.
 --
--- 1) Capture rings around the centre flag (0, 0): cyan #2CD7E8 energy ring, warm gold #F0C14B trim
---    ring, 12 radial rune ticks, 4 cyan glass compass gems and 8 marble rune stones.
+-- 1) Central capture medallion around the centre flag (0, 0): warm cream inner stone discs, luminous
+--    cyan #2CD7E8 energy ring, royal gold #E6B13C bevel ring, 12 radial rune ticks, 4 cyan glass compass
+--    gems and 8 marble rune stones.
+-- 2b) Two gold #D9A23C ribbon rails flank the centre lane up to the base sanctum.
 -- 2) Glowing cyan lane circuits from both bases toward the flag zone along the three hero spawn lanes
 --    (z = -14, 0, 14), with glass lane crystals and chevrons pointing at the flag.
 -- 3) Base core sanctums at x = ±61: team-colour halo ring (r9.9), gold outer ring (r11.0), elevated gold
@@ -14,6 +16,11 @@
 local ArenaPolish = {}
 
 ArenaPolish.GOLD = "F0C14B"
+ArenaPolish.ROYAL_GOLD = "E6B13C"
+ArenaPolish.GOLD_RAIL = "D9A23C"
+ArenaPolish.MEDALLION = "F6E8C8"
+ArenaPolish.MEDALLION_INNER = "ECD6A8"
+ArenaPolish.MEDALLION_CORE = "33465A"
 ArenaPolish.CYAN = "2CD7E8"
 ArenaPolish.BLUE = "4EE6FF"
 ArenaPolish.AMBER = "FF9B63"
@@ -35,14 +42,15 @@ ArenaPolish.CURB_END = 47.5
 ArenaPolish.SANCTUM = { halo = 9.9, gold = 11.0, arc = 6.6, arcY = 1.0, pylonX = 11.0, pylonZ = 6.2, pylonY = 2.2, capY = 2.35 }
 ArenaPolish.LIGHT = { flagRange = 14, flagBrightness = 0.9, coreRange = 15, coreBrightness = 1.05 }
 
--- Expected part counts per name (sum = 215).
+-- Expected part counts per name (sum = 218).
 ArenaPolish.COUNTS = {
+	MedallionStone = 1, MedallionInner = 1, MedallionCore = 1,
 	CaptureCyan = 28, CaptureGold = 24, RuneTick = 12, CompassGem = 4, RuneStone = 8,
 	LaneCircuit = 6, LaneCrystal = 6, LaneArrow = 24, LaneCurb = 4,
 	SanctumHalo = 32, SanctumGold = 32, SanctumArc = 24, SanctumPylon = 4, SanctumCap = 4, SanctumLight = 2,
 	FlagLight = 1,
 }
-ArenaPolish.TOTAL = 215
+ArenaPolish.TOTAL = 218
 
 return function(R)
 	local V, C, I, E, K = R.Vector3, R.CFrame, R.Instance, R.Enum, R.Color3
@@ -95,18 +103,28 @@ return function(R)
 
 		local NEON, METAL, GLASS, MARBLE, SLATE = E.Material.Neon, E.Material.Metal, E.Material.Glass, E.Material.Marble, E.Material.Slate
 
-		-- 1) Central capture rings around the flag (0,0). Tiles end at y = 0, the UniteVfx hero range ring
-		-- sits at y = 0.14, so everything here stays between y = 0.005 and y = 0.11.
-		arcRing("CaptureCyan", P.CYAN, 0, 0.05, 0, P.CAPTURE.cyan, 28, 0.34, 0.06, true)
-		arcRing("CaptureGold", P.GOLD, 0, 0.065, 0, P.CAPTURE.gold, 24, 0.28, 0.09, false, METAL, 0.12)
+		-- Horizontal cylinder disc (axis Y) with its top face at `top`.
+		local function discPiece(name, hex, cx, top, cz, radius, height, mat, transparency, reflectance)
+			return piece(name, hex, v(height, radius * 2, radius * 2), c(cx, top - height / 2, cz) * rot(0, 0, 90), "Cylinder", false, mat, transparency, reflectance)
+		end
+
+		-- 1) Central capture medallion around the flag (0,0): warm cream inner stone, royal gold bevel
+		-- ring, luminous cyan rune segments, gold ticks, glass compass gems and marble rune stones.
+		-- Tiles end at y = 0 and the UniteVfx hero range ring sits at y = 0.14, so every part here stays
+		-- below y = 0.125: the flag pillar / range ring / heroes are never buried.
+		discPiece("MedallionStone", P.MEDALLION, 0, 0.086, 0, 10.9, 0.056, MARBLE, nil, 0.10)
+		discPiece("MedallionInner", P.MEDALLION_INNER, 0, 0.104, 0, 6.4, 0.048, MARBLE, nil, 0.10)
+		discPiece("MedallionCore", P.MEDALLION_CORE, 0, 0.112, 0, 2.4, 0.040, SLATE, nil, 0.05)
+		arcRing("CaptureCyan", P.CYAN, 0, 0.072, 0, P.CAPTURE.cyan, 28, 0.34, 0.06, true)
+		arcRing("CaptureGold", P.ROYAL_GOLD, 0, 0.062, 0, P.CAPTURE.gold, 24, 0.46, 0.12, false, METAL, 0.16)
 		for k = 0, 11 do
-			piece("RuneTick", P.GOLD, v(0.24, 0.08, 1.25), c(0, 0.055, 0) * rot(0, k * 30, 0) * c(0, 0, P.CAPTURE.tick), nil, true)
+			piece("RuneTick", P.GOLD, v(0.24, 0.07, 1.25), c(0, 0.070, 0) * rot(0, k * 30, 0) * c(0, 0, P.CAPTURE.tick), nil, true)
 		end
 		for k = 0, 3 do
-			piece("CompassGem", P.CYAN, v(1.0, 0.1, 1.0), c(0, 0.06, 0) * rot(0, k * 90 + 45, 0) * c(0, 0, P.CAPTURE.rune), nil, false, GLASS, 0.15)
+			piece("CompassGem", P.CYAN, v(1.0, 0.08, 1.0), c(0, 0.078, 0) * rot(0, k * 90 + 45, 0) * c(0, 0, P.CAPTURE.rune), nil, false, GLASS, 0.15)
 		end
 		for _, deg in ipairs({ 30, 60, 120, 150, 210, 240, 300, 330 }) do
-			piece("RuneStone", P.MARBLE, v(0.85, 0.16, 0.85), c(0, 0.09, 0) * rot(0, deg + 45, 0) * c(0, 0, P.CAPTURE.rune), nil, false, MARBLE, nil, 0.05)
+			piece("RuneStone", P.MARBLE, v(0.85, 0.10, 0.85), c(0, 0.068, 0) * rot(0, deg + 45, 0) * c(0, 0, P.CAPTURE.rune), nil, false, MARBLE, nil, 0.05)
 		end
 
 		-- 2) Glowing cyan lane circuits: three lanes per side matching the hero spawn rows (z = -14, 0, 14).
@@ -123,11 +141,13 @@ return function(R)
 				end
 			end
 		end
+		-- Gold ribbon rails flanking the centre lane (z = 0) from the medallion edge to the base sanctum,
+		-- so the lane reads as one continuous ribbon leading cleanly to each sanctuary arch.
 		for _, sign in ipairs({ -1, 1 }) do
 			local clen = P.CURB_END - P.CURB_START
 			local cmid = (P.CURB_START + P.CURB_END) / 2
 			for _, dz in ipairs({ -P.CURB_Z, P.CURB_Z }) do
-				piece("LaneCurb", P.SLATE, v(clen, 0.05, 0.14), c(sign * cmid, 0.026, dz), nil, false, SLATE)
+				piece("LaneCurb", P.GOLD_RAIL, v(clen, 0.05, 0.16), c(sign * cmid, 0.026, dz), nil, false, METAL, nil, 0.14)
 			end
 		end
 

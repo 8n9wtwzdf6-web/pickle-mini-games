@@ -307,12 +307,12 @@ do
 		local pos=pillar and pillar.CFrame.Position
 		check(root~=nil and root.Parent~=nil and pillar~=nil and core~=nil and base~=nil and #top==12 and #bottom==12
 			and tostring(pillar.Shape)==tostring(R.Enum.PartType.Cylinder) and tostring(pillar.Material)==tostring(R.Enum.Material.Neon)
-			and near(pillar.Color,R.Color3.fromHex("FFB830")) and math.abs(pillar.Transparency-0.62)<0.04
-			and near(core.Color,R.Color3.fromHex("FFD45E")) and math.abs(core.Transparency-0.68)<0.01
-			and near(top[1].Color,R.Color3.fromHex("E8C15A")) and math.abs(top[1].Transparency-0.18)<0.01 and math.abs(bottom[1].Transparency-0.18)<0.01
-			and math.abs(base.Transparency-0.46)<0.01
-			and math.abs(pillar.Size.X-7.2)<1e-4 and math.abs(pillar.Size.Z-4.6)<1e-4 and math.abs(pos.X)<1e-6 and math.abs(pos.Z)<1e-6 and math.abs(pos.Y-4.1)<1e-4,
-			"vfx: FlagPillar at centre (0,0) — warm amber-gold Neon cylinder #FFB830 (H 7.2, d 4.6, ~0.62) + #FFD45E core 0.68 + base 0.46 + 12-segment gold top/bottom rings 0.18 (no white blowout)")
+			and near(pillar.Color,R.Color3.fromHex("FFB830")) and math.abs(pillar.Transparency-0.70)<0.04
+			and near(core.Color,R.Color3.fromHex("FFD45E")) and math.abs(core.Transparency-0.80)<0.01
+			and near(top[1].Color,R.Color3.fromHex("E8C15A")) and math.abs(top[1].Transparency-0.30)<0.01 and math.abs(bottom[1].Transparency-0.30)<0.01
+			and math.abs(base.Transparency-0.58)<0.01
+			and math.abs(pillar.Size.X-7.6)<1e-4 and math.abs(pillar.Size.Z-3.5)<1e-4 and math.abs(pillar.Size.Y-3.5)<1e-4 and math.abs(core.Size.Y-1.3)<1e-4 and math.abs(pos.X)<1e-6 and math.abs(pos.Z)<1e-6 and math.abs(pos.Y-4.3)<1e-4,
+			"vfx: FlagPillar at centre (0,0) — slim warm amber-gold Neon beam #FFB830 (H 7.6, d 3.5, ~0.70) + #FFD45E core d 1.3 at 0.80 + base 0.58 + 12-segment gold top/bottom rings 0.30 (elegant translucent beam, no white blowout)")
 		local bad=0
 		for _,p in ipairs(list) do
 			if p.ClassName=="Part" and not (p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false and p.CastShadow==false) then bad+=1 end

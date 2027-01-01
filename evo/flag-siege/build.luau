@@ -187,9 +187,11 @@ for _,p in ipairs(garden:GetDescendants()) do
 		assert(p.TopSurface==R.Enum.SurfaceType.Smooth and p.BottomSurface==R.Enum.SurfaceType.Smooth,"garden smooth "..p.Name)
 	end
 end
+for _,g in ipairs(Garden.GROUPS) do local gf=garden:FindFirstChild(g) assert(gf and gf:IsA("Folder"),"garden group "..g) end
 assert(gardenParts==gardenCount and gardenCount==Garden.TOTAL,"garden count "..gardenParts)
 assert(gardenCast<=Garden.MAX_SHADOW_CASTERS,"garden shadow casters "..gardenCast)
 for name,want in pairs(Garden.COUNTS) do assert((gardenByName[name] or 0)==want,"garden count "..name.." "..tostring(gardenByName[name])) end
+for name in pairs(gardenByName) do assert(Garden.COUNTS[name],"garden unknown name "..name) end
 -- Court colourway: warm sunlit cream/sand floor tiles (no cold blue checkerboard left in SiegeStage).
 local tesseraOk,rimOk=0,0
 for _,p in ipairs(ws.SiegeStage:GetChildren()) do

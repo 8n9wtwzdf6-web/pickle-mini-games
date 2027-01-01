@@ -22,16 +22,17 @@ return function(R)
 	Vfx.AMBER = "FFA63D"
 	Vfx.CYAN = "52E8FF"
 	Vfx.TEAM = { [-1] = "4EE6FF", [0] = "FFC44A", [1] = "FF8A62" }
-	Vfx.NEUTRAL_TRANSPARENCY = 0.62
+	Vfx.NEUTRAL_TRANSPARENCY = 0.70
 	Vfx.REACH = { RUBIT = 11.5, BASTION = 10.5, LUMI = 14 }
 	Vfx.RING_SEGMENTS = 28
-	Vfx.PILLAR_HEIGHT = 7.2
-	Vfx.PILLAR_RADIUS = 2.3
-	-- Balanced layer opacities: outer body keeps NEUTRAL_TRANSPARENCY, the inner core is softer than
-	-- before (0.68 vs 0.48), the top/bottom rings translucent (0.18 vs 0.05) and the base disc lighter.
-	Vfx.PILLAR_CORE_TRANSPARENCY = 0.68
-	Vfx.PILLAR_RING_TRANSPARENCY = 0.18
-	Vfx.PILLAR_BASE_TRANSPARENCY = 0.46
+	Vfx.PILLAR_HEIGHT = 7.6
+	Vfx.PILLAR_RADIUS = 1.75
+	-- v3 "elegant beam" tuning: slimmer diameter (3.5 studs), taller (7.6), softer layered opacities
+	-- (body 0.70, inner core 0.80, rings 0.30, base disc 0.58) so the golden light reads as a
+	-- translucent beam instead of a thick solid stick or a blown-out white bar.
+	Vfx.PILLAR_CORE_TRANSPARENCY = 0.80
+	Vfx.PILLAR_RING_TRANSPARENCY = 0.30
+	Vfx.PILLAR_BASE_TRANSPARENCY = 0.58
 	Vfx.RING_Y = 0.14
 	Vfx.ARROW_DISTANCES = { 2.2, 3.6, 5.0 }
 	-- Graphics polish (2026-01-01): floating halo ring + rising gold motes on the flag pillar and a small
@@ -88,9 +89,9 @@ return function(R)
 		local H, RAD = Vfx.PILLAR_HEIGHT, Vfx.PILLAR_RADIUS
 		local base = disc(pillarFolder, "FlagPillarBase", Vfx.GOLD_TRIM, 0.2, 3.2, 0.3, Vfx.PILLAR_BASE_TRANSPARENCY)
 		local core = part(pillarFolder, "FlagPillar", Vfx.GOLD, v(H, RAD * 2, RAD * 2), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.NEUTRAL_TRANSPARENCY)
-		local inner = part(pillarFolder, "FlagPillarCore", Vfx.GOLD_CORE, v(H - 0.2, 2.0, 2.0), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.PILLAR_CORE_TRANSPARENCY)
-		local top = ringSegments(pillarFolder, "FlagPillarTop", Vfx.GOLD_TRIM, 0.5 + H, RAD + 0.05, 12, 0.42, 0.34, Vfx.PILLAR_RING_TRANSPARENCY)
-		local bottom = ringSegments(pillarFolder, "FlagPillarBottom", Vfx.GOLD_TRIM, 0.42, RAD + 0.05, 12, 0.42, 0.34, Vfx.PILLAR_RING_TRANSPARENCY)
+		local inner = part(pillarFolder, "FlagPillarCore", Vfx.GOLD_CORE, v(H - 0.4, 1.30, 1.30), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.PILLAR_CORE_TRANSPARENCY)
+		local top = ringSegments(pillarFolder, "FlagPillarTop", Vfx.GOLD_TRIM, 0.5 + H, RAD + 0.10, 12, 0.40, 0.30, Vfx.PILLAR_RING_TRANSPARENCY)
+		local bottom = ringSegments(pillarFolder, "FlagPillarBottom", Vfx.GOLD_TRIM, 0.42, RAD + 0.10, 12, 0.40, 0.30, Vfx.PILLAR_RING_TRANSPARENCY)
 		-- Floating gold halo ring around the pillar; brightens with the flag state and hides with the folder.
 		local halo = ringSegments(pillarFolder, "PillarHalo", Vfx.GOLD_TRIM, Vfx.HALO_Y, Vfx.HALO_RADIUS, 12, 0.34, 0.12, Vfx.HALO_TRANSPARENCY.neutral)
 		-- Rising gold motes: ParticleEmitter parented to the pillar base disc (local +X = world up after the

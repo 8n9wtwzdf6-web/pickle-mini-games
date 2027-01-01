@@ -389,8 +389,8 @@ do
 		local part=Cast.install(state,"BASTION",m)
 		check(part~=nil and part.Parent==m and part.Name=="Blender_BASTION" and piece.dead==true and aura.dead==nil and pivot.dead==nil,
 			"cast: install clones the Blender mesh into the actor model and strips basic pieces (keeps PrimaryPart and ShadowAura)")
-		check(part and part.Anchored==true and part.CastShadow==false and part.CanCollide==false and part.CanTouch==false and part.CanQuery==false,
-			"cast: installed hero MeshPart is Anchored with CanCollide/CanTouch/CanQuery/CastShadow false")
+		check(part and part.Anchored==true and part.CastShadow==true and part.CanCollide==false and part.CanTouch==false and part.CanQuery==false,
+			"cast: installed hero MeshPart is Anchored with CanCollide/CanTouch/CanQuery false and CastShadow=true (hero shadow fix)")
 		local expected=(R.CFrame.new(3,1,2)*state.BASTION.offset).Position
 		check(part and (part.CFrame.Position-expected).Magnitude<1e-3 and math.abs(part.CFrame.Position.Y-(1+5))<1e-3,
 			"cast: hero mesh stands on the pivot (centre +5 studs above the model origin)")
@@ -697,8 +697,8 @@ do
 		end
 		check(models==3 and bPart~=nil and lPart~=nil,
 			"client: BASTION and LUMI actors receive their Blender MeshParts (Blender_BASTION / Blender_LUMI)")
-		check(piecesOf(bPart and bPart.Parent)==0 and piecesOf(lPart and lPart.Parent)==0 and bPart and lPart and bPart.CastShadow==false and lPart.CastShadow==false,
-			"client: the basic A.actor pieces of BASTION/LUMI are stripped and the Blender parts have CastShadow=false")
+		check(piecesOf(bPart and bPart.Parent)==0 and piecesOf(lPart and lPart.Parent)==0 and bPart and lPart and bPart.CastShadow==true and lPart.CastShadow==true,
+			"client: the basic A.actor pieces of BASTION/LUMI are stripped and the Blender hero parts have CastShadow=true (terrain stays false)")
 		-- fallback client: nil EditableMesh budget keeps basic models
 		local warnsF={}
 		local assetF=factory.makeAsset({budgetNil=true})

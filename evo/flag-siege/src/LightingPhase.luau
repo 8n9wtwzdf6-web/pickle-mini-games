@@ -7,6 +7,9 @@ LightingPhase.DURATION = 360
 -- Unite-style bright clear daytime tone (official art reference, 2026-12-31): sky1 is a brighter, bluer
 -- noon sky; sky2..sky4 keep the Solaris sunset/dusk/night progression but are lifted a little so the
 -- court, heroes and HUD stay readable in the last minutes of a match.
+-- Warm cream court pass (2027-01-01): sky2 is a golden-hour peach sunset — the sun stays higher
+-- (17.0h, ~19 deg) and Ambient/OutdoorAmbient/Atmosphere are pushed warm so the sand-stone court glows
+-- peach-gold instead of turning dull slate-blue.
 -- Graphics polish (2026-01-01): each phase also grades the built-in Atmosphere, Clouds and SunRaysEffect
 -- plus Lighting.EnvironmentDiffuseScale/EnvironmentSpecularScale so sky, haze, cloud tint and rays all
 -- move together. Every value is a plain number/colour — no uploaded asset IDs.
@@ -19,11 +22,11 @@ LightingPhase.presets = {
 		envDiffuse = 0.55, envSpecular = 0.55,
 	},
 	sky2 = {
-		clockTime = 17.55, ambient = { 182, 138, 156 }, outdoorAmbient = { 229, 176, 162 }, brightness = 2.38,
-		atmosphere = { density = 0.30, offset = 0.10, haze = 1.55, glare = 0.22, color = { 255, 214, 182 }, decay = { 204, 132, 118 } },
-		clouds = { cover = 0.55, density = 0.40, color = { 255, 226, 208 } },
-		sunRays = { intensity = 0.10, spread = 1.0 },
-		envDiffuse = 0.50, envSpecular = 0.62,
+		clockTime = 17.0, ambient = { 200, 148, 134 }, outdoorAmbient = { 246, 184, 142 }, brightness = 2.42,
+		atmosphere = { density = 0.30, offset = 0.10, haze = 1.55, glare = 0.22, color = { 255, 204, 154 }, decay = { 214, 122, 88 } },
+		clouds = { cover = 0.55, density = 0.40, color = { 255, 220, 190 } },
+		sunRays = { intensity = 0.11, spread = 1.0 },
+		envDiffuse = 0.52, envSpecular = 0.62,
 	},
 	sky3 = {
 		clockTime = 18.56, ambient = { 99, 94, 148 }, outdoorAmbient = { 137, 150, 202 }, brightness = 1.74,

@@ -56,60 +56,65 @@ local stage=make(w,"Folder","SiegeStage")
 local function slab(n,hex,x,z,length,width,top,depth,fx)
 	return A.part(stage,n,hex,V(length,depth,width),C(x,top-depth/2,z),nil,fx)
 end
-slab("Floating foundation","142944",0,0,148,84,-.56,3.4)
-slab("Outer stone","28516A",0,0,146,82,-.31,.45)
-slab("Walkable court edge","57758A",0,0,141.3,77.6,-.08,.25)
+slab("Floating foundation","7A5C43",0,0,148,84,-.56,3.4)
+slab("Outer stone","C2A47B",0,0,146,82,-.31,.45)
+slab("Walkable court edge","B08A5F",0,0,141.3,77.6,-.08,.25)
 for x=-6,6 do
 	for z=-3,3 do
-		slab("Tessera",(x+z)%2==0 and "274A61" or "2D546A",x*10.6,z*10.5,10.42,10.33,0,.19)
+		slab("Tessera",(x+z)%2==0 and "D8BE9A" or "C9AC84",x*10.6,z*10.5,10.42,10.33,0,.19)
 	end
 end
 for _,sign in ipairs({-1,1}) do
 	local color=sign==-1 and "41DDF5" or "FF9B63"
-	slab("Side rim","142B44",0,sign*39.2,144,3.4,.65,.8)
-	slab("Rim conductor","6CC3C5",0,sign*37.9,140,.28,.24,.21,true)
-	slab("End rim","142B44",sign*71.4,0,3.5,78,.65,.8)
-	slab("Rim conductor",color,sign*69.7,0,.29,72,.24,.21,true)
+	slab("Side rim","C7A160",0,sign*39.2,144,3.4,.65,.8)
+	slab("Rim conductor","2CD7E8",0,sign*37.9,140,.28,.24,.21,true)
+	slab("End rim","C7A160",sign*71.4,0,3.5,78,.65,.8)
+	slab("Rim conductor","2CD7E8",sign*69.7,0,.29,72,.24,.21,true)
 	for i=-5,5 do
 		local x=i*12
-		slab("Side inlay",i==0 and "F6CB7E" or "426D84",x,sign*24,5.8,.42,.07,.08,true)
+		slab("Side inlay",i==0 and "F0C14B" or "E3C27E",x,sign*24,5.8,.42,.07,.08,true)
 	end
 	for i=-3,3 do
 		local n=i*10
 		if i~=0 then
-			A.part(stage,"Edge lantern","315470",V(1.4,1.42,1.4),C(sign*70.6,1.42,n),"Ball")
+			A.part(stage,"Edge lantern","B98B4A",V(1.4,1.42,1.4),C(sign*70.6,1.42,n),"Ball")
 			A.part(stage,"Edge ember",color,V(.68,.68,.68),C(sign*70.6,2.04,n),"Ball",true)
 		end
 	end
 	local x=S.rules.coreX*sign
-	A.disc(stage,"Base pad","18334A",x,.017,0,10.8,.055)
+	A.disc(stage,"Base pad","CDB18A",x,.017,0,10.8,.055)
 	A.ring(stage,color,x,.07,0,9.2,28,.32)
-	A.disc(stage,"Core plinth","314D63",x,.58,0,3.8,1.11)
+	A.disc(stage,"Core plinth","E2CFB0",x,.58,0,3.8,1.11)
 	A.ring(stage,color,x,1.14,0,3.0,16,.42)
 	for i=0,5 do
 		local a=i*math.pi/3
-		A.part(stage,"Core cradle",sign==-1 and "447F92" or "91644A",V(.85,2.5,.91),
+		A.part(stage,"Core cradle",sign==-1 and "4FA9BC" or "C08455",V(.85,2.5,.91),
 			C(x+math.cos(a)*2.7,1.62,math.sin(a)*2.7)*R.CFrame.Angles(0,a,0))
 	end
 	A.part(stage,"Core heart",color,V(2.9,3.2,2.9),C(x,2.56,0)*R.CFrame.Angles(.74,.6,.74),nil,true)
 	local shield=A.part(stage,sign==-1 and "ShieldBlue" or "ShieldAmber",color,V(11.9,8.6,11.9),C(x,3.1,0),"Ball")
 	shield.Material=R.Enum.Material.Glass;shield.Transparency=.74;shield.CastShadow=false
 end
-A.disc(stage,"Flag inlay","304F63",0,.025,0,9.6,.09)
-A.ring(stage,"EFD295",0,.084,0,S.rules.flagR,36,.28)
-A.ring(stage,"527F8E",0,.067,0,10.4,36,.24)
+A.disc(stage,"Flag inlay","D6BC95",0,.025,0,9.6,.09)
+A.ring(stage,"F0C14B",0,.084,0,S.rules.flagR,36,.28)
+A.ring(stage,"2CD7E8",0,.067,0,10.4,36,.24)
 local beacon=make(stage,"Folder","Beacon")
-A.part(beacon,"Mast","B3D5DA",V(.39,4.7,.39),C(0,2.45,0))
-A.part(beacon,"Stand cap","FFF2B6",V(.89,.89,.89),C(0,4.74,0),"Ball",true)
-A.part(beacon,"Standard","FFC971",V(2.7,1.59,.32),C(1.31,3.71,0)*R.CFrame.Angles(0,0,-.12),nil,true)
+A.part(beacon,"Mast","E0B45C",V(.39,4.7,.39),C(0,2.45,0))
+A.part(beacon,"Stand cap","FFD45E",V(.89,.89,.89),C(0,4.74,0),"Ball",true)
+A.part(beacon,"Standard","F2B83F",V(2.7,1.59,.32),C(1.31,3.71,0)*R.CFrame.Angles(0,0,-.12),nil,true)
 local Rim=require("./src/SolarisRim")(R)
 Rim.build(w,A)
 local rimParts=#w.SolarisRim:GetChildren()+#w.SolarisStreams:GetChildren()
 -- Graphics polish: Unite-style floor overlay in its own Workspace.ArenaPolish folder (SiegeStage untouched).
 local Polish=require("./src/ArenaPolish")(R)
 local polishFolder,polishCount=Polish.build(w,A,S.rules)
+-- Warm cream / green garden arena dressing (2027-01-01): gold+teal rim wall, lawns, trees, flowers,
+-- boulders, stadium grandstand and floating-island pedestals under the 36 outer terrain placements.
+local BT=require("./src/BlenderTerrain")
+local Garden=require("./src/GardenArena")(R)
+local gardenFolder,gardenCount=Garden.build(w,A,S.rules,BT.plan())
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","CombatVfx"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","GardenArena","CombatVfx"}) do script(rs,"ModuleScript",n) end
 -- Blender data modules (Solaris 0.7 Mesh41/42 heroes TERRAGON/LUMION + Mesh48..53 terrain), one-line JSON returns.
 local blender=make(rs,"Folder","BlenderMeshes")
 local meshNames={"Mesh41","Mesh42","Mesh48","Mesh49","Mesh50","Mesh51","Mesh52","Mesh53"}
@@ -168,6 +173,34 @@ for _,p in ipairs(polish:GetDescendants()) do
 end
 assert(polishParts==polishCount and polishCount==Polish.TOTAL,"polish count "..polishParts)
 assert(#ws.SiegeStage:GetDescendants()==347,"SiegeStage untouched")
+-- GardenArena asserts: module shipped, every part anchored/collision-free, exact counts per name.
+assert(a.GardenArena and a.GardenArena.Source==fs.readFile("src/GardenArena.luau"),"GardenArena module")
+local garden=ws.GardenArena
+assert(garden and garden:IsA("Folder"),"GardenArena folder")
+local gardenParts,gardenByName,gardenCast=0,{},0
+for _,p in ipairs(garden:GetDescendants()) do
+	if p:IsA("BasePart") then
+		gardenParts+=1
+		gardenByName[p.Name]=(gardenByName[p.Name] or 0)+1
+		if p.CastShadow then gardenCast+=1 end
+		assert(p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false,"garden flags "..p.Name)
+		assert(p.TopSurface==R.Enum.SurfaceType.Smooth and p.BottomSurface==R.Enum.SurfaceType.Smooth,"garden smooth "..p.Name)
+	end
+end
+assert(gardenParts==gardenCount and gardenCount==Garden.TOTAL,"garden count "..gardenParts)
+assert(gardenCast<=Garden.MAX_SHADOW_CASTERS,"garden shadow casters "..gardenCast)
+for name,want in pairs(Garden.COUNTS) do assert((gardenByName[name] or 0)==want,"garden count "..name.." "..tostring(gardenByName[name])) end
+-- Court colourway: warm sunlit cream/sand floor tiles (no cold blue checkerboard left in SiegeStage).
+local tesseraOk,rimOk=0,0
+for _,p in ipairs(ws.SiegeStage:GetChildren()) do
+	if p.Name=="Tessera" then
+		local hex=string.format("%02X%02X%02X",math.floor(p.Color.R*255+.5),math.floor(p.Color.G*255+.5),math.floor(p.Color.B*255+.5))
+		if hex=="D8BE9A" or hex=="C9AC84" then tesseraOk+=1 end
+	elseif p.Name=="Side rim" or p.Name=="End rim" then
+		if p.Color.R>0.6 and p.Color.G>0.5 then rimOk+=1 end
+	end
+end
+assert(tesseraOk==91 and rimOk==4,"warm cream court "..tesseraOk.." rim "..rimOk)
 local foamFolder=ws.SolarisFoam
 assert(foamFolder and foamFolder:IsA("Folder"),"SolarisFoam folder")
 local foamParts=0
@@ -183,4 +216,4 @@ for _,p in ipairs(ws.SolarisRim:GetDescendants()) do
 	if p:IsA("ParticleEmitter") and p.Name=="MistEmitter" then mistCount+=1;mistRate+=p.Rate end
 end
 assert(mistCount==9 and mistRate<=80,"mist emitters "..mistCount.." rate "..mistRate)
-print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"foam parts",foamParts,"polish parts",polishParts,"mist emitters",mistCount,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)
+print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"foam parts",foamParts,"polish parts",polishParts,"garden parts",gardenParts,"garden shadow casters",gardenCast,"mist emitters",mistCount,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)

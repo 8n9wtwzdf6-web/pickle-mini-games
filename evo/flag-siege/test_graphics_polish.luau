@@ -159,8 +159,8 @@ do
 		lstore.EnvironmentDiffuseScale, lstore.EnvironmentSpecularScale = nil, nil
 		local okLegacy = LP.apply(legacy, "sky2", R.Color3)
 		check(
-			okLegacy == true and near(lstore.ClockTime, 17.55) and near(lstore.Brightness, 2.38) and lstore.EnvironmentDiffuseScale == nil and lstore.EnvironmentSpecularScale == nil
-				and nearRGB(lstore.Ambient, 182, 138, 156) and nearRGB(lstore.OutdoorAmbient, 229, 176, 162),
+			okLegacy == true and near(lstore.ClockTime, 17.0) and near(lstore.Brightness, 2.42) and lstore.EnvironmentDiffuseScale == nil and lstore.EnvironmentSpecularScale == nil
+				and nearRGB(lstore.Ambient, 200, 148, 134) and nearRGB(lstore.OutdoorAmbient, 246, 184, 142),
 			"phase tint legacy: Lighting without Atmosphere/Clouds/SunRaysEffect/env scales applies only the base sky fields without error"
 		)
 		local before = lstore.ClockTime
@@ -231,13 +231,13 @@ do
 			if not nearRGB(p.Color, 0x2C, 0xD7, 0xE8) or p.Material ~= R.Enum.Material.Neon then cyanHex = false end
 		end
 		for _, p in ipairs(gold) do
-			if not nearRGB(p.Color, 0xE8, 0xC1, 0x5A) or p.Material ~= R.Enum.Material.Metal then goldHex = false end
+			if not nearRGB(p.Color, 0xF0, 0xC1, 0x4B) or p.Material ~= R.Enum.Material.Metal then goldHex = false end
 		end
 		check(
 			radial(cyan, 0, 0, Polish.CAPTURE.cyan, 0.05) == 0 and cyanHex
 				and radial(gold, 0, 0, Polish.CAPTURE.gold, 0.05) == 0 and goldHex
 				and radial(ticks, 0, 0, Polish.CAPTURE.tick, 0.05) == 0 and radial(gems, 0, 0, Polish.CAPTURE.rune, 0.05) == 0 and radial(stones, 0, 0, Polish.CAPTURE.rune, 0.05) == 0,
-			"polish: central capture rings are concentric at (0,0) — cyan Neon #2CD7E8 r11.25, Metal gold #E8C15A r12.15, 12 rune ticks r12.95, 4 glass gems + 8 marble stones r14.45"
+			"polish: central capture rings are concentric at (0,0) — cyan Neon #2CD7E8 r11.25, warm Metal gold #F0C14B r12.15, 12 rune ticks r12.95, 4 glass gems + 8 marble stones r14.45"
 		)
 		local lanes, arrows, curbs, crystals = group("LaneCircuit"), group("LaneArrow"), group("LaneCurb"), group("LaneCrystal")
 		local laneBad, lanesByZ = 0, {}
@@ -270,7 +270,7 @@ do
 			if math.abs(r - Polish.SANCTUM.arc) > 0.05 or not near(p.CFrame.Position.Y, Polish.SANCTUM.arcY) then arcBad += 1 end
 		end
 		for _, p in ipairs(pylons) do
-			if p.Material ~= R.Enum.Material.Metal or not nearRGB(p.Color, 0xE8, 0xC1, 0x5A) then pylonBad += 1 end
+			if p.Material ~= R.Enum.Material.Metal or not nearRGB(p.Color, 0xF0, 0xC1, 0x4B) then pylonBad += 1 end
 			if not near(math.abs(p.CFrame.Position.X), 61 - Polish.SANCTUM.pylonX) then pylonBad += 1 end
 		end
 		local sgldBad = 0
@@ -278,7 +278,7 @@ do
 			local x = p.CFrame.Position.X
 			local side = x < 0 and -61 or 61
 			local r = math.sqrt((x - side) ^ 2 + p.CFrame.Position.Z ^ 2)
-			if math.abs(r - Polish.SANCTUM.gold) > 0.05 or p.Material ~= R.Enum.Material.Metal or not nearRGB(p.Color, 0xE8, 0xC1, 0x5A) then sgldBad += 1 end
+			if math.abs(r - Polish.SANCTUM.gold) > 0.05 or p.Material ~= R.Enum.Material.Metal or not nearRGB(p.Color, 0xF0, 0xC1, 0x4B) then sgldBad += 1 end
 		end
 		check(
 			haloBad == 0 and #halos == 32 and #sgold == 32 and sgldBad == 0
@@ -416,7 +416,7 @@ do
 		local motes = h.pillar.motes
 		check(motes ~= nil and motes.ClassName == "ParticleEmitter" and motes.Name == "PillarMotes" and motes.Parent == h.pillar.base and motes.Rate <= Vfx.MAX_EMITTER_RATE, "unitevfx: PillarMotes ParticleEmitter is parented to the FlagPillarBase disc (hidden with the pillar) and starts within the rate budget")
 		Vfx.update(h, state())
-		check(motes.Rate == 8 and nearRGB(haloParts[1].Color, 0xFF, 0xC4, 0x4A) and math.abs(haloParts[1].Transparency - (Vfx.HALO_TRANSPARENCY.neutral + 0.04 * math.sin(4))) < 0.02, "unitevfx: neutral state — motes rate 8/s, halo gold #FFC44A at ~0.50 transparency")
+		check(motes.Rate == 8 and nearRGB(haloParts[1].Color, 0xFF, 0xB8, 0x30) and math.abs(haloParts[1].Transparency - (Vfx.HALO_TRANSPARENCY.neutral + 0.04 * math.sin(4))) < 0.02, "unitevfx: neutral state — motes rate 8/s, halo warm amber-gold #FFB830 at ~0.50 transparency")
 		Vfx.update(h, state({ t = 1, flag = { team = -1, p = 2, ready = 0, contested = false } }))
 		check(motes.Rate == 12 and nearRGB(haloParts[1].Color, 0x4E, 0xE6, 0xFF), "unitevfx: capturing (blue) — motes rate 12/s, halo takes the capturing team colour #4EE6FF")
 		Vfx.update(h, state({ t = 1, flag = { team = -1, p = 2, ready = 0, contested = true } }))
@@ -728,7 +728,7 @@ do
 	local ok, err = pcall(function()
 		local files = {
 			"build.luau", "src/Arena.luau", "src/ArenaPolish.luau", "src/BlenderAssets.luau", "src/BlenderCast.luau", "src/BlenderTerrain.luau",
-			"src/CombatVfx.luau", "src/LightingPhase.luau", "src/RubitMeshData.luau", "src/RubitVisual.luau", "src/Siege.luau",
+			"src/CombatVfx.luau", "src/GardenArena.luau", "src/LightingPhase.luau", "src/RubitMeshData.luau", "src/RubitVisual.luau", "src/Siege.luau",
 			"src/SiegeClient.luau", "src/SiegeServer.luau", "src/SolarisRim.luau", "src/UniteVfx.luau",
 			"src/blender/Mesh41.luau", "src/blender/Mesh42.luau", "src/blender/Mesh48.luau", "src/blender/Mesh49.luau",
 			"src/blender/Mesh50.luau", "src/blender/Mesh51.luau", "src/blender/Mesh52.luau", "src/blender/Mesh53.luau",
@@ -755,16 +755,133 @@ do
 		check(scriptsScanned >= 15 and scriptHits == 0, ("assets: %d scripts inside the place contain zero rbxassetid references"):format(scriptsScanned))
 		local bytes = fs.readFile("EVO_Alpha_0.5_FlagSiege.rbxl")
 		check(bytes:find("rbxassetid", 1, true) == nil, "assets: the serialized place file contains no rbxassetid string at all")
-		local ap, cv, ux, lp = rs:FindFirstChild("ArenaPolish"), rs:FindFirstChild("CombatVfx"), rs:FindFirstChild("UniteVfx"), rs:FindFirstChild("LightingPhase")
+		local ap, cv, ux, lp, ga = rs:FindFirstChild("ArenaPolish"), rs:FindFirstChild("CombatVfx"), rs:FindFirstChild("UniteVfx"), rs:FindFirstChild("LightingPhase"), rs:FindFirstChild("GardenArena")
 		check(
 			ap and ap:IsA("ModuleScript") and ap.Source == fs.readFile("src/ArenaPolish.luau")
 				and cv and cv:IsA("ModuleScript") and cv.Source == fs.readFile("src/CombatVfx.luau")
 				and ux and ux:IsA("ModuleScript") and ux.Source == fs.readFile("src/UniteVfx.luau")
-				and lp and lp:IsA("ModuleScript") and lp.Source == fs.readFile("src/LightingPhase.luau"),
-			"modules: ReplicatedStorage.ArenaPolish, CombatVfx, UniteVfx and LightingPhase ModuleScripts match their source files"
+				and lp and lp:IsA("ModuleScript") and lp.Source == fs.readFile("src/LightingPhase.luau")
+				and ga and ga:IsA("ModuleScript") and ga.Source == fs.readFile("src/GardenArena.luau"),
+			"modules: ReplicatedStorage.ArenaPolish, CombatVfx, UniteVfx, LightingPhase and GardenArena ModuleScripts match their source files"
 		)
 	end)
 	if not ok then check(false, "asset scan block errored: " .. tostring(err)) end
+end
+
+--============================================================ 9) Warm cream court + GardenArena (2027-01-01)
+do
+	local GardenFactory = require("./src/GardenArena")
+	local Garden = GardenFactory(R)
+	local Siege = require("./src/Siege")
+	local ok, err = pcall(function()
+		-- 9a) GardenArena folder in the place: counts, flags, placement, shadows.
+		local garden = ws:FindFirstChild("GardenArena")
+		check(garden ~= nil and garden:IsA("Folder"), "garden: Workspace.GardenArena folder exists (separate from SiegeStage)")
+		local parts, byName, badFlags, badSmooth, insideCourt, tooTall, camSideTall, maxTop, casters = {}, {}, 0, 0, 0, 0, 0, -math.huge, 0
+		local groups = {}
+		if garden then
+			for _, ch in ipairs(garden:GetChildren()) do
+				if ch:IsA("Folder") then groups[ch.Name] = (groups[ch.Name] or 0) + 1 end
+			end
+			for _, d in ipairs(garden:GetDescendants()) do
+				if d:IsA("BasePart") then
+					parts[#parts + 1] = d
+					byName[d.Name] = (byName[d.Name] or 0) + 1
+					if not (d.Anchored == true and d.CanCollide == false and d.CanTouch == false and d.CanQuery == false) then badFlags += 1 end
+					if d.TopSurface ~= R.Enum.SurfaceType.Smooth or d.BottomSurface ~= R.Enum.SurfaceType.Smooth then badSmooth += 1 end
+					if d.CastShadow == true then casters += 1 end
+					local x0, x1, y0, y1, z0, z1 = aabb(d)
+					if not (x1 < -69 or x0 > 69 or z1 < -37 or z0 > 37) then insideCourt += 1 end
+					if y1 > maxTop then maxTop = y1 end
+					if y1 > Garden.MAX_TOP + 1e-3 then tooTall += 1 end
+					if z0 > 37 and y1 > Garden.MAX_TOP_CAMERA_SIDE + 1e-3 then camSideTall += 1 end
+				end
+			end
+		end
+		check(#parts == Garden.TOTAL and Garden.TOTAL == 732, ("garden: exactly %d GardenArena parts in the place"):format(Garden.TOTAL))
+		local badName, named = 0, 0
+		for name, want in pairs(Garden.COUNTS) do
+			named += want
+			if (byName[name] or 0) ~= want then badName += 1 end
+		end
+		check(badName == 0 and named == Garden.TOTAL, "garden: per-name counts match the plan (122 rim wall, 4 lawns, 14 trees, 19 bushes, 16 grass clumps, 18 flowers, 8 boulders, 6 ponds, grandstand + 48 spectators, 36 terrain pedestals)")
+		check(badFlags == 0 and badSmooth == 0, "garden: every part Anchored=true, CanCollide/CanTouch/CanQuery=false, Smooth-surfaced")
+		check(insideCourt == 0, "garden: zero garden parts touch the playable court box |x|<=69, |z|<=37")
+		check(tooTall == 0 and camSideTall == 0, ("garden: tallest part %.2f <= %.1f studs and nothing on the +Z camera side rises above %.1f studs"):format(maxTop, Garden.MAX_TOP, Garden.MAX_TOP_CAMERA_SIDE))
+		check(casters > 0 and casters <= Garden.MAX_SHADOW_CASTERS, ("garden: only trees/bushes/boulders cast shadows (%d <= %d mobile GPU budget)"):format(casters, Garden.MAX_SHADOW_CASTERS))
+		check(groups.RimWall == 1 and groups.Garden == 1 and groups.Grandstand == 1 and groups.TerrainBase == 1, "garden: 4 sub-folders RimWall / Garden / Grandstand / TerrainBase")
+		-- 9b) Rim wall: gold rail/post + teal glass panels on the court rims.
+		local glassGold, goldOk, panelGlass = 0, 0, 0
+		for _, p in ipairs(parts) do
+			if p.Name == "RimGlass" then
+				if nearRGB(p.Color, 0x2C, 0xD7, 0xE8) and p.Material == R.Enum.Material.Glass and math.abs(p.Transparency - 0.30) < 1e-3 then panelGlass += 1 end
+			elseif p.Name == "RimRail" or p.Name == "RimPost" then
+				if nearRGB(p.Color, 0xF0, 0xC1, 0x4B) and p.Material == R.Enum.Material.Metal then goldOk += 1 end
+			end
+		end
+		check(#parts > 0 and panelGlass == 34 and goldOk == 46, "garden: rim wall — 34 translucent teal Glass panels #2CD7E8 + 46 gold Metal rails/posts #F0C14B")
+		-- 9c) Grandstand: NE island, 48 spectators, faces the court.
+		local seats, standParts = 0, 0
+		local sx0, sx1 = math.huge, -math.huge
+		for _, p in ipairs(parts) do
+			if p.Name == "Spectator" then seats += 1 end
+			if p.Parent and p.Parent.Name == "Grandstand" then
+				standParts += 1
+				local px, _, pz = p.CFrame.Position.X, p.CFrame.Position.Y, p.CFrame.Position.Z
+				if px < sx0 then sx0 = px end
+				if px > sx1 then sx1 = px end
+			end
+		end
+		check(seats == 48 and standParts >= 80 and sx0 > 60 and sx1 < 100, "garden: grandstand sits on the far north-east island (x 60..100, z < -40) with 48 colourful spectators")
+		-- 9d) Terrain pedestals cover all 36 planner rows (reeds 8, crystals 2, tree islands 8, crags 13, sky cities 5).
+		local collars, cragBush, skyKeel = 0, 0, 0
+		for _, p in ipairs(parts) do
+			if p.Name == "IslandCollar" then collars += 1 elseif p.Name == "CragBush" then cragBush += 1 elseif p.Name == "SkyKeel" then skyKeel += 1 end
+		end
+		check(collars == 18 and cragBush == 26 and skyKeel == 15, "garden: every outer terrain placement is grounded — 18 island collars (8 reeds + 2 crystals + 8 tree islands), 13 crag root keels + bushes, 5 sky-city keels")
+		-- 9e) Warm cream court recolour in SiegeStage (still 347 parts) + cyan lanes / gold capture ring.
+		local stage = ws:FindFirstChild("SiegeStage")
+		local cream, warmRim, cyanLanes, warmInlay = 0, 0, 0, 0
+		if stage then
+			for _, p in ipairs(stage:GetChildren()) do
+				if p.Name == "Tessera" then
+					if nearRGB(p.Color, 0xD8, 0xBE, 0x9A) or nearRGB(p.Color, 0xC9, 0xAC, 0x84) then cream += 1 end
+				elseif p.Name == "Side rim" or p.Name == "End rim" then
+					if nearRGB(p.Color, 0xC7, 0xA1, 0x60) then warmRim += 1 end
+				elseif p.Name == "Rim conductor" then
+					if nearRGB(p.Color, 0x2C, 0xD7, 0xE8) then cyanLanes += 1 end
+				elseif p.Name == "Side inlay" then
+					if nearRGB(p.Color, 0xE3, 0xC2, 0x7E) or nearRGB(p.Color, 0xF0, 0xC1, 0x4B) then warmInlay += 1 end
+				end
+			end
+		end
+		check(#ws.SiegeStage:GetDescendants() == 347 and cream == 91 and warmRim == 4 and cyanLanes == 4 and warmInlay == 22, "court: SiegeStage keeps 347 parts — 91 warm cream Tessera #D8BE9A/#C9AC84, 4 warm stone rims, 4 cyan rim conductors #2CD7E8, 22 warm gold inlays")
+		local laneCyan, goldRing = 0, 0
+		for _, p in ipairs(parts) do
+			-- (garden parts carry no lane names; ArenaPolish is checked below)
+		end
+		local polish = ws:FindFirstChild("ArenaPolish")
+		if polish then
+			for _, p in ipairs(polish:GetDescendants()) do
+				if p:IsA("BasePart") and (p.Name == "LaneCircuit" or p.Name == "LaneArrow") and nearRGB(p.Color, 0x2C, 0xD7, 0xE8) and p.Material == R.Enum.Material.Neon then laneCyan += 1 end
+				if p:IsA("BasePart") and p.Name == "CaptureGold" and nearRGB(p.Color, 0xF0, 0xC1, 0x4B) then goldRing += 1 end
+			end
+		end
+		check(laneCyan == 30 and goldRing == 24, "court: ArenaPolish lane circuits/chevrons glow cyan #2CD7E8 (30 Neon) and the capture ring is warm gold #F0C14B (24 Metal arcs)")
+		-- 9f) Hero visual scale balance (Siege.roles scale × 0.95 idle): RUBIT 8.5-9.0, BASTION 10.2-10.8, LUMI ~8.5.
+		local rubitH = 6.35 * Siege.roles.RUBIT.scale * 0.95
+		local bastionH = 10 * Siege.roles.BASTION.scale * 0.95
+		local lumiH = 10 * Siege.roles.LUMI.scale * 0.95
+		check(Siege.roles.RUBIT.scale == 1.45 and Siege.roles.BASTION.scale == 1.10 and Siege.roles.LUMI.scale == 0.90
+			and rubitH >= 8.5 and rubitH <= 9.0 and bastionH >= 10.2 and bastionH <= 10.8 and lumiH >= 8.2 and lumiH <= 8.8,
+			("hero scale: RUBIT ×1.45 (%.2f studs), BASTION ×1.10 (%.2f), LUMI ×0.90 (%.2f) — no 2x disparity"):format(rubitH, bastionH, lumiH))
+		-- 9g) Warm sky2 sunset preset (higher sun, peach ambient/outdoor, atmosphere tint).
+		local s2 = LP.presets.sky2
+		check(s2.clockTime == 17.0 and s2.brightness == 2.42 and s2.ambient[1] > s2.ambient[2] and s2.ambient[2] > s2.ambient[3]
+			and s2.outdoorAmbient[1] > s2.outdoorAmbient[3] + 60 and s2.atmosphere.color[1] == 255 and s2.atmosphere.color[2] <= 210,
+			"sky2: golden-hour sunset — 17.0h, warm ambient 200,148,134 / outdoor 246,184,142, peach atmosphere 255,204,154")
+	end)
+	if not ok then check(false, "garden block errored: " .. tostring(err)) end
 end
 
 local passed, failed = 0, 0

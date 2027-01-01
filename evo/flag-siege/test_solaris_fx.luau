@@ -39,8 +39,8 @@ do
 			__newindex=function(_,k,v) writes[k]=(writes[k] or 0)+1;store[k]=v end})
 		check(LP.apply(light,"sky1",R.Color3)==true and store.ClockTime==13.2 and store.Brightness==2.35
 			and near(store.Ambient,R.Color3.fromRGB(165,185,212)) and near(store.OutdoorAmbient,R.Color3.fromRGB(198,220,245)),"LightingPhase.apply sky1 values (bright Unite noon: 13.2h / 2.35 / 165,185,212 / 198,220,245)")
-		check(LP.apply(light,"sky2",R.Color3)==true and store.ClockTime==17.55 and store.Brightness==2.38
-			and near(store.Ambient,R.Color3.fromRGB(182,138,156)) and near(store.OutdoorAmbient,R.Color3.fromRGB(229,176,162)),"LightingPhase.apply sky2 values (lifted sunset: 17.55h / 2.38 / 182,138,156 / 229,176,162)")
+		check(LP.apply(light,"sky2",R.Color3)==true and store.ClockTime==17.0 and store.Brightness==2.42
+			and near(store.Ambient,R.Color3.fromRGB(200,148,134)) and near(store.OutdoorAmbient,R.Color3.fromRGB(246,184,142)),"LightingPhase.apply sky2 values (golden-hour peach sunset: 17.0h / 2.42 / 200,148,134 / 246,184,142)")
 		check(LP.apply(light,"sky3",R.Color3)==true and store.ClockTime==18.56 and store.Brightness==1.74
 			and near(store.Ambient,R.Color3.fromRGB(99,94,148)) and near(store.OutdoorAmbient,R.Color3.fromRGB(137,150,202)),"LightingPhase.apply sky3 values (lifted dusk: 18.56h / 1.74 / 99,94,148 / 137,150,202)")
 		check(LP.apply(light,"sky4",R.Color3)==true and store.ClockTime==19.4 and store.Brightness==2.04
@@ -234,7 +234,7 @@ do
 		check(c.writes.ClockTime==1 and c.writes.Brightness==1 and c.writes.Ambient==1 and c.writes.OutdoorAmbient==1,
 			"client: same-phase snapshots (360..181s) never rewrite Lighting")
 		c:fire(snap({left=180,t=5}));c:tick(1)
-		check(c.store.ClockTime==17.55 and c.store.Brightness==2.38 and near(c.store.OutdoorAmbient,R.Color3.fromRGB(229,176,162)) and c.writes.ClockTime==2,
+		check(c.store.ClockTime==17.0 and c.store.Brightness==2.42 and near(c.store.OutdoorAmbient,R.Color3.fromRGB(246,184,142)) and c.writes.ClockTime==2,
 			"client: 180s switches once to sky2")
 		c:fire(snap({left=72,t=6}));c:tick(1)
 		check(c.store.ClockTime==18.56 and c.store.Brightness==1.74 and near(c.store.Ambient,R.Color3.fromRGB(99,94,148)),"client: 72s switches to sky3")
@@ -307,9 +307,12 @@ do
 		local pos=pillar and pillar.CFrame.Position
 		check(root~=nil and root.Parent~=nil and pillar~=nil and core~=nil and base~=nil and #top==12 and #bottom==12
 			and tostring(pillar.Shape)==tostring(R.Enum.PartType.Cylinder) and tostring(pillar.Material)==tostring(R.Enum.Material.Neon)
-			and near(pillar.Color,R.Color3.fromHex("FFC44A")) and math.abs(pillar.Transparency-0.62)<0.04
+			and near(pillar.Color,R.Color3.fromHex("FFB830")) and math.abs(pillar.Transparency-0.62)<0.04
+			and near(core.Color,R.Color3.fromHex("FFD45E")) and math.abs(core.Transparency-0.68)<0.01
+			and near(top[1].Color,R.Color3.fromHex("E8C15A")) and math.abs(top[1].Transparency-0.18)<0.01 and math.abs(bottom[1].Transparency-0.18)<0.01
+			and math.abs(base.Transparency-0.46)<0.01
 			and math.abs(pillar.Size.X-7.2)<1e-4 and math.abs(pillar.Size.Z-4.6)<1e-4 and math.abs(pos.X)<1e-6 and math.abs(pos.Z)<1e-6 and math.abs(pos.Y-4.1)<1e-4,
-			"vfx: FlagPillar at centre (0,0) — translucent gold Neon cylinder (H 7.2, d 4.6, ~0.62) + core + base disc + 12-segment gold top/bottom rings")
+			"vfx: FlagPillar at centre (0,0) — warm amber-gold Neon cylinder #FFB830 (H 7.2, d 4.6, ~0.62) + #FFD45E core 0.68 + base 0.46 + 12-segment gold top/bottom rings 0.18 (no white blowout)")
 		local bad=0
 		for _,p in ipairs(list) do
 			if p.ClassName=="Part" and not (p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false and p.CastShadow==false) then bad+=1 end

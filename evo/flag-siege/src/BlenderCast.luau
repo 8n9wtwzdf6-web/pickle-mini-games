@@ -10,9 +10,11 @@
 -- So BASTION (돌가온, heavy pusher, hp 1300) -> Mesh42 TERRAGON and LUMI (빛모아, ranged healer,
 -- hp 950) -> Mesh41 LUMION.
 --
--- Both hero meshes are normalised to 10 studs tall at model scale 1 (RUBIT's rigged model is
--- ~10.1 studs tall). FlagSiege then applies S.roles[role].scale (BASTION 1.25, LUMI 0.98)
--- times 0.95 / 1.12 (ult) exactly as it did for the basic A.actor model.
+-- Both hero meshes are normalised to 10 studs tall at model scale 1. FlagSiege then applies
+-- S.roles[role].scale (BASTION 1.10, LUMI 0.90) times 0.95 / 1.12 (ult) exactly as it did for the
+-- basic A.actor model, so idle heights are RUBIT 8.75 / BASTION 10.45 / LUMI 8.55 studs.
+-- Installed hero MeshParts cast a shadow (CastShadow = true) so the big hulls sit on the court;
+-- distant terrain MeshParts stay CastShadow = false for the mobile GPU.
 local BlenderCast = {}
 
 BlenderCast.roles = {
@@ -89,6 +91,7 @@ function BlenderCast.install(state, role, model)
 		part = assert(entry.part:Clone(), "MeshPart clone unavailable")
 		local root = model:GetPivot()
 		part.CFrame = root * entry.offset
+		part.CastShadow = true
 		part.Parent = model
 		for _, child in ipairs(model:GetChildren()) do
 			if child:IsA("BasePart") and child ~= model.PrimaryPart and child ~= part and child.Name ~= "ShadowAura" then

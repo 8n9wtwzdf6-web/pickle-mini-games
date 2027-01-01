@@ -5,10 +5,13 @@ S.rules = {
 	overtime = 60, respawn = 7, coreHP = 2100, coreX = 61,
 	flagR = 8.4, xMax = 69, zMax = 37, tick = 1/30,
 }
+-- Visual scale is tuned so the three heroes read as one team: RUBIT's rigged mesh is 6.35 studs tall at
+-- model scale 1 (so it gets 1.45), BASTION/LUMI are normalised to 10 studs (1.10 / 0.90).
+-- Idle height = mesh height * scale * 0.95 -> RUBIT 8.75, BASTION 10.45, LUMI 8.55 studs.
 S.roles = {
-	RUBIT = {hp=1000, speed=20, attack=80, cooldown=.55, reach=11.5, scale=1},
-	BASTION = {hp=1300, speed=16.5, attack=68, cooldown=.62, reach=10.5, scale=1.25},
-	LUMI = {hp=950, speed=18, attack=76, cooldown=.57, reach=14, scale=.98},
+	RUBIT = {hp=1000, speed=20, attack=80, cooldown=.55, reach=11.5, scale=1.45},
+	BASTION = {hp=1300, speed=16.5, attack=68, cooldown=.62, reach=10.5, scale=1.10},
+	LUMI = {hp=950, speed=18, attack=76, cooldown=.57, reach=14, scale=.90},
 }
 local roleOrder = {"RUBIT","BASTION","LUMI"}
 local validCast = {Q=true,E=true,R=true,F=true}

@@ -2,7 +2,7 @@
 -- Nothing here collides, touches, blocks queries/raycasts or casts a shadow, and nothing is placed in
 -- Workspace.SiegeStage: the original 347 court parts, flag/core coordinates and rules stay untouched.
 --
--- 1) Capture rings around the centre flag (0, 0): cyan #2CD7E8 energy ring, gleaming gold #E8C15A trim
+-- 1) Capture rings around the centre flag (0, 0): cyan #2CD7E8 energy ring, warm gold #F0C14B trim
 --    ring, 12 radial rune ticks, 4 cyan glass compass gems and 8 marble rune stones.
 -- 2) Glowing cyan lane circuits from both bases toward the flag zone along the three hero spawn lanes
 --    (z = -14, 0, 14), with glass lane crystals and chevrons pointing at the flag.
@@ -13,7 +13,7 @@
 -- Every part stays below y = 3.0 studs; the capture rings and lane circuits stay inside |x| <= 69, |z| <= 37.
 local ArenaPolish = {}
 
-ArenaPolish.GOLD = "E8C15A"
+ArenaPolish.GOLD = "F0C14B"
 ArenaPolish.CYAN = "2CD7E8"
 ArenaPolish.BLUE = "4EE6FF"
 ArenaPolish.AMBER = "FF9B63"

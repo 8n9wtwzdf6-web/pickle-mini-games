@@ -435,7 +435,8 @@ local function visualActor(a,x,z)
 	local assist=A.disc(m,"TeamHalo",palette[a.team],0,-.18,0,math.clamp(1.85*scale+.35,1.9,3.1),.12,true)
 	assist.Transparency=.47
 	local height=castReady and BlenderCast.roles and BlenderCast.roles[a.role] and BlenderCast.roles[a.role].height or 0
-	local alt=a.role=="RUBIT" and 7.6*(a.ult and 1.12 or 1) or (castReady and height*scale+1.3 or 5.2)
+	-- RUBIT's rigged mesh is 6.4 studs tall at model scale 1 (x scale = idle/ult height + 1.4 headroom).
+	local alt=a.role=="RUBIT" and (6.4*scale+1.4) or (castReady and height*scale+1.3 or 5.2)
 	local overhead,tag=bill(root,"",113,33,alt)
 	local hpBg=panel(overhead,.11,.73,.78,.18,"1C2A38")
 	local fill=panel(hpBg,0,0,1,1,palette[a.team])

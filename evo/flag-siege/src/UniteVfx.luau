@@ -1,6 +1,6 @@
 -- Unite-style client VFX (official art reference, 2026-12-31), built like Arena: factory(R) -> Vfx.
--- 1) FlagPillar: a translucent golden light pillar standing on the centre flag (0, 0) with a gold
---    top ring, bottom ring and base disc. Colour/transparency shift lightly with the flag state.
+-- 1) FlagPillar: a translucent warm amber-gold light pillar standing on the centre flag (0, 0) with a
+--    gold top ring, bottom ring and base disc. Colour/transparency shift lightly with the flag state.
 -- 2) HeroRange: a cyan range ring (#52E8FF) under my hero, radius = that role's basic attack reach.
 -- 3) AimArrow: three light cyan chevrons in front of my hero, pointing along its facing (fx, fz).
 -- Everything lives in Workspace.UniteVfx (client-only). No part collides, casts a shadow, blocks
@@ -13,9 +13,12 @@ return function(R)
 	end
 
 	local Vfx = {}
-	Vfx.GOLD = "FFC44A"
+	-- Warm amber-gold pillar palette (2027-01-01): the old FFC44A body + FFE9A0 core stacked into a
+	-- white-hot neon column under bright sky1. Warm amber #FFB830 body, #FFD45E core and lighter rings
+	-- keep the pillar glowing richly golden in daylight instead of blowing out to white.
+	Vfx.GOLD = "FFB830"
 	Vfx.GOLD_TRIM = "E8C15A"
-	Vfx.GOLD_CORE = "FFE9A0"
+	Vfx.GOLD_CORE = "FFD45E"
 	Vfx.AMBER = "FFA63D"
 	Vfx.CYAN = "52E8FF"
 	Vfx.TEAM = { [-1] = "4EE6FF", [0] = "FFC44A", [1] = "FF8A62" }
@@ -24,6 +27,11 @@ return function(R)
 	Vfx.RING_SEGMENTS = 28
 	Vfx.PILLAR_HEIGHT = 7.2
 	Vfx.PILLAR_RADIUS = 2.3
+	-- Balanced layer opacities: outer body keeps NEUTRAL_TRANSPARENCY, the inner core is softer than
+	-- before (0.68 vs 0.48), the top/bottom rings translucent (0.18 vs 0.05) and the base disc lighter.
+	Vfx.PILLAR_CORE_TRANSPARENCY = 0.68
+	Vfx.PILLAR_RING_TRANSPARENCY = 0.18
+	Vfx.PILLAR_BASE_TRANSPARENCY = 0.46
 	Vfx.RING_Y = 0.14
 	Vfx.ARROW_DISTANCES = { 2.2, 3.6, 5.0 }
 	-- Graphics polish (2026-01-01): floating halo ring + rising gold motes on the flag pillar and a small
@@ -78,11 +86,11 @@ return function(R)
 		pillarFolder.Name = "FlagPillar"
 		pillarFolder.Parent = root
 		local H, RAD = Vfx.PILLAR_HEIGHT, Vfx.PILLAR_RADIUS
-		local base = disc(pillarFolder, "FlagPillarBase", Vfx.GOLD_TRIM, 0.2, 3.2, 0.3, 0.35)
+		local base = disc(pillarFolder, "FlagPillarBase", Vfx.GOLD_TRIM, 0.2, 3.2, 0.3, Vfx.PILLAR_BASE_TRANSPARENCY)
 		local core = part(pillarFolder, "FlagPillar", Vfx.GOLD, v(H, RAD * 2, RAD * 2), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.NEUTRAL_TRANSPARENCY)
-		local inner = part(pillarFolder, "FlagPillarCore", Vfx.GOLD_CORE, v(H - 0.2, 2.0, 2.0), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", 0.48)
-		local top = ringSegments(pillarFolder, "FlagPillarTop", Vfx.GOLD_TRIM, 0.5 + H, RAD + 0.05, 12, 0.42, 0.34, 0.05)
-		local bottom = ringSegments(pillarFolder, "FlagPillarBottom", Vfx.GOLD_TRIM, 0.42, RAD + 0.05, 12, 0.42, 0.34, 0.05)
+		local inner = part(pillarFolder, "FlagPillarCore", Vfx.GOLD_CORE, v(H - 0.2, 2.0, 2.0), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.PILLAR_CORE_TRANSPARENCY)
+		local top = ringSegments(pillarFolder, "FlagPillarTop", Vfx.GOLD_TRIM, 0.5 + H, RAD + 0.05, 12, 0.42, 0.34, Vfx.PILLAR_RING_TRANSPARENCY)
+		local bottom = ringSegments(pillarFolder, "FlagPillarBottom", Vfx.GOLD_TRIM, 0.42, RAD + 0.05, 12, 0.42, 0.34, Vfx.PILLAR_RING_TRANSPARENCY)
 		-- Floating gold halo ring around the pillar; brightens with the flag state and hides with the folder.
 		local halo = ringSegments(pillarFolder, "PillarHalo", Vfx.GOLD_TRIM, Vfx.HALO_Y, Vfx.HALO_RADIUS, 12, 0.34, 0.12, Vfx.HALO_TRANSPARENCY.neutral)
 		-- Rising gold motes: ParticleEmitter parented to the pillar base disc (local +X = world up after the

@@ -125,6 +125,59 @@ def is_transient_error(exc: Exception) -> bool:
     return False
 
 
+# 일시 오류 재시도: 기본 2회 더 시도(총 3회), 실패 후 대기는 2초 → 5초.
+DEFAULT_RETRY_COUNT = 2
+RETRY_BACKOFF_SECONDS = (2.0, 5.0)
+# Gemini 기본 모델이 재시도까지 모두 실패하면 차례로 시도할 우회 모델 (중복·기본 모델은 자동 제외)
+DEFAULT_GEMINI_FALLBACK_MODELS = "gemini/gemini-2.5-flash,gemini/gemini-2.0-flash"
+HARD_STOP_ERROR_NAMES = {"BudgetBlocked", "AuthenticationError", "PermissionDeniedError"}
+
+
+def retry_count() -> int:
+    """일시 오류 시 같은 모델을 다시 시도할 횟수(AI_RETRY_COUNT, 기본 2 → 총 3회 시도)."""
+    raw = os.getenv("AI_RETRY_COUNT", "").strip()
+    if not raw:
+        return DEFAULT_RETRY_COUNT
+    try:
+        return max(0, min(int(raw), 5))
+    except ValueError:
+        return DEFAULT_RETRY_COUNT
+
+
+def retry_backoff(failed_attempts: int) -> float:
+    """failed_attempts(0부터): 실패 직후 다음 시도 전 대기 초 (2초, 5초)."""
+    return RETRY_BACKOFF_SECONDS[min(max(failed_attempts, 0), len(RETRY_BACKOFF_SECONDS) - 1)]
+
+
+def gemini_fallback_models(primary_model: str) -> list[str]:
+    """Gemini 모델이 일시 오류로 실패했을 때 대신 시도할 우회 모델 목록.
+
+    GEMINI_FALLBACK_MODELS(쉼표 구분)로 바꿀 수 있고 빈 값이면 우회하지 않는다.
+    기본 모델과 중복된 항목은 제외한다.
+    """
+    if not primary_model.lower().startswith("gemini/"):
+        return []
+    raw = os.getenv("GEMINI_FALLBACK_MODELS")
+    if raw is None:
+        raw = DEFAULT_GEMINI_FALLBACK_MODELS
+    candidates: list[str] = []
+    for part in raw.split(","):
+        name = part.strip()
+        if name and name != primary_model and name not in candidates:
+            candidates.append(name)
+    return candidates
+
+
+def is_hard_stop_error(exc: Exception) -> bool:
+    """재시도·우회 모델과 무관하게 즉시 중단해야 하는 오류(예산 초과·인증/권한)."""
+    if isinstance(exc, BudgetBlocked):
+        return True
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if type(status) is int and status in (401, 403):
+        return True
+    return any(cls.__name__ in HARD_STOP_ERROR_NAMES for cls in type(exc).__mro__)
+
+
 def _init_db(db: sqlite3.Connection) -> None:
     db.execute("CREATE TABLE IF NOT EXISTS charges (run_id TEXT, day TEXT, units INTEGER)")
     db.execute("CREATE TABLE IF NOT EXISTS stops (reason TEXT)")
@@ -249,6 +302,60 @@ def call_model(model: str, prompt: str, run_id: str, run_cap: float, day_cap: fl
     return text, actual, reserved
 
 
+def call_with_retries(model: str, prompt: str, run_id: str, run_cap: float, day_cap: float, max_tokens: int = 600) -> tuple[str, float, float, dict]:
+    """일시 오류(503·429·타임아웃·빈 응답)는 백오프(2초→5초)로 최대 AI_RETRY_COUNT회 다시 시도하고,
+    그래도 실패하면 Gemini 모델은 GEMINI_FALLBACK_MODELS 우회 모델을 차례로 시도한다.
+
+    - 401/403/BudgetBlocked 같은 비일시·치명 오류는 재시도하지 않고 그대로 올린다.
+    - 모두 실패하면 기본 모델의 첫 일시 오류를 올려 기존 [건너뜀: ...] (ok_partial) 처리로 이어진다.
+    반환: (텍스트, 실제 비용, 예약 비용, {"model", "primary", "note", "fallback", "retries"})
+    """
+    retries = retry_count()
+    candidates = [model] + gemini_fallback_models(model)
+    primary_exc: Exception | None = None
+    last_exc: Exception | None = None
+    for idx, candidate in enumerate(candidates):
+        is_fallback = idx > 0
+        for attempt in range(retries + 1):
+            try:
+                output, actual, reserved = call_model(candidate, prompt, run_id, run_cap, day_cap, max_tokens=max_tokens)
+            except Exception as exc:
+                last_exc = exc
+                if not is_transient_error(exc):
+                    # 비일시 오류는 재시도하지 않는다. 우회 모델의 모델 미존재(404) 같은 오류만 다음 우회 모델로 넘긴다.
+                    if is_fallback and not is_hard_stop_error(exc):
+                        break
+                    raise
+                if idx == 0 and primary_exc is None:
+                    primary_exc = exc
+                if attempt < retries:
+                    time.sleep(retry_backoff(attempt))
+                    continue
+                break  # 이 모델은 재시도까지 모두 실패 → 다음 우회 모델(있으면)로
+            note = None
+            if is_fallback:
+                note = f"우회 모델: {candidate}"
+            elif attempt > 0:
+                note = f"재시도 {attempt + 1}/{retries + 1} 성공"
+            meta = {"model": candidate, "primary": model, "note": note, "fallback": is_fallback, "retries": attempt}
+            return output, actual, reserved, meta
+    raise (primary_exc or last_exc or RuntimeError("APIError"))
+
+
+def _log_entry(agent: str, phase: str, target: str | None, output: str, note: str | None = None) -> dict:
+    entry = {"agent": agent, "phase": phase, "target": target, "output": output}
+    if note:
+        entry["note"] = note
+    return entry
+
+
+def _section_heading(entry: dict) -> str:
+    heading = f"{entry['agent']} · {entry['phase']}"
+    if entry.get("note"):
+        heading += f" ({entry['note']})"
+    return heading
+
+
 def run_request(req: dict) -> tuple[str, str]:
     req_id = str(req["id"]).strip()
     task = str(req["task"]).strip()
@@ -276,6 +383,7 @@ def run_request(req: dict) -> tuple[str, str]:
     total_reserved = 0.0
     status = "ok"
     skipped: dict[str, str] = {}  # 일시 오류로 건너뛴 에이전트 -> safe_error 라벨
+    recoveries: list[dict] = []  # 재시도·우회 모델로 복구한 단계 기록
     abort = False  # 안전/예산 차단 또는 비일시 오류로 워크플로우 즉시 중단
 
     # 1명만 활성화된 경우 초안 1회로 빠르게 응답 (무료 쿼터·503·시간 절약)
@@ -291,37 +399,43 @@ def run_request(req: dict) -> tuple[str, str]:
             role = str(roles.get(agent, DEFAULT_ROLES[agent]))
             model = str(models.get(agent, DEFAULT_MODELS[agent][1]))
             prompt = build_prompt(task, role, agent, phase, target, logs, single_agent=(len(agents) == 1))
+            note = None
             if mock:
                 output = f"[모의 결과 — {agent} · {phase}] 실제 API 호출 없음"
                 actual, reserved = 0.0, 0.0
             else:
                 try:
-                    output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
+                    output, actual, reserved, meta = call_with_retries(
+                        model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens
+                    )
+                    note = meta.get("note")
+                    if note:
+                        recoveries.append({
+                            "agent": agent, "phase": phase, "note": note,
+                            "model": meta.get("model", model), "primary": model,
+                        })
                 except Exception as exc:
                     err_label = safe_error(exc)
                     if is_transient_error(exc):
-                        # 일시적 503·429·타임아웃·빈 응답: 이 에이전트 단계만 건너뛰고 나머지로 계속
+                        # 재시도·우회 모델까지 모두 실패(503·429·타임아웃·빈 응답): 이 에이전트 단계만 건너뛰고 나머지로 계속
                         skipped[agent] = err_label
-                        logs.append({
-                            "agent": agent, "phase": phase, "target": target,
-                            "output": f"[건너뜀: {err_label}]",
-                        })
+                        logs.append(_log_entry(agent, phase, target, f"[건너뜀: {err_label}]"))
                         continue
                     status = f"stopped_{err_label}"
                     detail = f" — {str(exc)[:120]}" if isinstance(exc, ValueError) else ""
                     output = f"[중단됨: {err_label}{detail}]"
-                    logs.append({"agent": agent, "phase": phase, "target": target, "output": output})
+                    logs.append(_log_entry(agent, phase, target, output))
                     abort = True
                     break
             if secret_found(output):
                 status = "blocked_secret_output"
                 output = "[응답에서 비밀값 의심 문자열이 감지되어 저장을 차단했습니다.]"
-                logs.append({"agent": agent, "phase": phase, "target": target, "output": output})
+                logs.append(_log_entry(agent, phase, target, output))
                 abort = True
                 break
             total_cost += actual
             total_reserved += reserved
-            logs.append({"agent": agent, "phase": phase, "target": target, "output": output})
+            logs.append(_log_entry(agent, phase, target, output, note))
         if abort:
             break
 
@@ -338,38 +452,41 @@ def run_request(req: dict) -> tuple[str, str]:
                 model = str(models.get(lead, DEFAULT_MODELS[lead][1]))
                 role = str(roles.get(lead, DEFAULT_ROLES[lead]))
                 prompt = build_prompt(task, role, lead, "최종 통합", None, logs)
+                note = None
                 if mock:
                     output = f"[모의 결과 — {lead} · 최종 통합] 참여 에이전트: {', '.join(agents)}"
                     actual, reserved = 0.0, 0.0
                 else:
                     try:
-                        output, actual, reserved = call_model(model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens)
+                        output, actual, reserved, meta = call_with_retries(
+                            model, prompt, req_id, run_cap, day_cap, max_tokens=max_tokens
+                        )
+                        note = meta.get("note")
+                        if note:
+                            recoveries.append({
+                                "agent": lead, "phase": "최종 통합", "note": note,
+                                "model": meta.get("model", model), "primary": model,
+                            })
                     except Exception as exc:
                         err_label = safe_error(exc)
                         if is_transient_error(exc):
                             skipped[lead] = err_label
                             final_err = err_label
-                            logs.append({
-                                "agent": lead, "phase": "최종 통합", "target": None,
-                                "output": f"[건너뜀: {err_label}]",
-                            })
+                            logs.append(_log_entry(lead, "최종 통합", None, f"[건너뜀: {err_label}]"))
                             continue
                         status = f"stopped_{err_label}"
-                        logs.append({
-                            "agent": lead, "phase": "최종 통합", "target": None,
-                            "output": f"[중단됨: {err_label}]",
-                        })
+                        logs.append(_log_entry(lead, "최종 통합", None, f"[중단됨: {err_label}]"))
                         abort = True
                         break
                 if secret_found(output):
                     status = "blocked_secret_output"
                     output = "[응답에서 비밀값 의심 문자열이 감지되어 저장을 차단했습니다.]"
-                    logs.append({"agent": lead, "phase": "최종 통합", "target": None, "output": output})
+                    logs.append(_log_entry(lead, "최종 통합", None, output))
                     abort = True
                     break
                 total_cost += actual
                 total_reserved += reserved
-                logs.append({"agent": lead, "phase": "최종 통합", "target": None, "output": output})
+                logs.append(_log_entry(lead, "최종 통합", None, output, note))
                 final_done = True
                 break
             if not abort:
@@ -383,18 +500,24 @@ def run_request(req: dict) -> tuple[str, str]:
     if status == "ok" and skipped and len(agents) == 1:
         status = f"stopped_{list(skipped.values())[-1]}"
 
+    fallback_used = [r for r in recoveries if r["model"] != r["primary"]]
+    retried_ok = [r for r in recoveries if r["model"] == r["primary"]]
+    fallback_line = ", ".join(f"{r['agent']} · {r['phase']} → {r['model']}" for r in fallback_used)
+    retry_line = ", ".join(f"{r['agent']} · {r['phase']}" for r in retried_ok)
     header = [
         f"# AI 협업실 자동 결과 · {req_id}",
         f"- **상태**: `{status}`",
         f"- **모드**: `{'mock' if mock else 'api'}`",
         f"- **참여 에이전트**: {', '.join(agents)}",
         *( [f"- **건너뜀(일시 오류)**: {', '.join(f'{a} ({e})' for a, e in skipped.items())}"] if skipped else [] ),
+        *( [f"- **우회 모델 사용**: {fallback_line}"] if fallback_used else [] ),
+        *( [f"- **일시 오류 재시도 성공**: {retry_line}"] if retried_ok else [] ),
         f"- **응답 비용 / 예약 누적**: `${total_cost:.6f}` / `${total_reserved:.6f}`",
         f"- **완료 시각(UTC)**: `{datetime.now(timezone.utc).isoformat()}`",
         f"- **원 요청**: {task}",
         "",
     ]
-    body = [f"## {e['agent']} · {e['phase']}\n{e['output']}\n" for e in logs]
+    body = [f"## {_section_heading(e)}\n{e['output']}\n" for e in logs]
     return status, "\n".join(header + body)
 
 

@@ -113,20 +113,52 @@ local function minSize(o,w,h)
 	local c=Instance.new("UISizeConstraint");c.Name="MinSize";c.MinSize=Vector2.new(w,h);c.Parent=o
 	return o
 end
-local touch=UIS.TouchEnabled and not UIS.KeyboardEnabled
-local landing=panel(gui,.5,.5,.89,.80,navy,.02);landing.AnchorPoint=Vector2.new(.5,.5)
-local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(960,560);cap.Parent=landing
-local kicker=text(landing,"E V O   /   A L P H A   0 . 5",.07,.05,.86,.065,{fg="5DE8EF",size=22})
-local title=text(landing,"깃발 공성전",.07,.12,.86,.19,{size=53})
-text(landing,"깃발 6초 점령    ›    보호막 20초 해제    ›    기지 파괴",.07,.33,.86,.085,{fg="FFD68A",size=23})
-text(landing,"3대3 · 6분   /   같은 서버에서 최대 6명, 빈 자리는 봇이 채웁니다.",.075,.44,.85,.09,{fg=muted,size=16,regular=true})
-local picker={}
-local roleLabels={RUBIT="루빗\n그림자 유인",BASTION="돌가온\n밀어내기",LUMI="빛모아\n팀 회복"}
-for i,name in ipairs({"RUBIT","BASTION","LUMI"}) do
-	picker[name]=text(landing,roleLabels[name],.053+(i-1)*.302,.58,.288,.225,{button=true,bg=({"543661","214E63","255844"})[i],size=23})
-	picker[name].Name="Join"..name
+local function fmt(n)
+	n=math.floor(tonumber(n) or 0)
+	local s=tostring(math.abs(n))
+	local out=(s:reverse():gsub("(%d%d%d)","%1,")):reverse()
+	if out:sub(1,1)=="," then out=out:sub(2) end
+	return (n<0 and "-" or "")..out
 end
-local entryStatus=text(landing,"영웅을 선택하면 시작  ·  비공개 테스트 빌드",.07,.856,.86,.08,{fg=muted,size=16})
+local touch=UIS.TouchEnabled and not UIS.KeyboardEnabled
+local roleInfo={
+	RUBIT={ko="루빗",tag="근거리 · 기동",desc="스피드 대시 · 잔상 유인",hue="B07CFF",base="543661",lit="6F4789"},
+	BASTION={ko="돌가온",tag="탱커 · 방어",desc="밀어내기 · TERRAGON",hue="FF9B63",base="214E63",lit="2E6E8C"},
+	LUMI={ko="빛모아",tag="원거리 · 지원",desc="범위 회복 · LUMION",hue="5BE5A3",base="255844",lit="33795E"},
+}
+local roleOrder={"RUBIT","BASTION","LUMI"}
+local selectedRole="RUBIT"
+local selectOpen,lobbyMode=false,false
+local lobbyStatus="영웅을 고르고 플레이를 누르세요  ·  비공개 테스트 빌드"
+-- Lobby / Title screen (shown on join and when returning via "로비로").
+local landing=panel(gui,.5,.5,.89,.80,navy,.02);landing.AnchorPoint=Vector2.new(.5,.5);landing.Name="Lobby"
+local cap=Instance.new("UISizeConstraint");cap.MaxSize=Vector2.new(960,560);cap.Parent=landing
+stroke(landing,"E8C15A",2,.35)
+local logo=text(landing,"EVO",.055,.045,.40,.235,{fg="E8C15A",size=54});logo.Name="LobbyLogo"
+local kicker=text(landing,"A L P H A   0 . 5   /   F L A G   S I E G E",.055,.29,.60,.072,{fg="5DE8EF",size=13,regular=true});kicker.Name="LobbyKicker"
+local subtitle=text(landing,"3v3 깃발 공성전 · Solaris Arena",.055,.372,.60,.11,{size=23});subtitle.Name="LobbySubtitle"
+local heroBadge=panel(landing,.055,.505,.60,.205,"14344A",1);heroBadge.Name="HeroBadge";stroke(heroBadge,"E8C15A",2)
+local badgeName=text(heroBadge,"",.025,.08,.36,.84,{fg="E8C15A",size=20});badgeName.Name="HeroBadgeName"
+local badgeRole=text(heroBadge,"",.395,.06,.585,.88,{fg="FFE1A6",size=14,regular=true});badgeRole.Name="HeroBadgeRole"
+local entryStatus=text(landing,lobbyStatus,.055,.73,.60,.10,{fg=muted,size=15,regular=true});entryStatus.Name="LobbyStatus"
+local hint=text(landing,"3대3 · 6분 · 같은 서버 최대 6명, 빈 자리는 봇",.055,.855,.60,.08,{fg="7FA3B5",size=12,regular=true});hint.Name="LobbyHint"
+local playButton=text(landing,"플레이",.675,.235,.28,.285,{button=true,bg="E8C15A",fg=navy,size=34,radius=14});playButton.Name="PlayButton";stroke(playButton,"FFE9A8",2);minSize(playButton,140,52)
+local selectButton=text(landing,"캐릭터 선택",.675,.585,.28,.19,{button=true,bg="17616A",fg=white,size=20,radius=12});selectButton.Name="SelectButton";stroke(selectButton,"2CD7E8",2);minSize(selectButton,140,42)
+-- Character Select overlay: 3 playable Blender 3D heroes (RUBIT, BASTION=Mesh42 TERRAGON, LUMI=Mesh41 LUMION).
+local select=panel(gui,.5,.5,1,1,"061420",.25);select.AnchorPoint=Vector2.new(.5,.5);select.Visible=false;select.Name="CharacterSelect"
+local selectCard=panel(select,.5,.5,.93,.90,navy,.02);selectCard.AnchorPoint=Vector2.new(.5,.5);selectCard.Name="SelectCard"
+local selCap=Instance.new("UISizeConstraint");selCap.MaxSize=Vector2.new(960,560);selCap.Parent=selectCard
+stroke(selectCard,"E8C15A",2,.35)
+local selectTitle=text(selectCard,"캐릭터 선택",.035,.035,.52,.135,{fg="E8C15A",size=28});selectTitle.Name="SelectTitle"
+local selectHint=text(selectCard,"영웅을 누르면 선택 후 바로 경기에 참가합니다",.035,.18,.70,.085,{fg=muted,size=13,regular=true});selectHint.Name="SelectHint"
+local closeSelect=text(selectCard,"닫기",.85,.05,.115,.125,{button=true,bg="1C3B4E",fg=white,size=14,radius=10});closeSelect.Name="CloseSelect";minSize(closeSelect,60,32)
+local picker={}
+for i,name in ipairs(roleOrder) do
+	local info=roleInfo[name]
+	local card=text(selectCard,("%s  %s\n%s\n%s"):format(info.ko,name,info.tag,info.desc),.035+(i-1)*.318,.30,.295,.655,{button=true,bg=info.base,size=20,radius=14})
+	card.Name="Join"..name;card.AutoButtonColor=false;stroke(card,info.hue,2)
+	picker[name]=card
+end
 local hud=panel(gui,0,0,1,1,navy,1);hud.Visible=false
 local blue=text(hud,"",.16,.015,.25,.081,{bg="154960",fg="BDF6FF",size=23})
 local amber=text(hud,"",.59,.015,.25,.081,{bg="583A2E",fg="FFD0A5",size=23})
@@ -143,19 +175,26 @@ local life=panel(hud,.285,.943,.34,.020,"29495A")
 local lifeFill=panel(life,0,0,1,1,"5BE5A3")
 local death=text(hud,"",.27,.735,.38,.075,{bg=navy,fg="FFE5B4",size=20});death.Visible=false
 local rules=text(hud,"WASD 이동 · Space 공격 · Q 대시 · E 역할 기술 · R 각성 · F 기지 집중",.13,.958,.74,.036,{size=13,fg=muted});rules.Visible=not touch
-local result=panel(gui,.5,.50,.90,.78,navy,.01);result.AnchorPoint=Vector2.new(.5,.5);result.Visible=false
+local result=panel(gui,.5,.50,.90,.78,navy,.01);result.AnchorPoint=Vector2.new(.5,.5);result.Visible=false;result.Name="Result"
 local resultLimit=Instance.new("UISizeConstraint");resultLimit.MaxSize=Vector2.new(980,540);resultLimit.Parent=result
-local resultTitle=text(result,"",.07,.055,.86,.16,{size=40})
-local resultMeta=text(result,"",.075,.20,.85,.11,{size=19,fg="C3DAEB"})
-local statTitle=text(result,"",.07,.335,.86,.08,{size=19,fg="F7D4AD"})
+stroke(result,"E8C15A",2,.35)
+local resultTitle=text(result,"",.055,.035,.40,.155,{size=34});resultTitle.Name="ResultTitle"
+local resultMeta=text(result,"",.46,.045,.49,.135,{size=14,fg="C3DAEB"});resultMeta.Name="ResultMeta"
+local summary=text(result,"",.055,.20,.89,.068,{size=13,fg="9FC3D6",regular=true});summary.Name="MatchSummary"
+local mvpCard=panel(result,.055,.278,.89,.195,"132B40",1);mvpCard.Name="MvpCard";rounded(mvpCard,10);stroke(mvpCard,"E8C15A",2)
+local mvpBadge=text(mvpCard,"MVP",.014,.16,.10,.68,{bg="E8C15A",fg=navy,size=17,radius=8});mvpBadge.Name="MvpBadge"
+local mvpName=text(mvpCard,"",.125,.10,.40,.80,{size=19});mvpName.Name="MvpName"
+local mvpStats=text(mvpCard,"",.535,.10,.45,.80,{size=12,fg="FFE1A6",regular=true});mvpStats.Name="MvpStats"
+local statTitle=text(result,"",.055,.487,.89,.062,{size=13,fg="F7D4AD"});statTitle.Name="MyStatsTitle"
 local cardKeys={"영웅 피해","기지 피해","깃발 유지","지원 회복"}
 local cards={}
 for i,n in ipairs(cardKeys) do
-	cards[i]=text(result,n,.044+(i-1)*.23,.445,.22,.23,{size=21,bg="234356"})
+	cards[i]=text(result,n,.055+(i-1)*.226,.556,.212,.155,{size=15,bg="234356"})
+	cards[i].Name="StatCard"..i
 end
-local again=text(result,"다시 경기",.30,.725,.40,.13,{button=true,bg="17616A",size=23})
-minSize(again,220,48)
-local rank=text(result,"테스트 경기 · 랭크 점수는 반영되지 않습니다.",.07,.875,.86,.07,{size=14,fg=muted})
+local again=text(result,"다시 경기",.16,.737,.36,.155,{button=true,bg="E8C15A",fg=navy,size=21,radius=12});again.Name="AgainButton";stroke(again,"FFE9A8",2);minSize(again,180,44)
+local toLobby=text(result,"로비로",.56,.737,.28,.155,{button=true,bg="1C3B4E",fg=white,size=19,radius=12});toLobby.Name="LobbyButton";stroke(toLobby,"2CD7E8",2);minSize(toLobby,140,44)
+local rank=text(result,"테스트 경기 · 랭크 점수는 반영되지 않습니다.",.16,.912,.68,.06,{size=11,fg=muted});rank.Name="RankNote"
 local pad=panel(hud,.016,.640,.19,.296,"0E2C3D",.45)
 local padAspect=Instance.new("UIAspectRatioConstraint");padAspect.AspectRatio=1;padAspect.Parent=pad
 circle(pad);stroke(pad,"E8C15A",3)
@@ -264,13 +303,43 @@ local function resetInputs(notify)
 		remote:FireServer("move",0,0,false);lastX,lastZ,lastAttack,sendTimer=0,0,false,0
 	end
 end
+local function refreshSelection()
+	local info=roleInfo[selectedRole]
+	badgeName.Text=("%s  %s"):format(info.ko,selectedRole)
+	badgeRole.Text=("%s\n%s"):format(info.tag,info.desc)
+	badgeRole.TextColor3=col(info.hue)
+	for name,card in pairs(picker) do
+		local on=name==selectedRole
+		local st=card:FindFirstChildOfClass("UIStroke")
+		if st then st.Color=col(on and "E8C15A" or roleInfo[name].hue);st.Thickness=on and 4 or 2 end
+		card.BackgroundColor3=col(on and roleInfo[name].lit or roleInfo[name].base)
+	end
+end
 local function join(name)
-	meRole=name;entryStatus.Text="참가 요청 중…";remote:FireServer("join",name)
+	-- Existing server role claim flow: whitelist check here, then server S.claim / rematch sim reset.
+	if type(name)~="string" or not S.roles[name] then return end
+	meRole=name;selectedRole=name
+	selectOpen=false;select.Visible=false
+	refreshSelection()
+	entryStatus.Text="참가 요청 중…"
+	remote:FireServer("join",name)
 end
 for name,b in pairs(picker) do
 	b.Activated:Connect(function() join(name) end)
 end
-again.Activated:Connect(function() join(meRole) end)
+playButton.Activated:Connect(function() join(selectedRole) end)
+selectButton.Activated:Connect(function()
+	if type(net)=="table" and landing.Visible then selectOpen=true;select.Visible=true;refreshSelection() end
+end)
+closeSelect.Activated:Connect(function() selectOpen=false;select.Visible=false end)
+again.Activated:Connect(function() join(selectedRole) end)
+toLobby.Activated:Connect(function()
+	lobbyMode=true;selectOpen=false;select.Visible=false
+	result.Visible=false;hud.Visible=false;landing.Visible=true
+	entryStatus.Text=lobbyStatus
+	refreshSelection()
+end)
+refreshSelection()
 local function stickMove(pos)
 	local middle=pad.AbsolutePosition+pad.AbsoluteSize/2
 	local delta=Vector2.new(pos.X,pos.Y)-middle
@@ -376,13 +445,21 @@ local function meRow(p) return p and p.actors and p.actors[p.me] end
 local function show(p)
 	local a=meRow(p)
 	if p.mode~="play" and (stick or attack or heldTouch) then resetInputs(false) end
-	landing.Visible=p.mode=="lobby" or p.mode=="play" and not a
+	local inLobby=p.mode=="lobby" or p.mode=="play" and not a or p.mode=="finish" and lobbyMode
+	if not inLobby then selectOpen=false end
+	landing.Visible=inLobby
+	select.Visible=selectOpen
 	hud.Visible=p.mode=="play" and a~=nil
-	result.Visible=p.mode=="finish"
-	if p.mode=="play" and not a then
-		local full=true
-		for _,q in ipairs(p.actors) do if q.bot then full=false;break end end
-		local status=full and "현재 참가석이 꽉 찼어요." or "영웅을 골라 진행 중인 경기에 참가"
+	result.Visible=p.mode=="finish" and not lobbyMode
+	if landing.Visible then
+		local status
+		if p.mode=="play" then
+			local full=true
+			for _,q in ipairs(p.actors) do if q.bot then full=false;break end end
+			status=full and "현재 참가석이 꽉 찼어요." or "영웅을 골라 진행 중인 경기에 참가"
+		else
+			status=lobbyStatus
+		end
 		if entryStatus.Text~=status then entryStatus.Text=status end
 	end
 	blue.Text=("청록 기지  %d"):format(p.blue)
@@ -438,15 +515,43 @@ local function show(p)
 		local won=a~=nil and p.winner~=0 and p.winner==p.team
 		resultTitle.TextColor3=col(won and "8EFFE0" or p.winner==0 and "E8D8A8" or "FFD3B0")
 		local reasons={core="기지 파괴",time="제한시간 · 남은 기지 체력",overtime="연장 · 깃발 점령",draw="연장 시간 종료"}
-		resultMeta.Text=("%s  /  청록 %d : %d 주황"):format(reasons[p.reason] or "",p.blue,p.amber)
-		statTitle.Text=a and ("%s  ·  처치 %d / 쓰러짐 %d"):format(roles[a.role],a.stats.ko,a.stats.dead) or "관전 결과"
-		local ns=a and {tostring(a.stats.hero),tostring(a.stats.core),("%.1f초"):format(a.stats.hold),tostring(a.stats.heal)} or {"—","—","—","—"}
+		resultMeta.Text=("%s  /  청록 %s : %s 주황"):format(reasons[p.reason] or "",tostring(p.blue or "—"),tostring(p.amber or "—"))
+		resultMeta.TextColor3=col(p.winner==0 and "E8D8A8" or "C3DAEB")
+		-- Match summary uses only real snapshot fields (team cores, flag captures, elapsed time).
+		local secs=type(p.t)=="number" and p.t or 0
+		summary.Text=("경기 요약  ·  기지 %s : %s  ·  깃발 점령 %d : %d  ·  경기 시간 %s"):format(tostring(p.blue or "—"),tostring(p.amber or "—"),p.blueTakes or 0,p.amberTakes or 0,("%02d:%02d"):format(math.floor(secs/60),math.floor(secs%60)))
+		-- MVP: derived from snapshot actor stats on the winning side (both sides for a draw).
+		-- contribution = hero damage + core damage + KO*100 + heal*0.5 + flag hold*20
+		local mvp,best=nil,nil
+		for _,q in ipairs(p.actors or {}) do
+			local st=q.stats
+			if type(st)=="table" and (p.winner==0 or q.team==p.winner) then
+				local score=(st.hero or 0)+(st.core or 0)+(st.ko or 0)*100+(st.heal or 0)*.5+(st.hold or 0)*20
+				if not best or score>best then mvp=q;best=score end
+			end
+		end
+		if mvp then
+			local st=mvp.stats
+			local tagline=mvp.id==p.me and "  ·  나" or mvp.bot and "  ·  BOT" or ""
+			mvpBadge.Visible=true
+			mvpName.Text=("%s %s  ·  %s%s"):format(roles[mvp.role] or mvp.role,mvp.role,mvp.team==-1 and "청록" or "주황",tagline)
+			mvpName.TextColor3=col(palette[mvp.team] or white)
+			mvpStats.Text=("종합 기여 %s\n영웅 %s · 기지 %s · 처치 %d · 유지 %.1f초 · 회복 %s"):format(fmt(best),fmt(st.hero or 0),fmt(st.core or 0),math.floor(st.ko or 0),st.hold or 0,fmt(st.heal or 0))
+		else
+			mvpBadge.Visible=false
+			mvpName.Text="MVP 집계 없음";mvpName.TextColor3=col(white)
+			mvpStats.Text="이 스냅샷에 영웅 통계가 없습니다."
+		end
+		statTitle.Text=a and ("내 기록  ·  %s  ·  처치 %d / 쓰러짐 %d  ·  각성 %d%%"):format(roles[a.role],math.floor(a.stats.ko or 0),math.floor(a.stats.dead or 0),math.floor(p.charge or 0)) or "관전 결과 — 내 참가 기록 없음"
+		local ns=a and {fmt(a.stats.hero or 0),fmt(a.stats.core or 0),("%.1f초"):format(a.stats.hold or 0),fmt(a.stats.heal or 0)} or {"—","—","—","—"}
 		for i,b in ipairs(cards) do b.Text=cardKeys[i].."\n"..ns[i] end
 	end
+
 end
 stream.OnClientEvent:Connect(function(p)
 	if p.epoch~=oldEpoch then
 		oldEpoch=p.epoch;seenEvent=0;lastPhase=nil
+		lobbyMode=false;selectOpen=false;select.Visible=false
 		resetInputs(false)
 		for _,a in pairs(actors) do a.m:Destroy() end
 		table.clear(actors)

@@ -29,4 +29,8 @@ lune run test_transport
 
 `cd evo/solaris` 후 `lune run build.luau`로 장소 파일을 재생성합니다. [원본 실행 가이드](solaris/README_KO.md) · [반영 및 검증 범위](docs/SOLARIS_IMPORT.md) · [종합 인수인계](docs/EVO_피클_인수인계.md).
 
+## 아트 바이블
+
+2026-12-31 아트 바이블 이미지 17장에서 정리한 맵 6단계 시간대·보스 3종·야생 몹 4종·영웅 로스터 10종·UI 8종과 MVP→출시 로드맵은 [docs/ART_BIBLE.md](docs/ART_BIBLE.md)에 있습니다.
+
 이 공개 인계에는 기획·소스(필수 내장 메시 데이터 포함)·빌드 및 테스트 코드만 포함합니다. Blender 원본, GLB, 렌더 이미지, ZIP, 사전 빌드 파일은 별도 보존합니다.

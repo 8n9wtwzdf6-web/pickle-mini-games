@@ -26,6 +26,14 @@ return function(R)
 	Vfx.PILLAR_RADIUS = 2.3
 	Vfx.RING_Y = 0.14
 	Vfx.ARROW_DISTANCES = { 2.2, 3.6, 5.0 }
+	-- Graphics polish (2026-01-01): floating halo ring + rising gold motes on the flag pillar and a small
+	-- hero glow light on the range ring pivot. Halo is 12 parts (outside the 64 pillar/range/arrow parts).
+	Vfx.HALO_Y = 1.35
+	Vfx.HALO_RADIUS = 3.5
+	Vfx.HALO_TRANSPARENCY = { neutral = 0.50, capturing = 0.34, contested = 0.36, breach = 0.28, waiting = 0.62 }
+	Vfx.SPARK_RATE = { neutral = 8, capturing = 12, contested = 12, breach = 14, waiting = 5 }
+	Vfx.MAX_EMITTER_RATE = 16
+	Vfx.HERO_LIGHT = { brightness = 0.55, range = 7 }
 
 	local function part(parent, name, hex, size, cf, shape, transparency)
 		local p = I.new("Part")
@@ -75,6 +83,39 @@ return function(R)
 		local inner = part(pillarFolder, "FlagPillarCore", Vfx.GOLD_CORE, v(H - 0.2, 2.0, 2.0), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", 0.48)
 		local top = ringSegments(pillarFolder, "FlagPillarTop", Vfx.GOLD_TRIM, 0.5 + H, RAD + 0.05, 12, 0.42, 0.34, 0.05)
 		local bottom = ringSegments(pillarFolder, "FlagPillarBottom", Vfx.GOLD_TRIM, 0.42, RAD + 0.05, 12, 0.42, 0.34, 0.05)
+		-- Floating gold halo ring around the pillar; brightens with the flag state and hides with the folder.
+		local halo = ringSegments(pillarFolder, "PillarHalo", Vfx.GOLD_TRIM, Vfx.HALO_Y, Vfx.HALO_RADIUS, 12, 0.34, 0.12, Vfx.HALO_TRANSPARENCY.neutral)
+		-- Rising gold motes: ParticleEmitter parented to the pillar base disc (local +X = world up after the
+		-- 90 deg Z turn). Built only when the sequence constructors are available (real engine); mocks skip it.
+		local motes = nil
+		do
+			local NR, NS, NSK, CS, V2 = R.NumberRange or NumberRange, R.NumberSequence or NumberSequence, R.NumberSequenceKeypoint or NumberSequenceKeypoint, R.ColorSequence or ColorSequence, R.Vector2 or Vector2
+			if NR and NS and NSK and CS and V2 then
+				local ok, pe = pcall(function()
+					local e = I.new("ParticleEmitter")
+					e.Name = "PillarMotes"
+					e.Rate = Vfx.SPARK_RATE.neutral
+					e.Lifetime = NR.new(1.1, 1.9)
+					e.Speed = NR.new(1.4, 2.6)
+					e.SpreadAngle = V2.new(14, 14)
+					e.EmissionDirection = E.NormalId.Right
+					e.Acceleration = v(0, 1.1, 0)
+					e.Drag = 0.8
+					e.Size = NS.new({ NSK.new(0, 0.18), NSK.new(0.4, 0.42), NSK.new(1, 0) })
+					e.Transparency = NS.new({ NSK.new(0, 0.25), NSK.new(1, 1) })
+					e.Color = CS.new(K.fromHex(Vfx.GOLD_CORE))
+					e.LightEmission = 1
+					e.LightInfluence = 0
+					e.Rotation = NR.new(0, 360)
+					e.RotSpeed = NR.new(-40, 40)
+					e.ZOffset = 0.2
+					e.Enabled = true
+					e.Parent = base
+					return e
+				end)
+				if ok then motes = pe end
+			end
+		end
 
 		-- 2) Cyan hero range ring (parented to a Model whose pivot is the ring centre).
 		-- The pivot is an unrotated transparent part at the origin: the disc itself is rotated 90deg about Z
@@ -84,6 +125,18 @@ return function(R)
 		ring.model.Name = "HeroRange"
 		ring.model.Parent = root
 		local ringPivot = part(ring.model, "RangePivot", "FFFFFF", v(0.1, 0.1, 0.1), c(0, 0, 0), nil, 1)
+		-- One short-range hero glow light (Shadows off, 1 light for the whole match) hidden with the range ring.
+		do
+			pcall(function()
+				local pl = I.new("PointLight")
+				pl.Name = "HeroGlow"
+				pl.Brightness = Vfx.HERO_LIGHT.brightness
+				pl.Range = Vfx.HERO_LIGHT.range
+				pl.Color = K.fromHex(Vfx.CYAN)
+				pl.Shadows = false
+				pl.Parent = ringPivot
+			end)
+		end
 		ring.fill = disc(ring.model, "RangeFill", Vfx.CYAN, 0, Vfx.REACH.RUBIT, 0.05, 0.88)
 		ring.arcs = ringSegments(ring.model, "RangeRing", Vfx.CYAN, 0, Vfx.REACH.RUBIT, Vfx.RING_SEGMENTS, 0.36, 0.1, 0.2)
 		ring.model.PrimaryPart = ringPivot
@@ -110,7 +163,7 @@ return function(R)
 
 		return {
 			workspace = workspace, root = root,
-			pillar = { folder = pillarFolder, base = base, core = core, inner = inner, top = top, bottom = bottom },
+			pillar = { folder = pillarFolder, base = base, core = core, inner = inner, top = top, bottom = bottom, halo = halo, motes = motes },
 			ring = ring, arrow = arrow,
 		}
 	end
@@ -128,6 +181,17 @@ return function(R)
 		if (flag.p or 0) > 0 then return Vfx.TEAM[flag.team] or Vfx.GOLD, 0.56 end
 		if (flag.ready or 0) > 0 then return Vfx.GOLD_TRIM, 0.74 end
 		return Vfx.GOLD, Vfx.NEUTRAL_TRANSPARENCY
+	end
+
+	-- Pure: same inputs -> pillar state name used for the halo transparency and the mote emission rate.
+	function Vfx.pillarKind(state)
+		local flag = state.flag or {}
+		local open = state.open or 0
+		if open ~= 0 then return "breach" end
+		if flag.contested then return "contested" end
+		if (flag.p or 0) > 0 then return "capturing" end
+		if (flag.ready or 0) > 0 then return "waiting" end
+		return "neutral"
 	end
 
 	local function resizeRing(ring, radius)
@@ -162,6 +226,18 @@ return function(R)
 		local pulse = 0.035 * math.sin(t * 3)
 		h.pillar.core.Color = K.fromHex(hex)
 		h.pillar.core.Transparency = math.clamp(alpha + pulse, 0, 1)
+		local kind = Vfx.pillarKind(state)
+		if h.pillar.halo then
+			local vis = math.clamp((Vfx.HALO_TRANSPARENCY[kind] or Vfx.HALO_TRANSPARENCY.neutral) + 0.04 * math.sin(t * 4), 0, 1)
+			for _, seg in ipairs(h.pillar.halo) do
+				seg.Color = K.fromHex(hex)
+				seg.Transparency = vis
+			end
+		end
+		if h.pillar.motes then
+			local rate = Vfx.SPARK_RATE[kind] or Vfx.SPARK_RATE.neutral
+			if h.sparkRate ~= rate then h.sparkRate = rate; h.pillar.motes.Rate = rate end
+		end
 		if heroOn then
 			resizeRing(h.ring, Vfx.REACH[hero.role] or Vfx.REACH.RUBIT)
 			h.ring.model:PivotTo(c(hero.x, Vfx.RING_Y, hero.z))

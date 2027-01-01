@@ -15,6 +15,32 @@ local BlenderAssets = {}
 BlenderAssets.keepAlive = {}
 BlenderAssets.lastMode = nil
 
+-- Graphics polish (2026-01-01): baked vertex colours get a small saturation/contrast gain and the
+-- MeshPart a touch of Reflectance so heroes and terrain read crisp under the bright daytime sky and
+-- EnvironmentSpecularScale instead of flat matte chalk. Pure string math: no Roblox globals needed.
+BlenderAssets.REFLECTANCE = 0.04
+BlenderAssets.SATURATION_GAIN = 1.18
+BlenderAssets.CONTRAST_GAIN = 1.06
+function BlenderAssets.tuneHex(hex)
+	if type(hex) ~= "string" or #hex ~= 6 or hex:match("^%x%x%x%x%x%x$") == nil then
+		return hex
+	end
+	local r = tonumber(hex:sub(1, 2), 16) / 255
+	local g = tonumber(hex:sub(3, 4), 16) / 255
+	local b = tonumber(hex:sub(5, 6), 16) / 255
+	local l = 0.299 * r + 0.587 * g + 0.114 * b
+	r = l + (r - l) * BlenderAssets.SATURATION_GAIN
+	g = l + (g - l) * BlenderAssets.SATURATION_GAIN
+	b = l + (b - l) * BlenderAssets.SATURATION_GAIN
+	local function curve(c)
+		return 0.5 + (c - 0.5) * BlenderAssets.CONTRAST_GAIN
+	end
+	local function byte(c)
+		return math.clamp(math.floor(math.clamp(c, 0, 1) * 255 + 0.5), 0, 255)
+	end
+	return string.format("%02X%02X%02X", byte(curve(r)), byte(curve(g)), byte(curve(b)))
+end
+
 local function finite(x)
 	return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
 end
@@ -116,7 +142,7 @@ function BlenderAssets.build(raw, opts)
 	local ok, fillErr = pcall(function()
 		local colors = {}
 		for i = 1, #palette do
-			colors[i] = mesh:AddColor(Color3.fromHex(palette[i]), 1)
+			colors[i] = mesh:AddColor(Color3.fromHex(BlenderAssets.tuneHex(palette[i])), 1)
 		end
 		local ids = {}
 		local count = #verts / 3
@@ -196,6 +222,7 @@ function BlenderAssets.build(raw, opts)
 	part.CastShadow = false
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = Color3.new(1, 1, 1)
+	part.Reflectance = BlenderAssets.REFLECTANCE
 	part.Size = size
 	part.CFrame = CFrame.new(center)
 	return { part = part, mode = mode, center = center, size = size, scale = scale, stats = stats }

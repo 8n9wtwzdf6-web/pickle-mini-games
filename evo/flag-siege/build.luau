@@ -31,6 +31,27 @@ local bloom=make(light,"BloomEffect","SolarHalo")
 bloom.Intensity=.28;bloom.Size=23;bloom.Threshold=1.12
 local grade=make(light,"ColorCorrectionEffect","SolarisGrade")
 grade.Saturation=.17;grade.Contrast=.075
+-- Graphics polish (2026-01-01): built-in Sky / Atmosphere / Clouds / SunRaysEffect (no uploaded asset IDs;
+-- the Sky keeps Roblox's default built-in skybox textures) + environment lighting scales.
+-- Exactly one of each: clear stale copies first.
+for _,o in ipairs(light:GetChildren()) do
+	if o:IsA("Atmosphere") or o:IsA("Clouds") or o:IsA("Sky") or o:IsA("SunRaysEffect") then o:Destroy() end
+end
+local sky1p=LP.presets.sky1
+local atm=make(light,"Atmosphere","SolarisAtmosphere")
+atm.Density=sky1p.atmosphere.density;atm.Offset=sky1p.atmosphere.offset;atm.Haze=sky1p.atmosphere.haze;atm.Glare=sky1p.atmosphere.glare
+atm.Color=R.Color3.fromRGB(sky1p.atmosphere.color[1],sky1p.atmosphere.color[2],sky1p.atmosphere.color[3])
+atm.Decay=R.Color3.fromRGB(sky1p.atmosphere.decay[1],sky1p.atmosphere.decay[2],sky1p.atmosphere.decay[3])
+local clouds=make(light,"Clouds","SolarisClouds")
+clouds.Cover=sky1p.clouds.cover;clouds.Density=sky1p.clouds.density
+clouds.Color=R.Color3.fromRGB(sky1p.clouds.color[1],sky1p.clouds.color[2],sky1p.clouds.color[3]);clouds.Enabled=true
+local sky=make(light,"Sky","SolarisSky")
+sky.CelestialBodiesShown=true;sky.StarCount=3000;sky.SunAngularSize=14;sky.MoonAngularSize=9
+local rays=make(light,"SunRaysEffect","SolarRays")
+rays.Intensity=sky1p.sunRays.intensity;rays.Spread=sky1p.sunRays.spread;rays.Enabled=sky1p.sunRays.intensity>0
+light.EnvironmentDiffuseScale=sky1p.envDiffuse
+light.EnvironmentSpecularScale=sky1p.envSpecular
+pcall(function() light.Technology=R.Enum.Technology.Future end)
 local stage=make(w,"Folder","SiegeStage")
 local function slab(n,hex,x,z,length,width,top,depth,fx)
 	return A.part(stage,n,hex,V(length,depth,width),C(x,top-depth/2,z),nil,fx)
@@ -84,8 +105,11 @@ A.part(beacon,"Standard","FFC971",V(2.7,1.59,.32),C(1.31,3.71,0)*R.CFrame.Angles
 local Rim=require("./src/SolarisRim")(R)
 Rim.build(w,A)
 local rimParts=#w.SolarisRim:GetChildren()+#w.SolarisStreams:GetChildren()
+-- Graphics polish: Unite-style floor overlay in its own Workspace.ArenaPolish folder (SiegeStage untouched).
+local Polish=require("./src/ArenaPolish")(R)
+local polishFolder,polishCount=Polish.build(w,A,S.rules)
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","CombatVfx"}) do script(rs,"ModuleScript",n) end
 -- Blender data modules (Solaris 0.7 Mesh41/42 heroes TERRAGON/LUMION + Mesh48..53 terrain), one-line JSON returns.
 local blender=make(rs,"Folder","BlenderMeshes")
 local meshNames={"Mesh41","Mesh42","Mesh48","Mesh49","Mesh50","Mesh51","Mesh52","Mesh53"}
@@ -124,4 +148,39 @@ for _,o in ipairs(rl:GetChildren()) do
 end
 assert(bloomCount==1 and gradeCount==1 and rl.SolarHalo and rl.SolarisGrade and rl.GlobalShadows==true)
 assert(ws.SolarisRim and ws.SolarisStreams and rimParts<=140)
-print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)
+-- Graphics polish asserts: sky stack, arena polish overlay, waterfall foam and mist emitters.
+local function countChildren(parent,class) local n=0 for _,o in ipairs(parent:GetChildren()) do if o:IsA(class) then n+=1 end end return n end
+assert(countChildren(rl,"Atmosphere")==1 and countChildren(rl,"Clouds")==1 and countChildren(rl,"Sky")==1 and countChildren(rl,"SunRaysEffect")==1,"sky stack unique")
+assert(rl.SolarisAtmosphere and rl.SolarisClouds and rl.SolarisSky and rl.SolarRays,"sky stack names")
+assert(rl.SolarisSky.SkyboxBk=="rbxasset://textures/sky/sky512_bk.tex" and rl.SolarisSky.CelestialBodiesShown==true,"sky defaults")
+assert(math.abs(rl.SolarisAtmosphere.Density-sky1p.atmosphere.density)<1e-4 and rl.SolarisClouds.Enabled==true and math.abs(rl.SolarRays.Intensity-sky1p.sunRays.intensity)<1e-4,"sky1 initial")
+assert(math.abs(rl.EnvironmentDiffuseScale-sky1p.envDiffuse)<1e-4 and math.abs(rl.EnvironmentSpecularScale-sky1p.envSpecular)<1e-4,"env scales")
+assert(a.ArenaPolish and a.ArenaPolish.Source==fs.readFile("src/ArenaPolish.luau"),"ArenaPolish module")
+assert(a.CombatVfx and a.CombatVfx.Source==fs.readFile("src/CombatVfx.luau"),"CombatVfx module")
+local polish=ws.ArenaPolish
+assert(polish and polish:IsA("Folder"),"ArenaPolish folder")
+local polishParts=0
+for _,p in ipairs(polish:GetDescendants()) do
+	if p:IsA("BasePart") then
+		polishParts+=1
+		assert(p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false and p.CastShadow==false,"polish flags "..p.Name)
+	end
+end
+assert(polishParts==polishCount and polishCount==Polish.TOTAL,"polish count "..polishParts)
+assert(#ws.SiegeStage:GetDescendants()==347,"SiegeStage untouched")
+local foamFolder=ws.SolarisFoam
+assert(foamFolder and foamFolder:IsA("Folder"),"SolarisFoam folder")
+local foamParts=0
+for _,p in ipairs(foamFolder:GetChildren()) do
+	if p:IsA("BasePart") then
+		foamParts+=1
+		assert(p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false and p.CastShadow==false,"foam flags")
+	end
+end
+assert(foamParts==9,"foam parts "..foamParts)
+local mistCount,mistRate=0,0
+for _,p in ipairs(ws.SolarisRim:GetDescendants()) do
+	if p:IsA("ParticleEmitter") and p.Name=="MistEmitter" then mistCount+=1;mistRate+=p.Rate end
+end
+assert(mistCount==9 and mistRate<=80,"mist emitters "..mistCount.." rate "..mistRate)
+print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"foam parts",foamParts,"polish parts",polishParts,"mist emitters",mistCount,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)

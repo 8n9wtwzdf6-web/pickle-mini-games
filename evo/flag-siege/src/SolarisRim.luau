@@ -54,6 +54,42 @@ return function(R)
 			return p
 		end
 
+		-- Gentle mist/spray at the base of each waterfall cluster. ParticleEmitters are not BaseParts, so
+		-- the rim part budget (114) is unchanged; rates stay low for mobile (7/s each, 9 emitters).
+		local function mist(parentPart, rate, size)
+			if not (R.NumberRange and R.NumberSequence and R.NumberSequenceKeypoint and R.ColorSequence and R.Vector2) then
+				return nil
+			end
+			local e = I.new("ParticleEmitter")
+			e.Name = "MistEmitter"
+			e.Rate = rate
+			e.Lifetime = R.NumberRange.new(0.9, 1.7)
+			e.Speed = R.NumberRange.new(0.35, 1.0)
+			e.SpreadAngle = R.Vector2.new(55, 55)
+			e.EmissionDirection = R.Enum.NormalId.Top
+			e.Acceleration = R.Vector3.new(0, 1.4, 0)
+			e.Drag = 2.0
+			e.Size = R.NumberSequence.new({
+				R.NumberSequenceKeypoint.new(0, size * 0.45),
+				R.NumberSequenceKeypoint.new(0.45, size),
+				R.NumberSequenceKeypoint.new(1, 0),
+			})
+			e.Transparency = R.NumberSequence.new({
+				R.NumberSequenceKeypoint.new(0, 0.55),
+				R.NumberSequenceKeypoint.new(0.5, 0.72),
+				R.NumberSequenceKeypoint.new(1, 1),
+			})
+			e.Color = R.ColorSequence.new(R.Color3.fromRGB(232, 248, 255))
+			e.LightEmission = 0.25
+			e.LightInfluence = 0.3
+			e.Rotation = R.NumberRange.new(0, 360)
+			e.RotSpeed = R.NumberRange.new(-20, 20)
+			e.ZOffset = 0.3
+			e.Enabled = true
+			e.Parent = parentPart
+			return e
+		end
+
 		-- Weir crests: low lips on the outer rim that the cascades pour over.
 		add("Weir", "008BB7", v(116, 1.15, 1.7), c(0, 0.42, NORTH_WEIR_Z))
 		for _, s in ipairs({ -1, 1 }) do
@@ -75,7 +111,8 @@ return function(R)
 				end
 			end
 			for _, j in ipairs({ -3, 0, 3 }) do
-				add("Spray", "EBFAFF", v(1.5, 1.05, 1.25), c(X + j * 0.85, northBase + 0.12, NORTH_Z + 0.5), "Ball")
+				local spray = add("Spray", "EBFAFF", v(1.5, 1.05, 1.25), c(X + j * 0.85, northBase + 0.12, NORTH_Z + 0.5), "Ball")
+				if j == 0 then mist(spray, 7, 1.6) end
 			end
 		end
 
@@ -95,7 +132,8 @@ return function(R)
 					end
 				end
 				for _, j in ipairs({ -2, 2 }) do
-					add("Spray", "EBFAFF", v(1.15, 1.0, 1.45), c(s * (SIDE_X - 0.3), sideBase + 0.1, zc + j * 0.85), "Ball")
+					local spray = add("Spray", "EBFAFF", v(1.15, 1.0, 1.45), c(s * (SIDE_X - 0.3), sideBase + 0.1, zc + j * 0.85), "Ball")
+					if j == -2 then mist(spray, 7, 1.4) end
 				end
 			end
 		end
@@ -129,6 +167,34 @@ return function(R)
 			local pylon = add("TealGlass", "2CD7E8", v(0.8, 2.6, 1.2), c(s * (SIDE_X + 0.1), 1.42, -24), nil, true)
 			pylon.Material = GLASS
 			pylon.Transparency = 0.18
+		end
+
+		-- Foam rings: faint translucent pools at each waterfall cluster base. They live in their own
+		-- Workspace.SolarisFoam folder (BaseParts would count against the rim budget), stay outside the
+		-- court and are not on the +Z camera side.
+		local foamFolder = I.new("Folder")
+		foamFolder.Name = "SolarisFoam"
+		foamFolder.Parent = workspace
+		local function foam(x, y, z, radius)
+			local p = A.part(foamFolder, "FoamRing", "E6F8FF", v(0.07, radius * 2, radius * 2), c(x, y, z) * R.CFrame.Angles(0, 0, math.rad(90)), "Cylinder", false)
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanTouch = false
+			p.CanQuery = false
+			p.CastShadow = false
+			p.Material = R.Enum.Material.SmoothPlastic
+			p.Transparency = 0.55
+			p.TopSurface = R.Enum.SurfaceType.Smooth
+			p.BottomSurface = R.Enum.SurfaceType.Smooth
+			return p
+		end
+		for _, X in ipairs({ -46, 0, 46 }) do
+			foam(X, northBase + 0.04, NORTH_Z + 0.55, 1.75)
+		end
+		for _, s in ipairs({ -1, 1 }) do
+			for _, zc in ipairs({ -30, -18, -6 }) do
+				foam(s * (SIDE_X - 0.55), sideBase + 0.04, zc, 1.45)
+			end
 		end
 
 		return total

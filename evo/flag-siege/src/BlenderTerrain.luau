@@ -137,6 +137,8 @@ function BlenderTerrain.start(rows, target)
 							part.CastShadow = false
 							part.Material = Enum.Material.SmoothPlastic
 							part.Color = Color3.new(1, 1, 1)
+							-- Subtle specular polish shared with the hero meshes (BlenderAssets.REFLECTANCE).
+							part.Reflectance = d.assets.REFLECTANCE or 0
 							part.Size = template.size * sc
 							part.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(angle), 0) * CFrame.new(template.center * sc)
 							part.Parent = folder

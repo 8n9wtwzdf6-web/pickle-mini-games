@@ -33,6 +33,15 @@ do
 		if ok2 and type(vfx)=="table" and type(vfx.start)=="function" and type(vfx.update)=="function" then UniteVfx=vfx end
 	end
 end
+-- Optional combat juice (hero contact shadows/dust, pooled hit flashes from snapshot events/core HP deltas).
+local CombatVfx=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("CombatVfx")) end)
+	if ok and type(mod)=="function" then
+		local ok2,cv=pcall(mod,{Vector3=Vector3,CFrame=CFrame,Instance=Instance,Enum=Enum,Color3=Color3})
+		if ok2 and type(cv)=="table" and type(cv.start)=="function" and type(cv.update)=="function" then CombatVfx=cv end
+	end
+end
 local lighting=nil
 pcall(function() lighting=game:GetService("Lighting") end)
 -- Bake the Blender hero meshes (BASTION=Mesh42 TERRAGON, LUMI=Mesh41 LUMION) and the 36 terrain
@@ -49,6 +58,11 @@ local vfx=nil
 if UniteVfx then
 	local ok,h=pcall(UniteVfx.start,workspace)
 	if ok then vfx=h end
+end
+local combat=nil
+if CombatVfx then
+	local ok,h=pcall(CombatVfx.start,workspace)
+	if ok then combat=h end
 end
 local wire=RS:WaitForChild("SiegeWire")
 local remote,stream=wire:WaitForChild("Input"),wire:WaitForChild("State")
@@ -621,6 +635,7 @@ Run.RenderStepped:Connect(function(dt)
 						if not r then r=visualActor(a,a.x,a.z);actors[a.id]=r end
 						aliveIds[a.id]=true
 						local moving=math.abs(a.x-r.x)+math.abs(a.z-r.z)>.16
+						r.moving=moving
 						r.x+=(a.x-r.x)*mix;r.z+=(a.z-r.z)*mix
 						local punch=(a.swing or 0)>0 and math.sin(math.pi*math.clamp(a.swing/.20,0,1)) or 0
 						local hop=moving and math.abs(math.sin(p.t*9.5))*.24 or 0
@@ -643,6 +658,17 @@ Run.RenderStepped:Connect(function(dt)
 			local hv=hr and actors[p.me]
 			UniteVfx.update(vfx,{play=play(),t=type(p.t)=="number" and p.t or 0,flag=p.flag,open=p.open,
 				hero=hr and {x=hv and hv.x or hr.x,z=hv and hv.z or hr.z,fx=hr.fx,fz=hr.fz,role=hr.role,alive=hr.hp>0} or nil})
+		end
+		if combat then
+			local feet={}
+			if p.mode~="lobby" then
+				for _,a in ipairs(p.actors or {}) do
+					local r=actors[a.id]
+					if r and a.hp>0 then feet[#feet+1]={x=r.x,z=r.z,team=r.team or a.team,moving=r.moving==true} end
+				end
+			end
+			CombatVfx.update(combat,{play=play(),t=type(p.t)=="number" and p.t or 0,dt=dt,epoch=p.epoch,
+				actors=feet,events=p.events,blue=p.blue,amber=p.amber})
 		end
 		local a=meRow(p)
 		if a and p.mode=="play" then

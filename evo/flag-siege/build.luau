@@ -115,7 +115,7 @@ local BT=require("./src/BlenderTerrain")
 local Battlefield=require("./src/BattlefieldMap")(R)
 local battlefieldFolder,battlefieldCount=Battlefield.build(w,A,S.rules,BT.plan())
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","BattlefieldMap","CombatVfx","HeroAnim","SkillVfx","Minimap","HeroLayers","RubitLayers"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","BattlefieldMap","CombatVfx","HeroAnim","SkillVfx","Minimap","HeroLayers","RubitLayers","BastionLayers","LumiLayers"}) do script(rs,"ModuleScript",n) end
 -- Blender data modules (Solaris 0.7 Mesh41/42 heroes TERRAGON/LUMION + Mesh48..53 terrain), one-line JSON returns.
 local blender=make(rs,"Folder","BlenderMeshes")
 local meshNames={"Mesh41","Mesh42","Mesh48","Mesh49","Mesh50","Mesh51","Mesh52","Mesh53"}
@@ -164,7 +164,7 @@ assert(math.abs(rl.EnvironmentDiffuseScale-sky1p.envDiffuse)<1e-4 and math.abs(r
 assert(a.ArenaPolish and a.ArenaPolish.Source==fs.readFile("src/ArenaPolish.luau"),"ArenaPolish module")
 assert(a.CombatVfx and a.CombatVfx.Source==fs.readFile("src/CombatVfx.luau"),"CombatVfx module")
 -- v5 competitive upgrade modules: kinetic hero animation, per-hero skill VFX, corner minimap.
-for _,n in ipairs({"HeroAnim","SkillVfx","Minimap","HeroLayers","RubitLayers"}) do assert(a[n] and a[n]:IsA("ModuleScript") and a[n].Source==fs.readFile("src/"..n..".luau"),"v5/v7 module "..n) end
+for _,n in ipairs({"HeroAnim","SkillVfx","Minimap","HeroLayers","RubitLayers","BastionLayers","LumiLayers"}) do assert(a[n] and a[n]:IsA("ModuleScript") and a[n].Source==fs.readFile("src/"..n..".luau"),"v5/v7/v8 module "..n) end
 -- v7 modular layered hero blueprint: 6 fixed slots, classic/moonlight skins, Lv.1/5/9/ULT stages.
 local hl=require("./src/HeroLayers")
 local rlFactory=require("./src/RubitLayers")
@@ -179,6 +179,38 @@ assert(#lv1.parts>0 and #ult.parts>#lv1.parts and #moon.parts>#lv1.parts,"v7 lay
 local slotSeen={}
 for _,p in ipairs(ult.parts) do slotSeen[p.slot]=true end
 for _,slot in ipairs({"headgear","cape","shoes","weapon","aura"}) do assert(slotSeen[slot],"v7 ULT slot "..slot) end
+-- v8: BASTION (Mesh42 TERRAGON) and LUMI (Mesh41 LUMION) join the HeroLayers blueprint; LUMI ULT nova contrast.
+local bf=require("./src/BastionLayers")
+local lf=require("./src/LumiLayers")
+local bl,ll=bf(R,hl),lf(R,hl)
+local blOk,blErrs=hl.validate(bl.schema)
+assert(blOk,"BASTION HeroLayers contract invalid: "..tostring(blErrs and blErrs[1]))
+local llOk,llErrs=hl.validate(ll.schema)
+assert(llOk,"LUMI HeroLayers contract invalid: "..tostring(llErrs and llErrs[1]))
+local v8counts={}
+for _,m in ipairs({bl,ll}) do
+	for _,skin in ipairs(m.SKINS) do
+		local c1,c5,c9,cu=m.resolve({skin=skin,stage=1}),m.resolve({skin=skin,stage=5}),m.resolve({skin=skin,stage=9}),m.resolve({skin=skin,stage="ult"})
+		assert(#c1.parts<#c5.parts and #c5.parts<#c9.parts and #c9.parts<#cu.parts,"v8 evolution growth "..m.NAME.."/"..skin)
+		local seen={}
+		for _,pt in ipairs(cu.parts) do seen[pt.slot]=true end
+		for _,slot in ipairs({"headgear","cape","shoes","weapon","aura"}) do assert(seen[slot],"v8 ULT slot "..m.NAME.." "..slot) end
+		v8counts[#v8counts+1]=m.NAME.."/"..skin.." "..#c1.parts.."->"..#c5.parts.."->"..#c9.parts.."->"..#cu.parts
+	end
+end
+assert(bl.SKINS[2]=="magma_king" and ll.SKINS[2]=="aurora","v8 skins")
+assert(bl.schema.body.groups[1]=="Blender_BASTION" and ll.schema.body.groups[1]=="Blender_LUMI","v8 body groups are the baked MeshPart names")
+local sv=require("./src/SkillVfx")(R)
+local ne=sv.descriptor("nova","LUMI",0,0,1,0)
+local np=sv.geometry(ne,ne.dur*0.45)
+local hasSap,hasTeal,hasGold,hasCyan=false,false,false,false
+for _,pt in ipairs(np) do
+	if pt.c=="1B2BA8" or pt.c=="2E1C8C" then hasSap=true end
+	if pt.c=="0B6B66" then hasTeal=true end
+	if pt.c=="FFE9A8" then hasGold=true end
+	if pt.c=="7DE8FF" then hasCyan=true end
+end
+assert(#np<=sv.POOL_CELLS and hasSap and hasTeal and hasGold and hasCyan,"v8 LUMI nova contrast palette")
 local polish=ws.ArenaPolish
 assert(polish and polish:IsA("Folder"),"ArenaPolish folder")
 local polishParts=0
@@ -236,4 +268,4 @@ for _,p in ipairs(ws.SolarisRim:GetDescendants()) do
 	if p:IsA("ParticleEmitter") and p.Name=="MistEmitter" then mistCount+=1;mistRate+=p.Rate end
 end
 assert(mistCount==9 and mistRate<=80,"mist emitters "..mistCount.." rate "..mistRate)
-print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"foam parts",foamParts,"polish parts",polishParts,"battlefield parts",bmParts,"battlefield shadow casters",bmCast,"mist emitters",mistCount,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)
+print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"foam parts",foamParts,"polish parts",polishParts,"battlefield parts",bmParts,"battlefield shadow casters",bmCast,"mist emitters",mistCount,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes,"| v8 layers",table.concat(v8counts,", "))

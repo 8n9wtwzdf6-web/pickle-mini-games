@@ -149,6 +149,21 @@
 - **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v7-rubit-layers-comparison.png`(1920×800, 4단: 기본 Lv.1 classic · 진화 Lv.5 · 스킨 달빛 루빗 · 각성 ULT), `downloads/evo-v7-rubit-exploded-layers.png`(1920×1280, 6슬롯 레이어 스택 분해도). 실제 커밋된 v7 Luau(`resolve`·`RubitLayers.pose`·`RubitVisual.pose`·`HeroAnim.pose`)의 좌표와 `RubitMeshData` Blender 정점으로 그렸습니다.
 - **아직 남은 격차**: 레이어는 Luau 절차적 프리미티브(Block/Ball/Cylinder)이며, 최종 목표인 Blender UV 텍스처 `.glb` 액세서리·스킨 상점 UI·Studio F5 실기/아이폰 60fps(ULT 175파츠×RUBIT 2명)는 아직 확인 전입니다.
 
+### v8 돌가온·빛모아 모듈 레이어 + LUMI ULT 노바 대비 보강 (2027-01-02 v8)
+
+v7에서 RUBIT에 증명한 `HeroLayers` 6슬롯 계약을 나머지 두 플레이 영웅 **BASTION(돌가온 · Mesh42 TERRAGON)** 과 **LUMI(빛모아 · Mesh41 LUMION)** 에 복제하고, 남아 있던 v6 최대 약점인 **LUMI ULT 노바가 밝은 크림 법정에서 묻히는 문제**를 고쳤습니다. `main`(`e471da4`)·`evo/solaris/`·RUBIT(`RubitLayers.luau`)·기존 599검사는 그대로이고, 가짜 `rbxassetid://` 0건입니다.
+
+- **`src/BastionLayers.luau` (신규)**: `factory(R, HeroLayers)`. 몸체는 단일 베이크 `Blender_BASTION` MeshPart(높이 10 정규화), 스킨 `classic`(청동·앰버 룬) / `magma_king`(용암왕: 흑요석·용암·금). **Lv.1** 턱 밑 현무암 부츠 + 어깨선 청동 림 칼라 → **Lv.5** 아치·앞판·금테·문장·뿔 청동 어깨갑옷, 양 주먹 앰버 룬 건틀릿, 잿불 트레드 → **Lv.9** 뒷껍질 화산 정상의 미니 화구 캡(현무암 2단+용암 밴드+흘러내리는 용암+연기) + 궤도 반경 3.5의 아기 불씨 정령 → **ULT** 어깨를 감싸는 용암 방패 후광 링(링·5방패·6분출 제트) + 분출 왕관 + 용융 어깨판·정강이 판금·주먹 마그마 코어 + 몸체 잿불 글로우 틴트. 파츠 **41→103→152→259**(두 스킨 동일).
+- **`src/LumiLayers.luau` (신규)**: 몸체 `Blender_LUMI` MeshPart, 스킨 `classic`(아이보리·금·하늘빛) / `aurora`(라벤더·분홍·금). **Lv.1** 꼬리 양옆에 떠 있는 아이보리·금 발목링 + 부리 밑 칼라와 가슴 양옆으로 늘어뜨린 하늘빛 리본 스톨 → **Lv.5** 날개 끝 반짝이는 깃 + 수정 머리 날개 지팡이 + 스톨 스트리머·발목 궤적 → **Lv.9** 이마 해·초승달 왕관 + 머리 주위 미니 깃털 정령 3 → **ULT** 어깨 뒤 만다라 휠(딥 사파이어 림·금·시안·스포크·꽃잎)+짙은 사파이어/인디고 대비 링 + 해·달 왕관 + 지팡이 후광 + 오로라 날개 궤적 + 몸체 광휘 틴트. 파츠 **52→96→136→242**(두 스킨 동일).
+- **단일 MeshPart 적응**: 앵커 11개 모두 `limb="root"`(부위 리그 없음), `joint`는 실제 지형 기록. BlenderAssets 정점이 `v_raw*(10/height)`로 액터 원점에 놓이고 메시 중심이 Z로 -0.6839(Mesh42)/-0.5503(Mesh41) 어긋나므로 각 모듈 `P()`와 앵커에 `ZOFF`를 적용했습니다. 런타임 API(`install(model,{meshPart},scale,base,{skin,stage})/apply/pose/clear/summary/stageForCharge`)와 `bodyOverrides`(MeshPart Color 틴트 저장→적용→원복)는 RUBIT과 동일합니다.
+- **`src/SkillVfx.luau` LUMI ULT `nova` 대비 보강(v8)**: 같은 30개 풀 셀 안에서 12개 날개깃 광선을 **밝은 깃 6개(금 `FFE9A8`·시안 `7DE8FF`·민트 `6FE8B0`) + 더 길고 두꺼운 딥 사파이어 `1B2BA8` / 로열 인디고 `2E1C8C` 바깥 깃 테두리 6개**로 교차, 바깥 충격파 링 8분할 = 딥 사파이어, 안쪽 만다라 링 6분할 = 짙은 청록 `0B6B66`. 크림 법정(`D8BE9A`) 대비 WCAG 휘도비 사파이어 **6.0:1**·청록 **3.55:1**(기존 창백 `F4FEFF` 1.74:1). RUBIT 초승달·BASTION 용암 팔레트와 불충돌. 내부 확인용 소프트웨어 3D 프리뷰 `work/evo_render_v8/out/nova_v8_k45.png`(밝은 크림 법정 위).
+- **`src/SiegeClient.luau` 배선(하위 호환)**: `HeroLayers` 1회 로드 후 `RubitLayers`/`BastionLayers`/`LumiLayers`를 각각 pcall 선택 로드. BASTION/LUMI는 `BlenderCast.install`이 실제 MeshPart를 돌려준 경우에만 `{ bodyPart }`로 레이어를 설치하고 폴백 기본 모델은 v6 경로 유지. `layerModule/layerStage/layerPose` 헬퍼가 3영웅의 설치·단계 전환·프레임 포즈를 처리합니다.
+- **`build.luau`**: 두 모듈을 ReplicatedStorage에 포함하고 계약 검증·진화 파츠 증가(41→103→152→259 / 52→96→136→242)·LUMI 노바 대비 팔레트를 assert.
+- **문서**: [../docs/MODULAR_HERO_LAYERS.md](../docs/MODULAR_HERO_LAYERS.md) §11~16에 v8 BASTION/LUMI 스키마·스킨/진화 표·ZOFF·노바 대비·배선·남은 격차를 추가.
+- **자동 검증**: `test_v8_layers.luau` 신규 **96검사**, 전체 **695 PASS / 0 FAIL** (build 1 + siege 14 + transport 2 + mobile 83 + solaris_fx 45 + blender_assets 53 + ui_flow 93 + graphics_polish 85 + battlefield 74 + v5_skills 81 + rubit_layers 68 + v8_layers 96).
+- **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v8-3heroes-layered-lineup.png`(1920×800, ss=2.0, 3패널: ① RUBIT ULT 그림자 스탠드 ② BASTION ULT 청동 어깨갑옷·화산 캡·용암 방패 후광 ③ LUMI ULT 해·달 왕관·수정 지팡이·만다라 후광 + 사파이어 대비 링). 배지 `Software 3D preview from real v8 code — not Roblox Studio capture`.
+- **아직 남은 격차**: Studio F5 실사 확인, 실제 iPhone 60fps/발열(ULT 파츠 BASTION 259·LUMI 242·RUBIT 175), Blender UV `.glb` 텍스처 액세서리, 스킨 상점 UI 화면.
+
 ### v3 타원형 스카이 스타디움 전면 재설계 (2027-01-01 v3)
 
 "EVO 시안과 너무 다르고 완성도도 부족하다"는 지적에 맞춰 `Workspace.GardenArena`를 **평평한 직사각형 석판 + 정원**에서 **진짜 곡면 타원 스타디움**으로 전면 교체했습니다. 게임 규칙(6초 점령·20초 보호막·7초 부활·6분+연장·`coreHP 2100`·코트 |x|≤69,|z|≤37)·HUD·`SiegeStage` 347파트·Blender 지형 배치·`main` 브랜치는 그대로입니다.
@@ -183,6 +198,7 @@ lune run test_graphics_polish
 lune run test_battlefield
 lune run test_v5_skills
 lune run test_rubit_layers
+lune run test_v8_layers
 ```
 
 `CHECKS.txt`: place 재개방·Luau 컴파일·경기 규칙 14건(튜닝 고정값·순수 봇 3대3 포함)·실제 빌드에 포함된 서버/클라이언트 코드의 PC 및 터치 모의 연결, 모바일/보안 감사 회귀 83건(원형 버튼·유리 스타일 검사 포함), Solaris 0.7 시각 효과 + UniteVfx 45건, 블렌더 영웅·지형 자산 53건, 게임 흐름 UI 93건(로비→캐릭터 선택→경기 시작→결과/MVP→다시 경기/로비로, MVP·요약 계산, 3해상도 겹침 0), 그래픽 상향 85건(하늘 스택·sky1~4 틴트·ArenaPolish 218파트 메달리온·미스트/거품·PillarHalo/PillarMotes/HeroGlow·CombatVfx 풀·tuneHex/Reflectance·에셋 ID 스캔·v4 BattlefieldMap 947파트·영웅 키·sky2 노을), v4 전장 68건(대칭·3레인·강·소굴·제단·성채·수호탑·정글·성벽·페데스탈·시야·순수 봇 3v3 시뮬레이션) 결과 — 합계 **444 PASS / 0 FAIL** (build 1 포함). Roblox Studio 플레이 및 실기기에서 직접 실행한 기록은 아닙니다.

@@ -1,6 +1,6 @@
 # EVO v7 모듈 레이어 영웅 청사진 — HeroLayers 계약 · RubitLayers 표준 모델
 
-> 대상: `evo-development` 브랜치 `evo/flag-siege/` · 계약 모듈 `src/HeroLayers.luau` · 루빗 구현 `src/RubitLayers.luau`
+> 대상: `evo-development` 브랜치 `evo/flag-siege/` · 계약 모듈 `src/HeroLayers.luau` · 루빗 구현 `src/RubitLayers.luau` · v8 돌가온 구현 `src/BastionLayers.luau` · v8 빛모아 구현 `src/LumiLayers.luau`
 > 첫 적용 영웅: **RUBIT(루빗)** — 기존 9그룹 Blender 리깅(`RubitMeshData.luau` + `RubitVisual.luau`)은 그대로 두고, 그 위에 6개 슬롯 레이어 · 2개 스킨 · 4단계 진화를 얹는다.
 
 ## 1. 왜 레이어 청사진인가
@@ -124,3 +124,70 @@ RubitLayers.clear(st)                     -- 폴더 제거 + 9그룹 Transparenc
 - 레이어 파츠는 **Luau 절차적 프리미티브**(Block/Ball/Cylinder)다. 최종 목표인 Blender UV 텍스처 `.glb` 액세서리(별빛 그라데이션 망토·성운 패턴)는 아직 아니다. `HeroLayers`의 엔트리 `parts`에 `glb`/`meshId` 필드를 추가해 같은 슬롯·앵커·단계 규칙으로 교체하는 확장 지점만 열어 두었다.
 - Roblox Studio F5·실기기에서의 실제 렌더링/성능(ULT 175파츠 × RUBIT 2명)은 아직 확인하지 않았다. 검증은 Lune 0.11.2 자동 테스트와 실제 v7 Luau 좌표를 그대로 그린 소프트웨어 3D 렌더(`evo-v7-rubit-layers-comparison.png`, `evo-v7-rubit-exploded-layers.png`)까지다.
 - 상점 UI(구매·체험하기)는 이번 범위 밖이다. 스킨 전환 API(`apply(st, "moonlight", …)`)만 준비되어 있다.
+
+
+---
+
+# v8 적용 — BASTION(돌가온 · Mesh42 TERRAGON) & LUMI(빛모아 · Mesh41 LUMION)
+
+> 2027-01-02 · `src/BastionLayers.luau` · `src/LumiLayers.luau` · `src/SkillVfx.luau` LUMI ULT nova 대비 보강
+> `test_v8_layers.luau`가 계약·진화·런타임·배선을 검증한다.
+
+## 11. 단일 MeshPart 영웅을 위한 계약 적응
+
+RUBIT은 9그룹 Blender 리깅 위에 레이어를 얹었지만, BASTION(돌가온)과 LUMI(빛모아)는 **단일 베이크 MeshPart**다(`BlenderCast.install`이 이름을 `Blender_BASTION` / `Blender_LUMI`로 붙이고 높이 10 studs로 정규화). 그래서:
+
+- `body.groups = { "Blender_BASTION" }` / `{ "Blender_LUMI" }`, `body.height = 10`. `body.bounds`는 실제 Blender 정점(높이 10 정규화)과 일치한다(Mesh42 x ±4.603 y 0..10 z -5.351..3.983 / Mesh41 x ±7.345 y 0..10 z -2.540..1.439).
+- 앵커 11개는 모두 `limb = "root"`다. 단일 MeshPart에는 부위별 피벗이 없고 `HeroAnim.pose`도 BASTION/LUMI에는 `limb` 테이블을 만들지 않기 때문에, 레이어 파츠 전체가 액터 basis(호버·기울기·roll·squash/stretch·리프트)를 메시와 똑같이 따라간다. `joint`는 실제 신체 지형(턱·주먹·부츠·어깨·날개 손목·발목링)을 기록하는 용도이며, `aura` 앵커의 `joint.z`만 회전축이다.
+- **ZOFF**: BlenderAssets는 메시를 중심에 두고 파츠 CFrame을 `+center*scale`로 옮기므로 액터 좌표계의 정점은 `v_raw * (10 / height)`이고, 메시 중심은 원점에서 Z로 -0.6839(Mesh42) / -0.5503(Mesh41) studs 어긋난다. 각 모듈은 중심 기준 프로파일로 파츠를 적고 `P()`에서 `z + ZOFF`, 앵커 `joint.z`에도 같은 보정을 넣는다(그래서 `aura` 회전축이 메시 중심을 지난다).
+- 런타임 API는 RUBIT과 동일: `install(model, { meshPart }, scale, base, { skin, stage })` → `apply(st, skin, stage)` → `pose(st, basis, scale, t, moving, punch, pose)` → `clear(st)` → `summary(st)` → `stageForCharge(charge, ult)`. `applyBodyOverrides`는 MeshPart의 `Color`(틴트)·`Transparency`를 저장/적용/복원한다.
+
+## 12. BASTION (돌가온) — `BastionLayers.luau`
+
+스킨 `classic`(청동·황동 + 앰버 룬) / `magma_king`(용암왕: 흑요석·주황 용암 + 금). 진화 4단계:
+
+| 단계 | shoes | cape | weapon | headgear | aura |
+|---|---|---|---|---|---|
+| Lv.1 | `*_basalt/obsidian_boots` — 턱 밑으로 솟은 현무암 부츠 + 청동 굽테 | `*_bronze/gold_rim_collar` — 어깨선 청동 목걸이·걸쇠 | — | — | — |
+| Lv.5 | `*_ember_treads` — 발밑 잿불 트레드 + 뒤꿈치 불씨 | `*_bronze/obsidian_pauldrons` — 아치 + 앞판 + 금테 + 앰버 문장 + 뿔 | `*_rune_gauntlets` — 양 주먹 손목띠·손가락 판금·앰버 룬 | — | — |
+| Lv.9 | — | — | — | `*_volcano_cap` — 뒷껍질 화산 정상에 얹은 미니 화구 캡(현무암 2단 + 용암 밴드 + 흘러내리는 용암 + 연기) | `*_ember_wisp` (Lv.9 전용) — 궤도 반경 3.5를 도는 아기 불씨 정령(눈·미소·불꽃 끝) |
+| ULT | `*_molten_greaves` | `*_molten_pauldrons` — 높아진 용융 어깨판(3뿔 + 용암 슬래브 + 날개 칼날) | `*_magma_fists` — 주먹 마그마 코어 | `*_eruption_crown` — 용암 분출 왕관(3기둥 + 금테 링 + 불씨) | `*_magma_shield_halo` — 지름 9.3 studs 용암 방패 후광 링(용암 링·현무암 림·금 내륜 + 5개 방패 + 6개 분출 제트) |
+
+`bodyOverrides`(그룹 `Blender_BASTION`): `magma_king` 기본 틴트 `{0.80, 0.66, 0.78}`, classic ULT `{1.0, 0.80, 0.56}`(몸 전체 잿불 글로우), magma_king ULT `{1.0, 0.64, 0.42}`.
+
+파츠 수(실측): `classic` 41 → 103 → 152 → 259, `magma_king` 41 → 103 → 152 → 259.
+
+## 13. LUMI (빛모아) — `LumiLayers.luau`
+
+스킨 `classic`(백아이보리·금 + 하늘빛 리본) / `aurora`(오로라: 라벤더·분홍·금). 진화 4단계:
+
+| 단계 | shoes | cape | weapon | headgear | aura |
+|---|---|---|---|---|---|
+| Lv.1 | `*_ivory_ankle_rings` — 꼬리 양옆에 떠 있는 아이보리·금 발목링(술 장식) | `*_sky_ribbon_stole`(aurora는 `aurora_ribbon_stole`) — 부리 밑 칼라 + 가슴 별 양옆으로 늘어뜨린 두 자락 | — | — | — |
+| Lv.5 | `*_anklet_trails` — 발목링 궤적·별 | `*_stole_streamers` — 어깨에서 양옆으로 펄럭이는 리본 + 뒤 스트리머 | `*_crystal_winged_staff` — 수정 머리 날개 지팡이(손잡이·깃 장식·유리 수정) + `*_wing_tip_sparkles` — 양 날개 끝 반짝이는 깃 | — | — |
+| Lv.9 | — | — | — | `*_sun_crescent_crown` (Lv.9 전용) — 이마 띠 + 해 원반 + 초승달 + 광선 3 + 옆 깃 | `*_feather_sprites` (Lv.9 전용) — 머리 주위를 도는 미니 깃털 정령 3 |
+| ULT | `*_radiant_anklets` | `*_aurora_wing_trail` — 날개 앞가장자리를 따라 흐르는 오로라 궤적 14 | `*_scepter_radiance` — 지팡이 머리 후광 링 + 별 광선 | `*_sun_moon_crown` — 큰 해 원반 + 8광선 + 초승달 요람 + 옆·위 깃 장식 | `*_mandala_halo` — 어깨 뒤 만다라 휠(z 2.72, 반경 3.9: 사파이어 림·금·시안·스포크 8·꽃잎 6·해) + 아래를 도는 **짙은 사파이어/인디고 대비 링** 22 |
+
+`bodyOverrides`(그룹 `Blender_LUMI`): `aurora` 기본 틴트 `{0.86, 0.80, 1.0}`, classic ULT `{1.0, 0.95, 0.82}`, aurora ULT `{1.0, 0.86, 1.0}`.
+
+파츠 수(실측): `classic` 52 → 96 → 136 → 242, `aurora` 52 → 96 → 136 → 242.
+
+## 14. LUMI ULT 노바 대비 보강 (`SkillVfx.luau` `nova`)
+
+v6의 창백한 시안·흰 깃 노바는 밝은 크림색 법정(`sky1`, Tessera `D8BE9A`) 위에서 묻혔다. 같은 30개 풀 셀 안에서:
+
+- 12개 날개깃 광선을 **밝은 깃 6개(금 `FFE9A8`·시안 `7DE8FF`·민트 `6FE8B0`) + 더 길고 두꺼운 바깥 깃 테두리 6개(딥 사파이어 `1B2BA8` / 로열 인디고 `2E1C8C`)** 교차로 재구성.
+- 바깥 충격파 링 8분할 = 딥 사파이어 `1B2BA8`, 안쪽 만다라 링 6분할 = 짙은 청록 `0B6B66`, 코어·빛기둥은 기존 금·시안 유지.
+- 크림 법정 대비 WCAG 휘도비: 사파이어 6.0:1, 청록 3.55:1 (기존 창백 `F4FEFF` 1.74:1). RUBIT 초승달·BASTION 용암 팔레트와는 겹치지 않는다.
+
+## 15. SiegeClient·build 배선
+
+- `SiegeClient`는 `HeroLayers`를 한 번 로드한 뒤 `RubitLayers` / `BastionLayers` / `LumiLayers`를 각각 pcall로 선택 로드한다. BASTION/LUMI는 `BlenderCast.install`이 실제 MeshPart(`bodyPart`)를 돌려준 경우에만 `{ bodyPart }`로 레이어를 설치하고, 폴백 기본 모델이면 v6 경로 그대로 둔다. `layerModule`/`layerStage`/`layerPose` 헬퍼가 세 영웅의 설치·단계 전환(`stageForCharge`)·프레임 포즈를 공용 처리한다.
+- `build.luau`는 두 모듈을 `ReplicatedStorage`에 포함하고 계약 검증·진화 파츠 증가(`41→103→152→259`, `52→96→136→242`)·LUMI 노바 대비 팔레트를 assert한다.
+- `test_v8_layers.luau`가 스키마 유효성·스킨 전환·Lv.1→5→9→ULT 파츠 수·오버라이드 복원·누수 0·접지·회전/부양·노바 대비 팔레트·배선을 검증한다.
+
+## 16. 남은 격차 (v8)
+
+- 레이어는 여전히 Luau 절차적 프리미티브(Block/Ball/Cylinder)이며 Blender UV 텍스처 `.glb` 액세서리는 아니다.
+- ULT 파츠 수가 BASTION 259 / LUMI 242로 RUBIT(175)보다 많다 — 실기기 60fps·발열과 Roblox Studio F5 렌더 룩은 미검증.
+- 노바 대비 보강의 실제 Roblox Bloom/Neon 표현과 스킨 상점 UI는 범위 밖이다.

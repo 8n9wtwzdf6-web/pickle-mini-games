@@ -48,18 +48,25 @@ do
 	local ok,mod=pcall(function() return require(RS:WaitForChild("HeroAnim")) end)
 	if ok and type(mod)=="table" and type(mod.pose)=="function" then HeroAnim=mod end
 end
--- Optional v7 modular layered hero blueprint (HeroLayers contract + RUBIT layered outfit: skins + evolution).
-local RubitLayers=nil
+-- Optional v7/v8 modular layered hero blueprint (HeroLayers contract + per-hero layered outfits:
+-- RUBIT v7 skin/evolution, BASTION v8 volcanic golem, LUMI v8 celestial light bird). Each module is
+-- an optional pcall load: older builds or mock harnesses without them keep the v6 visuals.
+local HeroLayers=nil
 do
 	local okH,HL=pcall(function() return require(RS:WaitForChild("HeroLayers")) end)
-	if okH and type(HL)=="table" then
-		local ok,mod=pcall(function() return require(RS:WaitForChild("RubitLayers")) end)
-		if ok and type(mod)=="function" then
-			local ok2,rl=pcall(mod,{Vector3=Vector3,CFrame=CFrame,Instance=Instance,Enum=Enum,Color3=Color3},HL)
-			if ok2 and type(rl)=="table" and type(rl.install)=="function" and type(rl.apply)=="function" and type(rl.pose)=="function" then RubitLayers=rl end
-		end
-	end
+	if okH and type(HL)=="table" then HeroLayers=HL end
 end
+local function layerModule(load)
+	if not HeroLayers then return nil end
+	local ok,mod=pcall(load)
+	if not (ok and type(mod)=="function") then return nil end
+	local ok2,inst=pcall(mod,{Vector3=Vector3,CFrame=CFrame,Instance=Instance,Enum=Enum,Color3=Color3},HeroLayers)
+	if ok2 and type(inst)=="table" and type(inst.install)=="function" and type(inst.apply)=="function" and type(inst.pose)=="function" and type(inst.stageForCharge)=="function" then return inst end
+	return nil
+end
+local RubitLayers=layerModule(function() return require(RS:WaitForChild("RubitLayers")) end)
+local BastionLayers=layerModule(function() return require(RS:WaitForChild("BastionLayers")) end)
+local LumiLayers=layerModule(function() return require(RS:WaitForChild("LumiLayers")) end)
 local SkillVfx=nil
 do
 	local ok,mod=pcall(function() return require(RS:WaitForChild("SkillVfx")) end)
@@ -474,6 +481,20 @@ local function rubitDark(a)
 	if a.ult==true then return RubitLayers==nil end
 	return nil -- v6 parity: a.ult or a.decoy returned nil for falsy snapshot rows
 end
+-- v7/v8 layer stage sync + pose helpers shared by the render loop for all three heroes.
+local function layerStage(r,a)
+	local wantStage=r.layerMod.stageForCharge(a.charge or 0,a.ult==true)
+	if r.layers.stage~=wantStage or r.layers.skin==nil then
+		if r.layerMod==RubitLayers then pcall(RubitLayers.apply,r.layers,r.layers.skin or "classic",wantStage)
+		else pcall(r.layerMod.apply,r.layers,r.layers.skin or "classic",wantStage) end
+	end
+end
+local function layerPose(r,basis,animT,moving,punch,pose)
+	if r.layerMod==RubitLayers then RubitLayers.pose(r.layers,basis,r.scale,animT,moving,punch,pose)
+	elseif r.layerMod==BastionLayers then BastionLayers.pose(r.layers,basis,r.scale,animT,moving,punch,pose)
+	elseif r.layerMod==LumiLayers then LumiLayers.pose(r.layers,basis,r.scale,animT,moving,punch,pose)
+	else r.layerMod.pose(r.layers,basis,r.scale,animT,moving,punch,pose) end
+end
 local function visualActor(a,x,z)
 	local dark=rubitDark(a)
 	local m=A.actor(skins[a.role],dark and 15 or 1,dark)
@@ -499,16 +520,29 @@ local function visualActor(a,x,z)
 	local fill=panel(hpBg,0,0,1,1,palette[a.team])
 	tag.Position=UDim2.fromScale(0,0);tag.Size=UDim2.fromScale(1,.69)
 	m:PivotTo(C(x,HERO_GROUND,z));m.Parent=clientWorld
-	local layers=nil
+	-- v7/v8 layered outfits: RUBIT rides its nine-group rig (meshes), BASTION/LUMI ride the single
+	-- baked Blender MeshPart (bodyPart = Blender_BASTION / Blender_LUMI, matching body.groups[1]).
+	local layers,layerMod=nil,nil
 	if meshes and RubitLayers and not dark then
+		layerMod=RubitLayers
 		local stage=RubitLayers.stageForCharge(a.charge or 0,a.ult==true)
 		local builtOk,built=pcall(RubitLayers.install,m,meshes,scale,C(x,HERO_GROUND,z),{skin=RubitLayers.DEFAULT_SKIN,stage=stage})
 		if builtOk and type(built)=="table" then layers=built else warn("[EVO | LAYERS] RUBIT layers skipped: "..tostring(built)) end
+	elseif bodyPart and a.role=="BASTION" and BastionLayers then
+		layerMod=BastionLayers
+		local stage=BastionLayers.stageForCharge(a.charge or 0,a.ult==true)
+		local builtOk,built=pcall(BastionLayers.install,m,{bodyPart},scale,C(x,HERO_GROUND,z),{skin=BastionLayers.DEFAULT_SKIN,stage=stage})
+		if builtOk and type(built)=="table" then layers=built else warn("[EVO | LAYERS] BASTION layers skipped: "..tostring(built)) end
+	elseif bodyPart and a.role=="LUMI" and LumiLayers then
+		layerMod=LumiLayers
+		local stage=LumiLayers.stageForCharge(a.charge or 0,a.ult==true)
+		local builtOk,built=pcall(LumiLayers.install,m,{bodyPart},scale,C(x,HERO_GROUND,z),{skin=LumiLayers.DEFAULT_SKIN,stage=stage})
+		if builtOk and type(built)=="table" then layers=built else warn("[EVO | LAYERS] LUMI layers skipped: "..tostring(built)) end
 	end
 	local tintParts={}
 	if meshes then for _,row in ipairs(meshes) do if row.part then tintParts[#tintParts+1]=row.part end end
 	elseif bodyPart then tintParts[1]=bodyPart end
-	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,layers=layers,ultState=a.role=="RUBIT" and a.ult==true,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1,tintParts=tintParts,swingSide=1,turn=0,fx=a.fx,fz=a.fz}
+	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,layers=layers,layerMod=layerMod,ultState=a.role=="RUBIT" and a.ult==true,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1,tintParts=tintParts,swingSide=1,turn=0,fx=a.fx,fz=a.fz}
 end
 local function float(e)
 	local p=A.part(clientWorld,"DamageAnchor",white,V(.1,.1,.1),C(e.x,3.4,e.z))
@@ -759,11 +793,10 @@ Run.RenderStepped:Connect(function(dt)
 							if r.meshes then
 								r.m:PivotTo(basis)
 								Visual.pose(r.meshes,basis,r.scale,animT,moving,punch,pose)
-								if r.layers and RubitLayers then
+								if r.layers and r.layerMod then
 									-- evolution stage follows charge (Lv.1 -> Lv.5 -> Lv.9 -> ULT); rebuild only when the stage changes
-									local wantStage=RubitLayers.stageForCharge(a.charge or 0,a.ult==true)
-									if r.layers.stage~=wantStage or r.layers.skin==nil then pcall(RubitLayers.apply,r.layers,r.layers.skin or "classic",wantStage) end
-									RubitLayers.pose(r.layers,basis,r.scale,animT,moving,punch,pose)
+									layerStage(r,a)
+									layerPose(r,basis,animT,moving,punch,pose)
 								end
 							else
 								local want=r.scale*pose.sy
@@ -776,7 +809,11 @@ Run.RenderStepped:Connect(function(dt)
 							local basis=CFrame.lookAt(pos,pos+V(a.fx or 1,0,a.fz or 0))*C(0,.12*punch,-.29*punch)*CFrame.Angles(-.14*punch,0,0)
 							r.m:PivotTo(basis)
 							if r.meshes then Visual.pose(r.meshes,basis,r.scale,animT,moving,punch) end
-							if r.layers and RubitLayers then RubitLayers.pose(r.layers,basis,r.scale,animT,moving,punch) end
+							if r.layers and r.layerMod then
+								-- BASTION / LUMI (single baked MeshPart): the layered outfit follows the same whole-model basis
+								layerStage(r,a)
+								layerPose(r,basis,animT,moving,punch,pose)
+							end
 						end
 						local flash=r.hitAge~=nil
 						if r.flashOn~=flash then

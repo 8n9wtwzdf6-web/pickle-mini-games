@@ -65,7 +65,7 @@ return function(R)
 		LUMI = {
 			ko = "빛모아", style = "빛깃 폭격 · 치유 성역", reach = 14, dashLen = 9.5, skillR = 13, ultR = 18, heal = 155,
 			basic = { kind = "orb" }, skill = { kind = "heal" }, ult = { kind = "nova" }, dash = { kind = "dash" },
-			palette = { primary = "F4FEFF", accent = "7DE8FF", hot = "6FE8B0", ult = "FFE9A8", deep = "2C9E8A", star = "FFE9A8", prism = "B8F4FF", aurora = "C9FFE8" },
+			palette = { primary = "F4FEFF", accent = "7DE8FF", hot = "6FE8B0", ult = "FFE9A8", deep = "2C9E8A", star = "FFE9A8", prism = "B8F4FF", aurora = "C9FFE8", sapphire = "1B2BA8", indigo = "2E1C8C", teal = "0B6B66" },
 		},
 	}
 
@@ -368,21 +368,29 @@ return function(R)
 			out[#out + 1] = ball(x, 1.35, z, 1.9 * (1 - 0.45 * k), pal.white, 0.22 + 0.50 * k)
 
 		elseif kind == "nova" then -- LUMI ult: colossal solar-aurora feather nova — cathedral pillar + 12 sweeping wing rays + triple rings
+			-- v8 contrast fix: the pale cyan/white v6 nova washed out against the bright cream court under
+			-- sky1. Every second wing ray is now a longer, thicker deep-sapphire / royal-indigo OUTER feather
+			-- edge framing the bright gold/cyan/green feathers, the outer shockwave ring is deep sapphire and
+			-- the inner mandala ring is crisp dark teal (same 30 pooled cells as v6).
 			local R = kit.ultR
-			-- 12 wing-feather rays bursting outward and sweeping up (radial, tilted 26 deg upward) around the
-			-- cathedral light pillar: 12 prims
 			for i = 0, 11 do
 				local ang = i * math.pi / 6 + k * 0.45
 				local dx, dz = math.cos(ang), math.sin(ang)
-				local pr = 1.6 + (R - 1.6) * ease * (0.80 + 0.20 * ((i % 2 == 0) and 1 or 0.72))
-				local hex = (i % 3 == 0) and pal.ult or ((i % 2 == 0) and pal.hot or pal.accent)
-				out[#out + 1] = box(x + dx * pr, 1.3 + 0.42 * pr + 0.35 * math.sin(k * 6.28 + i), z + dz * pr, 3.8 * (1 - 0.20 * k), 0.44, 1.30, hex, 0.03 + 0.44 * k, math.atan2(-dz, dx), 0, 0.52)
+				if i % 2 == 0 then
+					local pr = 1.6 + (R - 1.6) * ease * (0.80 + 0.20 * ((i % 4 == 0) and 1 or 0.72))
+					local hex = (i % 6 == 0) and pal.ult or ((i % 6 == 2) and pal.accent or pal.hot)
+					out[#out + 1] = box(x + dx * pr, 1.3 + 0.42 * pr + 0.35 * math.sin(k * 6.28 + i), z + dz * pr, 3.8 * (1 - 0.20 * k), 0.44, 1.30, hex, 0.03 + 0.44 * k, math.atan2(-dz, dx), 0, 0.52)
+				else
+					local pr = 1.9 + (R - 1.9) * ease * (0.86 + 0.14 * (((i % 4) == 1) and 1 or 0.78))
+					local hex = ((i % 4) == 1) and pal.sapphire or pal.indigo
+					out[#out + 1] = box(x + dx * pr, 1.15 + 0.40 * pr + 0.35 * math.sin(k * 6.28 + i), z + dz * pr, 4.4 * (1 - 0.20 * k), 0.36, 1.52, hex, 0.03 + 0.34 * k, math.atan2(-dz, dx), 0, 0.52)
+				end
 			end
-			-- triple concentric prismatic shockwave rings (tangential segments) + glowing core disc
+			-- deep-sapphire outer shockwave ring + crisp dark-teal inner mandala ring + glowing core disc
 			local r1 = math.max(0.4, R * ease)
-			ring(out, x, z, 0.352, r1, 8, r1 * 2 * math.tan(math.pi / 8) * 1.02, 0.07, 0.46, pal.hot, 0.14 + 0.54 * k, k * 0.6)
+			ring(out, x, z, 0.352, r1, 8, r1 * 2 * math.tan(math.pi / 8) * 1.02, 0.07, 0.46, pal.sapphire, 0.10 + 0.50 * k, k * 0.6)
 			local r2 = math.max(0.3, R * 0.62 * ease)
-			ring(out, x, z, 0.362, r2, 6, r2 * 2 * math.tan(math.pi / 6) * 1.02, 0.06, 0.40, pal.accent, 0.18 + 0.56 * k, -k * 0.9)
+			ring(out, x, z, 0.362, r2, 6, r2 * 2 * math.tan(math.pi / 6) * 1.02, 0.06, 0.40, pal.teal, 0.14 + 0.52 * k, -k * 0.9)
 			out[#out + 1] = disc(x, 0.345, z, 0.6 + R * 0.34 * ease, 0.05, pal.primary, 0.40 + 0.42 * k)
 			-- towering cyan-gold cathedral light pillar (2 boxes + prism crown)
 			local H = 6.5 + 7.5 * ease

@@ -375,12 +375,12 @@ return function(R)
 				local ang = i * math.pi / 6 + k * 0.45
 				local dx, dz = math.cos(ang), math.sin(ang)
 				local pr = 1.6 + (R - 1.6) * ease * (0.80 + 0.20 * ((i % 2 == 0) and 1 or 0.72))
-				local hex = (i % 3 == 0) and pal.aurora or ((i % 2 == 0) and pal.ult or pal.accent)
-				out[#out + 1] = box(x + dx * pr, 1.3 + 0.42 * pr + 0.35 * math.sin(k * 6.28 + i), z + dz * pr, 3.8 * (1 - 0.20 * k), 0.44, 1.30, hex, 0.03 + 0.50 * k, math.atan2(-dz, dx), 0, 0.52)
+				local hex = (i % 3 == 0) and pal.ult or ((i % 2 == 0) and pal.hot or pal.accent)
+				out[#out + 1] = box(x + dx * pr, 1.3 + 0.42 * pr + 0.35 * math.sin(k * 6.28 + i), z + dz * pr, 3.8 * (1 - 0.20 * k), 0.44, 1.30, hex, 0.03 + 0.44 * k, math.atan2(-dz, dx), 0, 0.52)
 			end
 			-- triple concentric prismatic shockwave rings (tangential segments) + glowing core disc
 			local r1 = math.max(0.4, R * ease)
-			ring(out, x, z, 0.352, r1, 8, r1 * 2 * math.tan(math.pi / 8) * 1.02, 0.07, 0.46, pal.ult, 0.14 + 0.58 * k, k * 0.6)
+			ring(out, x, z, 0.352, r1, 8, r1 * 2 * math.tan(math.pi / 8) * 1.02, 0.07, 0.46, pal.hot, 0.14 + 0.54 * k, k * 0.6)
 			local r2 = math.max(0.3, R * 0.62 * ease)
 			ring(out, x, z, 0.362, r2, 6, r2 * 2 * math.tan(math.pi / 6) * 1.02, 0.06, 0.40, pal.accent, 0.18 + 0.56 * k, -k * 0.9)
 			out[#out + 1] = disc(x, 0.345, z, 0.6 + R * 0.34 * ease, 0.05, pal.primary, 0.40 + 0.42 * k)

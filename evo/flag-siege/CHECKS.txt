@@ -148,7 +148,7 @@ v5 follow-up (turret aura readability): SkillVfx.turretGeometry auras tuned from
 
 === v6 scale normalisation / epic battlefield / amplified skill VFX (2027-01-02, handoff "⚔️ EVO v6 스케일 정상화·웅장한 전장·화려한 스킬 VFX" + steering "캐릭터 작게") ===
 lune 0.11.2
-PASS all scripts compiled and place reopened; Arena parts 347 rim parts 114 foam parts 9 polish parts 218 battlefield parts 1249 battlefield shadow casters 130 mist emitters 9 blender meshes 8 mesh source bytes 363297 bytes 500773
+PASS all scripts compiled and place reopened; Arena parts 347 rim parts 114 foam parts 9 polish parts 218 battlefield parts 1249 battlefield shadow casters 130 mist emitters 9 blender meshes 8 mesh source bytes 363297 bytes 500768
 Hero scale (Siege.roles.scale, visual only): v5 -> v6 — RUBIT 1.45 -> 0.49 (8.75 -> 2.96 studs), BASTION 1.10 -> 0.39 (10.45 -> 3.71), LUMI 0.90 -> 0.33 (8.55 -> 3.14); feet grounded at y=0.17 (was 0.36); halo/nameplate/CombatVfx shadow+glow follow the scaled mesh.
 BattlefieldMap v6 (1,071 -> 1,249 parts, casters 122 -> 130 <= 140): 12 turrets 4.06 -> 10.65 studs (plinth/plinth2/shaft/4 fins/collar/diamond crown/beacon orb/crystal/halo); citadel spires 3.45 -> 16.75 (tier + spire), shrine pillars 9.42, gate arch gem 8.77, banner walls 5.40 / banners 4.70; altar braziers 1.11 -> 2.29 / flames 3.55; pits: rune pillars + arch (north 5.12 / south 3.52), LUMION monoliths 6.50, TERRAGON basalt spires 4.65 + magma cracks; north canyon rim 24 parts (peaks 17.50, caps 16.2/17.5, shoulders, foothills) + pines to 15.31 (was 7.66), waterfall gaps x=-46/0/46 clear. Sightline: z>10 <= 12.0 (south-lane turret beacons 10.65 only), z>33 <= 3.2 unchanged.
 UniteVfx: 64 + 12 PillarHalo + 3 v6 FlagSpire parts = 79 (spire 8.0 -> 16.4 + crown ~17.4 studs).

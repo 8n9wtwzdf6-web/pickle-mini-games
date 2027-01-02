@@ -108,13 +108,14 @@ local rimParts=#w.SolarisRim:GetChildren()+#w.SolarisStreams:GetChildren()
 -- Graphics polish: Unite-style floor overlay in its own Workspace.ArenaPolish folder (SiegeStage untouched).
 local Polish=require("./src/ArenaPolish")(R)
 local polishFolder,polishCount=Polish.build(w,A,S.rules)
--- Warm cream / green garden arena dressing (2027-01-01): gold+teal rim wall, lawns, trees, flowers,
--- boulders, stadium grandstand and floating-island pedestals under the 36 outer terrain placements.
+-- v4 「쌍둥이 계곡 · 3레인 협곡 전장」 battlefield dressing (2027-01-02): three cobblestone lanes, the
+-- central vertical river with the golden Flag Altar and two river boss pits, twin citadels, lane
+-- turrets, four jungle quadrants and the outer canyon wall (replaces the v3 oval GardenArena).
 local BT=require("./src/BlenderTerrain")
-local Garden=require("./src/GardenArena")(R)
-local gardenFolder,gardenCount=Garden.build(w,A,S.rules,BT.plan())
+local Battlefield=require("./src/BattlefieldMap")(R)
+local battlefieldFolder,battlefieldCount=Battlefield.build(w,A,S.rules,BT.plan())
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","GardenArena","CombatVfx"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","BattlefieldMap","CombatVfx"}) do script(rs,"ModuleScript",n) end
 -- Blender data modules (Solaris 0.7 Mesh41/42 heroes TERRAGON/LUMION + Mesh48..53 terrain), one-line JSON returns.
 local blender=make(rs,"Folder","BlenderMeshes")
 local meshNames={"Mesh41","Mesh42","Mesh48","Mesh49","Mesh50","Mesh51","Mesh52","Mesh53"}
@@ -173,25 +174,26 @@ for _,p in ipairs(polish:GetDescendants()) do
 end
 assert(polishParts==polishCount and polishCount==Polish.TOTAL,"polish count "..polishParts)
 assert(#ws.SiegeStage:GetDescendants()==347,"SiegeStage untouched")
--- GardenArena asserts: module shipped, every part anchored/collision-free, exact counts per name.
-assert(a.GardenArena and a.GardenArena.Source==fs.readFile("src/GardenArena.luau"),"GardenArena module")
-local garden=ws.GardenArena
-assert(garden and garden:IsA("Folder"),"GardenArena folder")
-local gardenParts,gardenByName,gardenCast=0,{},0
-for _,p in ipairs(garden:GetDescendants()) do
+-- BattlefieldMap v4 asserts: module shipped, every part anchored/collision-free/smooth, exact counts.
+assert(a.BattlefieldMap and a.BattlefieldMap.Source==fs.readFile("src/BattlefieldMap.luau"),"BattlefieldMap module")
+local bm=ws.BattlefieldMap
+assert(bm and bm:IsA("Folder"),"BattlefieldMap folder")
+local bmParts,bmByName,bmCast=0,{},0
+for _,p in ipairs(bm:GetDescendants()) do
 	if p:IsA("BasePart") then
-		gardenParts+=1
-		gardenByName[p.Name]=(gardenByName[p.Name] or 0)+1
-		if p.CastShadow then gardenCast+=1 end
-		assert(p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false,"garden flags "..p.Name)
-		assert(p.TopSurface==R.Enum.SurfaceType.Smooth and p.BottomSurface==R.Enum.SurfaceType.Smooth,"garden smooth "..p.Name)
+		bmParts+=1
+		bmByName[p.Name]=(bmByName[p.Name] or 0)+1
+		if p.CastShadow then bmCast+=1 end
+		assert(p.Anchored==true and p.CanCollide==false and p.CanTouch==false and p.CanQuery==false,"battlefield flags "..p.Name)
+		assert(p.TopSurface==R.Enum.SurfaceType.Smooth and p.BottomSurface==R.Enum.SurfaceType.Smooth,"battlefield smooth "..p.Name)
 	end
 end
-for _,g in ipairs(Garden.GROUPS) do local gf=garden:FindFirstChild(g) assert(gf and gf:IsA("Folder"),"garden group "..g) end
-assert(gardenParts==gardenCount and gardenCount==Garden.TOTAL,"garden count "..gardenParts)
-assert(gardenCast<=Garden.MAX_SHADOW_CASTERS,"garden shadow casters "..gardenCast)
-for name,want in pairs(Garden.COUNTS) do assert((gardenByName[name] or 0)==want,"garden count "..name.." "..tostring(gardenByName[name])) end
-for name in pairs(gardenByName) do assert(Garden.COUNTS[name],"garden unknown name "..name) end
+for _,g in ipairs(Battlefield.GROUPS) do local gf=bm:FindFirstChild(g) assert(gf and gf:IsA("Folder"),"battlefield group "..g) end
+assert(bmParts==battlefieldCount and battlefieldCount==Battlefield.TOTAL,"battlefield count "..bmParts)
+assert(bmCast==92 and bmCast<=Battlefield.MAX_SHADOW_CASTERS,"battlefield shadow casters "..bmCast)
+for name,want in pairs(Battlefield.COUNTS) do assert((bmByName[name] or 0)==want,"battlefield count "..name.." "..tostring(bmByName[name])) end
+for name in pairs(bmByName) do assert(Battlefield.COUNTS[name],"battlefield unknown name "..name) end
+assert(#ws.SiegeStage:GetDescendants()==347 and #ws.ArenaPolish:GetDescendants()>0,"SiegeStage 347 untouched")
 -- Court colourway: warm sunlit cream/sand floor tiles (no cold blue checkerboard left in SiegeStage).
 local tesseraOk,rimOk=0,0
 for _,p in ipairs(ws.SiegeStage:GetChildren()) do
@@ -218,4 +220,4 @@ for _,p in ipairs(ws.SolarisRim:GetDescendants()) do
 	if p:IsA("ParticleEmitter") and p.Name=="MistEmitter" then mistCount+=1;mistRate+=p.Rate end
 end
 assert(mistCount==9 and mistRate<=80,"mist emitters "..mistCount.." rate "..mistRate)
-print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"foam parts",foamParts,"polish parts",polishParts,"garden parts",gardenParts,"garden shadow casters",gardenCast,"mist emitters",mistCount,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)
+print("PASS all scripts compiled and place reopened; Arena parts",#stage:GetDescendants(),"rim parts",rimParts,"foam parts",foamParts,"polish parts",polishParts,"battlefield parts",bmParts,"battlefield shadow casters",bmCast,"mist emitters",mistCount,"blender meshes",#meshNames,"mesh source bytes",blenderCount,"bytes",#bytes)

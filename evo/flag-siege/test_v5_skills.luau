@@ -257,7 +257,7 @@ do
 		local laneFound, laneLen, laneHex = false, 0, nil
 		for _, p in ipairs(tR) do if p.s == "box" and p.sx > 10 then laneFound = true; laneLen = p.sx; laneHex = p.c end end
 		local coneMax, coneColors = 0, {}
-		for _, p in ipairs(tB) do if p.y < 0.3 then coneMax = math.max(coneMax, p.sx + 0) end; coneColors[p.c] = true end
+		for _, p in ipairs(tB) do if p.y < 0.40 then coneMax = math.max(coneMax, p.sx + 0) end; coneColors[p.c] = true end
 		local healDisc, healSeg = nil, 0
 		for _, p in ipairs(tL) do if p.s == "disc" then healDisc = p.r elseif p.s == "box" then healSeg += 1 end end
 		check(laneFound and near(laneLen, 13, 0.01) and laneHex == "FF3B5C" and #tR <= SkillVfx.TELEGRAPH_CELLS,

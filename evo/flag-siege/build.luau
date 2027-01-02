@@ -115,7 +115,7 @@ local BT=require("./src/BlenderTerrain")
 local Battlefield=require("./src/BattlefieldMap")(R)
 local battlefieldFolder,battlefieldCount=Battlefield.build(w,A,S.rules,BT.plan())
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","BattlefieldMap","CombatVfx","HeroAnim","SkillVfx","Minimap"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","BattlefieldMap","CombatVfx","HeroAnim","SkillVfx","Minimap","HeroLayers","RubitLayers"}) do script(rs,"ModuleScript",n) end
 -- Blender data modules (Solaris 0.7 Mesh41/42 heroes TERRAGON/LUMION + Mesh48..53 terrain), one-line JSON returns.
 local blender=make(rs,"Folder","BlenderMeshes")
 local meshNames={"Mesh41","Mesh42","Mesh48","Mesh49","Mesh50","Mesh51","Mesh52","Mesh53"}
@@ -164,7 +164,21 @@ assert(math.abs(rl.EnvironmentDiffuseScale-sky1p.envDiffuse)<1e-4 and math.abs(r
 assert(a.ArenaPolish and a.ArenaPolish.Source==fs.readFile("src/ArenaPolish.luau"),"ArenaPolish module")
 assert(a.CombatVfx and a.CombatVfx.Source==fs.readFile("src/CombatVfx.luau"),"CombatVfx module")
 -- v5 competitive upgrade modules: kinetic hero animation, per-hero skill VFX, corner minimap.
-for _,n in ipairs({"HeroAnim","SkillVfx","Minimap"}) do assert(a[n] and a[n]:IsA("ModuleScript") and a[n].Source==fs.readFile("src/"..n..".luau"),"v5 module "..n) end
+for _,n in ipairs({"HeroAnim","SkillVfx","Minimap","HeroLayers","RubitLayers"}) do assert(a[n] and a[n]:IsA("ModuleScript") and a[n].Source==fs.readFile("src/"..n..".luau"),"v5/v7 module "..n) end
+-- v7 modular layered hero blueprint: 6 fixed slots, classic/moonlight skins, Lv.1/5/9/ULT stages.
+local hl=require("./src/HeroLayers")
+local rlFactory=require("./src/RubitLayers")
+local rl=rlFactory(R,hl)
+local hlOk,hlErrs=hl.validate(rl.schema)
+assert(hlOk,"HeroLayers contract invalid: "..tostring(hlErrs and hlErrs[1]))
+assert(#hl.SLOTS==6 and #hl.STAGES==4 and #hl.ANCHORS==11,"HeroLayers slot/stage/anchor contract")
+local lv1=rl.resolve({skin="classic",stage=1})
+local ult=rl.resolve({skin="classic",stage="ult"})
+local moon=rl.resolve({skin="moonlight",stage=1})
+assert(#lv1.parts>0 and #ult.parts>#lv1.parts and #moon.parts>#lv1.parts,"v7 layer resolution grows with stage / skin")
+local slotSeen={}
+for _,p in ipairs(ult.parts) do slotSeen[p.slot]=true end
+for _,slot in ipairs({"headgear","cape","shoes","weapon","aura"}) do assert(slotSeen[slot],"v7 ULT slot "..slot) end
 local polish=ws.ArenaPolish
 assert(polish and polish:IsA("Folder"),"ArenaPolish folder")
 local polishParts=0

@@ -48,6 +48,18 @@ do
 	local ok,mod=pcall(function() return require(RS:WaitForChild("HeroAnim")) end)
 	if ok and type(mod)=="table" and type(mod.pose)=="function" then HeroAnim=mod end
 end
+-- Optional v7 modular layered hero blueprint (HeroLayers contract + RUBIT layered outfit: skins + evolution).
+local RubitLayers=nil
+do
+	local okH,HL=pcall(function() return require(RS:WaitForChild("HeroLayers")) end)
+	if okH and type(HL)=="table" then
+		local ok,mod=pcall(function() return require(RS:WaitForChild("RubitLayers")) end)
+		if ok and type(mod)=="function" then
+			local ok2,rl=pcall(mod,{Vector3=Vector3,CFrame=CFrame,Instance=Instance,Enum=Enum,Color3=Color3},HL)
+			if ok2 and type(rl)=="table" and type(rl.install)=="function" and type(rl.apply)=="function" and type(rl.pose)=="function" then RubitLayers=rl end
+		end
+	end
+end
 local SkillVfx=nil
 do
 	local ok,mod=pcall(function() return require(RS:WaitForChild("SkillVfx")) end)
@@ -452,8 +464,18 @@ end
 local flagBill,flagLabel=bill(standard,"깃발",158,37,3.2)
 -- v6: hero feet rest exactly on the 0.17 lane cobble top (v5 floated at 0.36 for the 9-10 stud giants).
 local HERO_GROUND=0.17
+-- v7: with the layered blueprint loaded, RUBIT keeps its Blender rig at ULT (the ULT outfit adds the
+-- shadow rabbit stand, horned crown, violet awakening tint and double ring aura instead of swapping
+-- to the dark placeholder model); decoys still use that placeholder. Without the module every
+-- actor falls back to the exact v6 path.
+local function rubitDark(a)
+	if a.role~="RUBIT" then return false end
+	if a.decoy==true then return true end
+	if a.ult==true then return RubitLayers==nil end
+	return nil -- v6 parity: a.ult or a.decoy returned nil for falsy snapshot rows
+end
 local function visualActor(a,x,z)
-	local dark=a.role=="RUBIT" and (a.ult or a.decoy)
+	local dark=rubitDark(a)
 	local m=A.actor(skins[a.role],dark and 15 or 1,dark)
 	local meshes,castReady,bodyPart=nil,false,nil
 	if a.role=="RUBIT" then
@@ -477,10 +499,16 @@ local function visualActor(a,x,z)
 	local fill=panel(hpBg,0,0,1,1,palette[a.team])
 	tag.Position=UDim2.fromScale(0,0);tag.Size=UDim2.fromScale(1,.69)
 	m:PivotTo(C(x,HERO_GROUND,z));m.Parent=clientWorld
+	local layers=nil
+	if meshes and RubitLayers and not dark then
+		local stage=RubitLayers.stageForCharge(a.charge or 0,a.ult==true)
+		local builtOk,built=pcall(RubitLayers.install,m,meshes,scale,C(x,HERO_GROUND,z),{skin=RubitLayers.DEFAULT_SKIN,stage=stage})
+		if builtOk and type(built)=="table" then layers=built else warn("[EVO | LAYERS] RUBIT layers skipped: "..tostring(built)) end
+	end
 	local tintParts={}
 	if meshes then for _,row in ipairs(meshes) do if row.part then tintParts[#tintParts+1]=row.part end end
 	elseif bodyPart then tintParts[1]=bodyPart end
-	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1,tintParts=tintParts,swingSide=1,turn=0,fx=a.fx,fz=a.fz}
+	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,layers=layers,ultState=a.role=="RUBIT" and a.ult==true,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1,tintParts=tintParts,swingSide=1,turn=0,fx=a.fx,fz=a.fz}
 end
 local function float(e)
 	local p=A.part(clientWorld,"DamageAnchor",white,V(.1,.1,.1),C(e.x,3.4,e.z))
@@ -680,10 +708,10 @@ Run.RenderStepped:Connect(function(dt)
 			for _,list in ipairs({p.actors,p.decoys}) do
 				for _,a in ipairs(list) do
 					local r=actors[a.id]
-					local dark=a.role=="RUBIT" and (a.ult or a.decoy)
+					local dark=rubitDark(a)
 					local castReady=a.role~="RUBIT" and cast~=nil and BlenderCast.state(cast,a.role)=="ready"
 					local dead=(a.hp or 0)<=0 and a.decoy~=true
-					if r and (r.dark~=dark or a.role=="RUBIT" and not dark and visual.status=="ready" and r.meshStatus~="ready" or r.castReady~=castReady) then r.m:Destroy();r=nil end
+					if r and (r.dark~=dark or r.ultState~=(a.role=="RUBIT" and a.ult==true) or a.role=="RUBIT" and not dark and visual.status=="ready" and r.meshStatus~="ready" or r.castReady~=castReady) then r.m:Destroy();r=nil end
 					local keep=false
 					if dead then
 						fxPulse[a.id]=nil
@@ -731,6 +759,12 @@ Run.RenderStepped:Connect(function(dt)
 							if r.meshes then
 								r.m:PivotTo(basis)
 								Visual.pose(r.meshes,basis,r.scale,animT,moving,punch,pose)
+								if r.layers and RubitLayers then
+									-- evolution stage follows charge (Lv.1 -> Lv.5 -> Lv.9 -> ULT); rebuild only when the stage changes
+									local wantStage=RubitLayers.stageForCharge(a.charge or 0,a.ult==true)
+									if r.layers.stage~=wantStage or r.layers.skin==nil then pcall(RubitLayers.apply,r.layers,r.layers.skin or "classic",wantStage) end
+									RubitLayers.pose(r.layers,basis,r.scale,animT,moving,punch,pose)
+								end
 							else
 								local want=r.scale*pose.sy
 								if math.abs((r.lastScale or r.scale)-want)>0.006 then r.lastScale=want;r.m:ScaleTo(want) end
@@ -742,12 +776,16 @@ Run.RenderStepped:Connect(function(dt)
 							local basis=CFrame.lookAt(pos,pos+V(a.fx or 1,0,a.fz or 0))*C(0,.12*punch,-.29*punch)*CFrame.Angles(-.14*punch,0,0)
 							r.m:PivotTo(basis)
 							if r.meshes then Visual.pose(r.meshes,basis,r.scale,animT,moving,punch) end
+							if r.layers and RubitLayers then RubitLayers.pose(r.layers,basis,r.scale,animT,moving,punch) end
 						end
 						local flash=r.hitAge~=nil
 						if r.flashOn~=flash then
 							r.flashOn=flash
 							local tc=flash and Color3.new(1,.76,.66) or Color3.new(1,1,1)
-							for _,part in ipairs(r.tintParts or {}) do part.Color=tc end
+							for _,part in ipairs(r.tintParts or {}) do
+								-- layered base groups carry skin/awakening tints (moon ears, ULT violet body): keep those
+								if not (r.layers and r.layers.saved and r.layers.saved[part.Name]) then part.Color=tc end
+							end
 						end
 						local want=a.decoy and (a.team==p.team and "아군 잔상" or roles[a.role]) or roles[a.role]..(a.bot and "  BOT" or a.id==p.me and "  나" or "")
 						if r.tag.Text~=want then r.tag.Text=want end

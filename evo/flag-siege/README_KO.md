@@ -135,6 +135,20 @@
 - **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v6-side-by-side-v5-vs-v6.png`, `downloads/evo-v6-hero-skills-preview.png`(2×2), `downloads/evo-v6-hero-skills-showcase.mp4`(1280×720 24fps 5막).
 - **아직 남은 격차**: Studio F5 실기 확인·아이폰 60fps/발열, `.glb` PBR 텍스처, 실제 SFX, HUD 스킬 아이콘 PNG.
 
+### v7 모듈 레이어 영웅 청사진 — RUBIT 표준 모델 · 달빛 스킨 · 진화 4단계 (2027-01-02 v7)
+
+사용자 `"그래"` 확인으로 RUBIT(루빗)을 EVO 10영웅 공통 **모듈 레이어 표준 모델(EVO v7)**로 만들었습니다. 기존 9그룹 Blender 리깅(`RubitMeshData` + `RubitVisual.pose`)과 FlagSiege 0.5 규칙·전장·그래픽은 그대로이고, 그 위에 **슬롯 6종 · 스킨 2종 · 진화 4단계**를 얹었습니다. 가짜 `rbxassetid://` 0건, `main`·`evo/solaris/` 무변경.
+
+- **`src/HeroLayers.luau` (신규, 순수 계약)**: 모든 영웅이 따를 고정 슬롯 `body · shoes · cape · weapon · headgear · aura`(그리기 순서), 본체 앵커 11개(`root, head, earL/R, handL/R, footL/R, capeL/R, aura` — HeroAnim `limb` 채널과 1:1), 진화 4단계(`1, 5, 9, ult`; `minStage`/`maxStage`), 프리미티브 규격(Block/Ball/Cylinder, 위치·크기·회전·색·재질·투명도·그림자·`spin` 공전·`bob` 부양), `validate`(누락 앵커·슬롯·중복 id·잘못된 색/모양/단계를 이름으로 거부), `resolve`, `slotBounds`, `describe`.
+- **`src/RubitLayers.luau` (신규, RUBIT 참조 구현)**: `factory(R, HeroLayers)` → 순수 `schema` + 런타임 `install/apply/pose/clear/summary/stageForCharge`. **classic(Lv.1→5→9→ULT)**: 붉은 스카프 망토(금 장식 띠·옆매듭·리본)+starter 부츠 → 강화 꼬리·발목 트레일 링·에너지 클로 장갑 → 초승달 후광·부분 그림자 토끼 영체 → **뿔 왕관 + 그림자 토끼 스탠드(마젠타 눈·송곳니·갈고리 발톱 6)·이중 진홍/보라 링 + 9그룹 보랏빛 각성 틴트**. **moonlight(달빛 루빗)**: 별빛 인디고·골드 초승달 망토(94파츠, 별 4점·초승달 브로치·별 매달린 참)·초승달 머리띠·귀끝 청광·별빛 부츠, `ScarfL/R` 숨김 + 귀 청람 틴트, 푸른 영체/스탠드. 파츠 수 classic **29→58→97→175**, moonlight **136→170→209→287**.
+- **런타임**: `RubitVisual.pose`와 같은 관절 수식(`base * C(joint·s) * Angles(bend,0,roll) * C(offset·s) * localRot` + 선택 공전/부양)으로 발·팔·스카프·귀 부착 레이어가 HeroAnim을 따라갑니다. 스킨/단계가 바뀔 때만 `HeroLayers` 폴더를 통째로 재생성(누수 0), `bodyOverrides`는 9그룹 `Transparency/Color`를 저장해 두고 내리거나 `clear`하면 정확히 원복합니다. `stageForCharge`: 게이지 0–33 Lv.1 · 34–66 Lv.5 · 67–99 Lv.9 · 궁극기 ULT.
+- **`src/SiegeClient.luau` 배선(하위 호환)**: `HeroLayers`·`RubitLayers` 선택(pcall) 로드. 로드되면 RUBIT은 ULT에서도 어두운 대체 모델 대신 Blender 리그+레이어 유지(어두운 모델은 decoy·모듈 없음일 때만), 피격 플래시가 스킨/각성 틴트를 덮지 않음. 모듈이 없으면 기존 v6 경로 그대로.
+- **`build.luau`**: 두 모듈을 ReplicatedStorage에 포함하고 계약 검증·단계별 레이어 증가를 assert.
+- **문서**: [../docs/MODULAR_HERO_LAYERS.md](../docs/MODULAR_HERO_LAYERS.md) — 슬롯·앵커·프리미티브 규격·스킨/진화 표·런타임 API·나머지 9영웅 복제 순서·현재 한계.
+- **자동 검증**: `test_rubit_layers.luau` 신규 **68검사**, 전체 **599 PASS / 0 FAIL** (build 1 + siege 14 + transport 2 + mobile 83 + solaris_fx 45 + blender_assets 53 + ui_flow 93 + graphics_polish 85 + battlefield 74 + v5_skills 81 + rubit_layers 68).
+- **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v7-rubit-layers-comparison.png`(1920×800, 4단: 기본 Lv.1 classic · 진화 Lv.5 · 스킨 달빛 루빗 · 각성 ULT), `downloads/evo-v7-rubit-exploded-layers.png`(1920×1280, 6슬롯 레이어 스택 분해도). 실제 커밋된 v7 Luau(`resolve`·`RubitLayers.pose`·`RubitVisual.pose`·`HeroAnim.pose`)의 좌표와 `RubitMeshData` Blender 정점으로 그렸습니다.
+- **아직 남은 격차**: 레이어는 Luau 절차적 프리미티브(Block/Ball/Cylinder)이며, 최종 목표인 Blender UV 텍스처 `.glb` 액세서리·스킨 상점 UI·Studio F5 실기/아이폰 60fps(ULT 175파츠×RUBIT 2명)는 아직 확인 전입니다.
+
 ### v3 타원형 스카이 스타디움 전면 재설계 (2027-01-01 v3)
 
 "EVO 시안과 너무 다르고 완성도도 부족하다"는 지적에 맞춰 `Workspace.GardenArena`를 **평평한 직사각형 석판 + 정원**에서 **진짜 곡면 타원 스타디움**으로 전면 교체했습니다. 게임 규칙(6초 점령·20초 보호막·7초 부활·6분+연장·`coreHP 2100`·코트 |x|≤69,|z|≤37)·HUD·`SiegeStage` 347파트·Blender 지형 배치·`main` 브랜치는 그대로입니다.
@@ -168,6 +182,7 @@ lune run test_ui_flow
 lune run test_graphics_polish
 lune run test_battlefield
 lune run test_v5_skills
+lune run test_rubit_layers
 ```
 
 `CHECKS.txt`: place 재개방·Luau 컴파일·경기 규칙 14건(튜닝 고정값·순수 봇 3대3 포함)·실제 빌드에 포함된 서버/클라이언트 코드의 PC 및 터치 모의 연결, 모바일/보안 감사 회귀 83건(원형 버튼·유리 스타일 검사 포함), Solaris 0.7 시각 효과 + UniteVfx 45건, 블렌더 영웅·지형 자산 53건, 게임 흐름 UI 93건(로비→캐릭터 선택→경기 시작→결과/MVP→다시 경기/로비로, MVP·요약 계산, 3해상도 겹침 0), 그래픽 상향 85건(하늘 스택·sky1~4 틴트·ArenaPolish 218파트 메달리온·미스트/거품·PillarHalo/PillarMotes/HeroGlow·CombatVfx 풀·tuneHex/Reflectance·에셋 ID 스캔·v4 BattlefieldMap 947파트·영웅 키·sky2 노을), v4 전장 68건(대칭·3레인·강·소굴·제단·성채·수호탑·정글·성벽·페데스탈·시야·순수 봇 3v3 시뮬레이션) 결과 — 합계 **444 PASS / 0 FAIL** (build 1 포함). Roblox Studio 플레이 및 실기기에서 직접 실행한 기록은 아닙니다.

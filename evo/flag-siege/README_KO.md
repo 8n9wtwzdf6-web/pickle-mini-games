@@ -109,6 +109,20 @@
 - **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v4-battlefield-overview.png`, `downloads/evo-v4-battlefield-river-clash.png`, `downloads/evo-v4-side-by-side-v3-vs-v4.png`(v3 원본 컷과 같은 카메라 비교).
 - **아직 남은 격차**: Roblox Studio F5 실물 조명·그림자·유리 정렬·실제 충돌 체감, 아이폰 60fps/발열, `.glb` 텍스처 히어로 교체 전까지의 프리미티브/블렌더 메시 캐릭터, 스킬 HUD 아이콘 PNG 업로드 전 미리보기. 이 미리보기 3장은 NumPy/Numba Z버퍼 소프트웨어 렌더이며 Roblox Studio 렌더가 아닙니다.
 
+### v5 경쟁력 강화 — 키네틱 모션 · 영웅별 스킬 VFX/텔레그래프 · 미니맵 · 모서리 마감 (2027-01-02 v5)
+
+"롤·포켓몬 유나이트와 완성도 차이가 크다 → 차이를 분석하고 경쟁력 있는 모델로 바꿔 달라"는 피드백에 맞춘 v5 코드 업그레이드입니다. 상세 격차 분석은 [../docs/V5_COMPETITIVE_AUDIT.md](../docs/V5_COMPETITIVE_AUDIT.md). 규칙(`coreHP 2100`, 6초 점령, 20초 보호막, 7초 부활, 6분+60초, |x|≤69 |z|≤37)·`SiegeStage` 347파트·`ArenaPolish` 218파트·`SolarisRim`·`UniteVfx`·`main` 브랜치는 그대로이고, 가짜 `rbxassetid://` 0건입니다.
+
+- **`src/HeroAnim.luau` (신규, 순수 수학)**: 세 영웅 공용 키네틱 자세 함수 `HeroAnim.pose(role, t, state)` — 대기 호흡(RUBIT 1.3Hz·BASTION 0.8Hz·LUMI 0.62스터드 호버+날개), 달리기 스트라이드·전방 리드·턴 뱅킹, 공격 윈드업(뒤로 기울고 압축)→타격(전방 런지·세로 스트레치·좌우 교대 비틀림)→복귀, 대시 리드, 피격 반동(좌우 롤), 사망 가라앉기(0.55s), 부활 솟아오름(0.46s), 각성 부양·스핀, E 시전 포즈. RUBIT은 9그룹 리그 14채널(귀·팔·발·스카프)을 `RubitVisual.pose(..., pose)`로, BASTION/LUMI는 단일 Blender MeshPart 스쿼시-스트레치(`ScaleTo`)로 적용합니다.
+- **`src/SkillVfx.luau` (신규, 클라이언트 전용 풀)**: 순수 함수 `geometry(effect, age)`가 프리미티브를 계산하고 Roblox 클라이언트가 `Workspace.SkillVfx`의 풀(8슬롯×18셀=144 + 텔레그래프 18 + 수호탑 36 = 198파트, 미사용 시 부모 해제)에 매핑합니다. RUBIT = 청백 슬래시 아크·진홍 스카프 대시 잔상(`#FF2D55`)·보라 분신·회전 금빛 초승달 궁극, BASTION = 지진 스톰프·용암 슬램 원뿔+밀치기 화살·용암 분화 링+불기둥 8, LUMI = 빛구체 3발·초록 치유 성원(r13)+십자·광휘 깃털 노바(r18). **지상 텔레그래프**: E 준비 시 역할별 형태(대시 레인 13·슬램 원뿔 r8.5·치유 원 r13), 각성 100%면 궁극 반경 금빛 링. **수호탑 오라**: 12기 팀 색 범위 디스크(r5.2)+코어+회전 스캔 빔(공성 중 밝아짐). 새 파티클 이미터 0.
+- **이벤트 피드 확장(규칙 불변)**: `Siege.luau`의 모든 피해·회복·코어·궁극·대시 이벤트에 `src`(공격자 actor id), E 기술 발동에 `k="skill"` 이벤트 추가 → 클라이언트가 "누가 어떤 스킬을" 썼는지 정확히 재생. 스냅샷 이벤트 창 ≤40 유지.
+- **`src/Minimap.luau` (신규)**: HUD 왼쪽 위 100×56 둥근 금테 미니맵(Frame 약 49개, TextLabel·이미지 0). 3레인(실제 레인 중심선과 ≤1.5스터드 일치)·중앙 강·황금 제단·보스 소굴 2·성채 코어 HP 바 2·깃발 상태 마커·영웅/분신 점(내 영웅 금테). 순수 `project/sample`은 Lune 테스트·3D 영상 오버레이가 공유.
+- **`src/BattlefieldMap.luau` v5 마감**: 네 모서리에 `CanyonTerrace` 8 + `CanyonCliff` 12(북 최고 4.50 / 남 2.40) + `CanyonShrub` 12 + `CanyonGrass` 12 + `CanyonRock` 20 + 소나무 22(북 8 배경 + 모서리 군락, 남 소형 6). 매복 덤불마다 밝은 `BushTip` 20(`#7ED957`), 수호탑마다 백열 `TurretCrystal` 12(`#FFF6E8`). 파트 947→**1,071**, 그림자 캐스터 92→**122 ≤ 128**, x→−x 대칭·+Z 시야 상한 유지.
+- **`src/SiegeClient.luau` 배선**: 위 세 모듈을 선택적(pcall)으로 불러 `RenderStepped`에서 자세·VFX·미니맵을 갱신. 사망 모델은 0.55초 가라앉은 뒤 제거, 부활 시 솟아오름, 피격 시 웜 화이트 틴트 플래시.
+- **자동 검증**: `test_v5_skills.luau` 신규 **81검사**(HeroAnim 546자세 유한성·역할 정체성·공격 3단·사망/부활·RUBIT 림 14채널, SkillVfx 전 역할·클립 132프레임 프리미티브 검증·팔레트 분리·텔레그래프·수호탑·모의 풀 동작, Minimap 투영·레인 일치·상태 색·모의 GUI 배치, 모서리/덤불/수호탑 마감 지오메트리, 모의 클라이언트 배선, 순수 봇 3v3 이벤트 스트림 결정성). 전체 **525 PASS / 0 FAIL**.
+- **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v5-hero-skills-showcase.mp4`(1280×720, 24fps, 5막 — v5 전장 팬·미니맵 / RUBIT / BASTION / LUMI / 3v3 리버 클래시), `downloads/evo-v5-hero-skills-preview.png`(2×2 콘택트 시트). 커밋된 v5 Luau 수식을 Lune으로 평가한 수치를 NumPy/Numba Z 버퍼 렌더러로 그렸고 화면에 "Software 3D preview from real v5 code — not Roblox Studio capture" 문구를 넣습니다.
+- **아직 남은 격차**: 리깅 `.glb` 텍스처 히어로(BASTION/LUMI는 단일 메시), 실제 오디오 SFX(업로드 에셋 필요), HUD 스킬 아이콘 PNG, Roblox Studio F5 `Future` 조명·블룸·아이폰 60fps/발열(약 1,950파트·캐스터 122·풀 198셀).
+
 ### v3 타원형 스카이 스타디움 전면 재설계 (2027-01-01 v3)
 
 "EVO 시안과 너무 다르고 완성도도 부족하다"는 지적에 맞춰 `Workspace.GardenArena`를 **평평한 직사각형 석판 + 정원**에서 **진짜 곡면 타원 스타디움**으로 전면 교체했습니다. 게임 규칙(6초 점령·20초 보호막·7초 부활·6분+연장·`coreHP 2100`·코트 |x|≤69,|z|≤37)·HUD·`SiegeStage` 347파트·Blender 지형 배치·`main` 브랜치는 그대로입니다.

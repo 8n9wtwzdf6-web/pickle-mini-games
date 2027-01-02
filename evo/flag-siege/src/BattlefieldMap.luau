@@ -21,13 +21,16 @@
 --             floor, team inlay ring, raised dais, 4 corner towers with gold crowns and team gems,
 --             3 banner-wall blocks + 2 banners on the outer edge, and 2 gate piers at the Mid exit.
 --   Turrets   12 lane defense landmarks (2 per lane per team at |x| = 22 and 38): stone base + shaft,
---             gold collar + crown, glowing team orb.
+--             gold collar + crown, glowing team orb + (v5) white-hot TurretCrystal core. The client
+--             SkillVfx draws their team range auras and rotating scan beams.
 --   Jungle    four forested quadrants between the lanes (quadrant-local u = |x|, v = |z|): 2x2 grass
 --             patches, 3 mossy rock cliff clusters (C-shaped corridors / chokepoints), a dirt camp
 --             clearing with two stones, 5 dark-green ambush bush clusters, 2 trees and 3 flower clumps.
 --   Walls     outer fortress canyon wall on the north (top 3.1), the low south wall (top 2.4), four
---             curved corner wall arcs ending in corner bastions with team orbs, and 8 backdrop pines
---             behind the north wall.
+--             curved corner wall arcs ending in corner bastions with team orbs, 8 backdrop pines
+--             behind the north wall, and (v5) canyon corner dressing: CanyonTerrace ledges (8),
+--             CanyonCliff rock stacks (12), extra CanyonRock (20) + CanyonGrass (12) + CanyonShrub
+--             (12) and pine clusters (22 PineTrunk / 66 PineCanopy) wrapping all four slab corners.
 --   TerrainBase pedestals under every visible outer BlenderTerrain (Mesh48/49 tree island & reeds,
 --             Mesh52 sky city) placement so no distant Blender mesh floats in the air.
 --
@@ -78,6 +81,7 @@ BattlefieldMap.WATER = "4FD3F2"
 BattlefieldMap.WATER_DEEP = "178AB0"
 BattlefieldMap.WATER_POOL = "3EC6E8"
 BattlefieldMap.RIPPLE = "D8FAFF"
+BattlefieldMap.BUSH_TIP = "7ED957"
 BattlefieldMap.GOLD = "F0C14B"
 BattlefieldMap.GOLD_BRIGHT = "FFD45E"
 BattlefieldMap.GOLD_DEEP = "D9A23C"
@@ -165,7 +169,7 @@ BattlefieldMap.SOUTH_Z = 10 -- +Z foreground half: anything whose AABB starts be
 BattlefieldMap.MAX_TOP_SOUTH = 4.6 -- ... must stay at or below this
 BattlefieldMap.EDGE_Z = 33 -- outer south wall zone ...
 BattlefieldMap.MAX_TOP_EDGE = 3.2 -- ... must stay at or below this
-BattlefieldMap.MAX_SHADOW_CASTERS = 110
+BattlefieldMap.MAX_SHADOW_CASTERS = 128
 
 -- Lane centreline segments {x1, z1, x2, z2, kind} — shared by build() and the tests (clearance audit).
 function BattlefieldMap.laneSegments()
@@ -204,8 +208,8 @@ end
 BattlefieldMap.COUNTS = {
 	AltarBrazier = 8, AltarFlame = 8, AltarRim = 16, AltarStep = 32,
 	BankBoulder = 8, BankRock = 26, Banner = 4, BannerWall = 6,
-	BannerCap = 6, BastionCap = 4, BastionOrb = 4, CanyonGrass = 8, CanyonRock = 12, CornerBastion = 4,
-	Bush = 20, BushLeaf = 40,
+	BannerCap = 6, BastionCap = 4, BastionOrb = 4, CanyonCliff = 12, CanyonGrass = 12, CanyonRock = 20, CanyonShrub = 12, CanyonTerrace = 8, CornerBastion = 4,
+	Bush = 20, BushLeaf = 40, BushTip = 20,
 	CampDisc = 4, CampStone = 8,
 	CitadelDais = 2, CitadelFloor = 2, CitadelRing = 32,
 	CitadelTower = 8, TowerCrown = 8, TowerGem = 8,
@@ -216,12 +220,12 @@ BattlefieldMap.COUNTS = {
 	IslandCollar = 16, IslandRock = 32, IslandRockTip = 16, IslandSoil = 16,
 	LaneBridge = 6, BridgePost = 8, BridgeRail = 4,
 	LaneCobble = 58, LaneShoulder = 32,
-	LaneInlay = 2, PineCanopy = 30, PineTrunk = 10,
+	LaneInlay = 2, PineCanopy = 66, PineTrunk = 22,
 	PitCrystal = 2, PitFloor = 2, PitPool = 2, PitRim = 64, PitRune = 16, PitTorch = 4, PitTorchFlame = 4,
 	RiverBed = 2, RiverRipple = 10, RiverWater = 2,
 	SkyKeel = 15,
 	TreeCanopy = 24, TreeTrunk = 8,
-	TurretBase = 12, TurretCollar = 12, TurretCrown = 12, TurretOrb = 12, TurretShaft = 12,
+	TurretBase = 12, TurretCollar = 12, TurretCrown = 12, TurretCrystal = 12, TurretOrb = 12, TurretShaft = 12,
 	WallBlock = 44, WallCap = 44,
 }
 BattlefieldMap.TOTAL = 0
@@ -459,6 +463,9 @@ return function(R)
 					disc("Turrets", "TurretCollar", P.GOLD, tx, TU.collarTop, lz, TU.collarR, 0.24, METAL, false, nil, 0.15)
 					block("Turrets", "TurretCrown", P.GOLD_DEEP, tx, TU.crownTop, lz, 2.3, 0.34, 2.3, 0, METAL, false, nil, 0.15)
 					ball("Turrets", "TurretOrb", teamHex, tx, TU.orbY, lz, 1.0, 1.0, 1.0, nil, true)
+					-- v5 readability: a white-hot Neon crystal core inside the team orb lifts the turret
+					-- beacon contrast against the bright cream court (top 4.11 <= 4.6 sightline).
+					ball("Turrets", "TurretCrystal", "FFF6E8", tx, TU.orbY, lz, 0.94, 0.94, 0.94, nil, true)
 				end
 			end
 		end
@@ -516,10 +523,13 @@ return function(R)
 					ball("Jungle", "Bush", P.BUSH, bx, 0.52, bz, 1.75, 1.15, 1.75)
 					ball("Jungle", "BushLeaf", P.BUSH_LIGHT, wx(bs[1] + 0.85), 0.44, wz(bs[2] + 0.45), 1.25, 0.82, 1.25)
 					ball("Jungle", "BushLeaf", P.BUSH_DEEP, wx(bs[1] - 0.8), 0.42, wz(bs[2] - 0.35), 1.2, 0.8, 1.2)
+					-- v5 ambush readability: bright leaf-highlight tip on every bush cluster (top 1.55 <= 3.0)
+					ball("Jungle", "BushTip", P.BUSH_TIP, bx, 0.92, bz, 1.9, 1.1, 1.9, nil, true)
 				else
 					ball("Jungle", "Bush", P.BUSH, bx, 0.68, bz, 2.0, 1.45, 2.0)
 					ball("Jungle", "BushLeaf", P.BUSH_LIGHT, wx(bs[1] + 0.95), 0.56, wz(bs[2] + 0.5), 1.45, 1.0, 1.45)
 					ball("Jungle", "BushLeaf", P.BUSH_DEEP, wx(bs[1] - 0.9), 0.52, wz(bs[2] - 0.4), 1.4, 0.95, 1.4)
+					ball("Jungle", "BushTip", P.BUSH_TIP, bx, 1.32, bz, 2.1, 1.3, 2.1, nil, true)
 				end
 			end
 			-- 2 trees per quadrant
@@ -590,21 +600,53 @@ return function(R)
 		for _, px in ipairs(WL.pineX) do
 			pine(px, WL.pineZ, 1.0 + 0.08 * (math.abs(px) % 3))
 		end
-		-- canyon corner fill outside the curved wall arcs (removes the bare cream slab corners; the south
-		-- corners stay low for the +Z quarter-view sightline)
+		-- canyon corner fill outside the curved wall arcs (v5: terraced cliffs, pine clusters and
+		-- shrubs wrap all four slab corners; the south corners stay low for the +Z quarter-view sightline)
 		for _, sx in ipairs({ -1, 1 }) do
 			for _, sz in ipairs({ -1, 1 }) do
 				local north = sz < 0
+				local hScale = north and 1.0 or 0.55
+				-- ledge terraces hugging the outer slab rim (x 64..74 / |z| 28..41)
+				block("Walls", "CanyonTerrace", P.ROCK, sx * 68.2, north and 0.95 or 0.62, sz * 38.9, 8.4, north and 0.90 or 0.58, 3.6, 0, SLATE, false, nil, nil, north)
+				block("Walls", "CanyonTerrace", P.ROCK_DARK, sx * 72.0, north and 2.20 or 1.10, sz * 32.4, 3.4, north and 2.15 or 1.05, 9.6, 0, SLATE, false, nil, nil, north)
+				-- grass verge along the outer edge
 				block("Walls", "CanyonGrass", (north and P.GRASS_DARK or P.GRASS), sx * 60.0, 0.10, sz * 33.5, 6.0, 0.14, 4.0, 0)
 				block("Walls", "CanyonGrass", P.GRASS_LIGHT, sx * 66.5, 0.10, sz * 29.0, 4.0, 0.14, 9.0, 0)
-				local hScale = north and 1.0 or 0.55
-				local rocks = { { 57.8, 33.2 }, { 62.4, 34.2 }, { 66.6, 28.6 } }
+				block("Walls", "CanyonGrass", P.GRASS, sx * 68.0, 0.16, sz * 35.4, 5.4, 0.12, 2.2, 0)
+				-- layered canyon cliffs stacked into the corner (north tall, south low)
+				local cliffs = north and {
+					{ 67.6, 39.3, 6.0, 4.6, 3.6, 2.2, P.ROCK, true },
+					{ 71.2, 36.8, 4.6, 3.6, 5.2, 1.7, P.ROCK_DARK, false },
+					{ 64.4, 38.6, 4.0, 2.6, 2.8, 2.6, P.ROCK_MOSS, false },
+				} or {
+					{ 67.6, 39.3, 5.2, 2.5, 3.2, 1.15, P.ROCK, false },
+					{ 71.2, 36.8, 4.2, 2.2, 4.6, 0.95, P.ROCK_DARK, false },
+					{ 64.4, 38.6, 3.8, 2.0, 2.6, 1.3, P.ROCK_MOSS, false },
+				}
+				for _, c in ipairs(cliffs) do
+					ball("Walls", "CanyonCliff", c[7], sx * c[1], c[6], sz * c[2], c[3], c[4], c[5], SLATE, false, nil, nil, c[8])
+				end
+				-- scattered canyon rocks + low shrubs
+				local rocks = { { 57.8, 33.2 }, { 62.4, 34.2 }, { 66.6, 28.6 }, { 61.0, 37.6 }, { 70.6, 31.2 } }
 				for i, rk in ipairs(rocks) do
 					local h = (1.35 + 0.2 * (i % 2)) * hScale
-					ball("Walls", "CanyonRock", (i % 2 == 0) and P.ROCK or P.ROCK_DARK, sx * rk[1], 0.10 + h * 0.36, sz * rk[2], 2.1, h, 1.8, SLATE, false, nil, nil, north and i == 1 or nil)
+					local big = i <= 3
+					ball("Walls", "CanyonRock", (i % 2 == 0) and P.ROCK or P.ROCK_DARK, sx * rk[1], big and (0.10 + h * 0.36) or (0.10 + h * 0.45), sz * rk[2], big and 2.1 or (3.0 * hScale), big and h or (1.9 * hScale), big and 1.8 or (2.6 * hScale), SLATE, false, nil, nil, big and north and i == 1 or nil)
 				end
+				local shrubs = north and { { 59.4, -35.6, 2.8, 1.5, 2.6 }, { 64.8, -33.6, 2.5, 1.35, 2.3 }, { 69.2, -28.8, 2.3, 1.25, 2.1 } } or { { 59.4, 33.8, 2.6, 1.3, 2.4 }, { 64.8, 31.6, 2.4, 1.2, 2.2 }, { 69.2, 27.8, 2.2, 1.1, 2.0 } }
+				for i, sh in ipairs(shrubs) do
+					ball("Walls", "CanyonShrub", (i % 2 == 1) and P.BUSH_LIGHT or P.HEDGE, sx * sh[1], 0.10 + sh[4] * 0.5, sz * sh[2], sh[3], sh[4], sh[5])
+				end
+				-- pine clusters: tall behind the north corners, small in the low south corners
 				if north then
 					pine(sx * 62.0, -30.6, 1.05)
+					pine(sx * 60.2, -35.6, 0.98)
+					pine(sx * 65.8, -36.6, 1.03)
+					pine(sx * 70.6, -33.4, 0.90)
+				else
+					pine(sx * 60.2, 33.5, 0.48)
+					pine(sx * 64.8, 32.6, 0.54)
+					pine(sx * 70.2, 30.8, 0.46)
 				end
 			end
 		end

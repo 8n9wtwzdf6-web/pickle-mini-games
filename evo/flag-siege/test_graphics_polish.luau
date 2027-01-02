@@ -794,7 +794,7 @@ do
 				end
 			end
 		end
-		check(#parts == Field.TOTAL and Field.TOTAL == 947, ("battlefield: exactly %d BattlefieldMap parts in the place (v4 3-lane rift)"):format(Field.TOTAL))
+		check(#parts == Field.TOTAL and Field.TOTAL == 1071, ("battlefield: exactly %d BattlefieldMap parts in the place (v4 3-lane rift + v5 corner/turret/bush polish)"):format(Field.TOTAL))
 		local badName, named = 0, 0
 		for name, want in pairs(Field.COUNTS) do
 			named += want

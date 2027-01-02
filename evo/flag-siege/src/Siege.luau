@@ -31,9 +31,9 @@ local function finish(s,winner,reason)
 	s.done=true;s.winner=winner;s.reason=reason
 	s.mode="finish";s.open=0;s.openUntil=0
 end
-local function event(s,kind,victim,x,z,n,team)
+local function event(s,kind,victim,x,z,n,team,src)
 	s.eventId+=1
-	table.insert(s.events,{i=s.eventId,k=kind,target=victim,x=x,z=z,n=n,team=team,t=s.t})
+	table.insert(s.events,{i=s.eventId,k=kind,target=victim,x=x,z=z,n=n,team=team,t=s.t,src=src})
 	if #s.events>40 then table.remove(s.events,1) end
 end
 local function spawn(s,a)
@@ -105,7 +105,7 @@ local function damage(s,a,b,n)
 	if b.hp<=0 or a.team==b.team or (b.safe or 0)>s.t then return false end
 	n=math.min(b.hp, (b.guardUntil or 0)>s.t and math.floor(n*.7) or n)
 	b.hp-=n
-	event(s,b.decoy and "pop" or "hero",b.id,b.x,b.z,n,a.team)
+	event(s,b.decoy and "pop" or "hero",b.id,b.x,b.z,n,a.team,a.id)
 	if not b.decoy then
 		a.stats.hero+=n;a.charge=math.min(100,a.charge+n*.15)
 		b.charge=math.min(100,b.charge+n*.052)
@@ -139,7 +139,7 @@ local function coreDamage(s,a,n)
 	turn(a,x-a.x,-a.z)
 	n=math.min(n,s.cores[target])
 	s.cores[target]-=n;a.stats.core+=n
-	event(s,"core",0,x,0,n,a.team)
+	event(s,"core",0,x,0,n,a.team,a.id)
 	if s.cores[target]<=0 then finish(s,a.team,"core") end
 	return true
 end
@@ -169,7 +169,7 @@ local function heal(s,a,amount,r,guard)
 			local n=math.min(amount,b.max-b.hp)
 			b.hp+=n;a.stats.heal+=n
 			if guard then b.guardUntil=s.t+3 end
-			if n>0 then event(s,"heal",b.id,b.x,b.z,n,a.team) end
+			if n>0 then event(s,"heal",b.id,b.x,b.z,n,a.team,a.id) end
 		end
 	end
 end
@@ -186,7 +186,7 @@ function S.act(s,a,key)
 	if key=="R" then
 		if a.charge<100 or a.ultUntil>t then return false end
 		a.charge=0;a.ultUntil=t+6
-		event(s,"ult",a.id,a.x,a.z,0,a.team)
+		event(s,"ult",a.id,a.x,a.z,0,a.team,a.id)
 		if a.role=="BASTION" then
 			a.guardUntil=t+4;push(s,a,11,8.5,165)
 		elseif a.role=="LUMI" then heal(s,a,270,18,true)
@@ -210,11 +210,12 @@ function S.act(s,a,key)
 		a.x+=d*a.fx;a.z+=d*a.fz;limit(s,a);dashDamage(s,a,x,z)
 		a.swingUntil=t+.20
 		a.cd.Q=t+(a.ultUntil>t and a.role=="RUBIT" and 2.5 or 5.5)
-		event(s,"dash",a.id,a.x,a.z,0,a.team)
+		event(s,"dash",a.id,a.x,a.z,0,a.team,a.id)
 	elseif key=="E" then
 		if a.role=="RUBIT" then phantom(s,a);a.cd.E=t+8
 		elseif a.role=="BASTION" then push(s,a,8.5,6.5,95);a.cd.E=t+7.5
 		else heal(s,a,155,13,false);a.cd.E=t+8 end
+		event(s,"skill",a.id,a.x,a.z,0,a.team,a.id)
 	end
 	return true
 end

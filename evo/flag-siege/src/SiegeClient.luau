@@ -42,6 +42,25 @@ do
 		if ok2 and type(cv)=="table" and type(cv.start)=="function" and type(cv.update)=="function" then CombatVfx=cv end
 	end
 end
+-- Optional v5 competitive modules: shared kinetic hero animation, per-hero skill VFX + telegraphs, corner minimap.
+local HeroAnim=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("HeroAnim")) end)
+	if ok and type(mod)=="table" and type(mod.pose)=="function" then HeroAnim=mod end
+end
+local SkillVfx=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("SkillVfx")) end)
+	if ok and type(mod)=="function" then
+		local ok2,sv=pcall(mod,{Vector3=Vector3,CFrame=CFrame,Instance=Instance,Enum=Enum,Color3=Color3})
+		if ok2 and type(sv)=="table" and type(sv.start)=="function" and type(sv.update)=="function" then SkillVfx=sv end
+	end
+end
+local Minimap=nil
+do
+	local ok,mod=pcall(function() return require(RS:WaitForChild("Minimap")) end)
+	if ok and type(mod)=="table" and type(mod.build)=="function" and type(mod.update)=="function" then Minimap=mod end
+end
 local lighting=nil
 pcall(function() lighting=game:GetService("Lighting") end)
 -- Bake the Blender hero meshes (BASTION=Mesh42 TERRAGON, LUMI=Mesh41 LUMION) and the 36 terrain
@@ -63,6 +82,11 @@ local combat=nil
 if CombatVfx then
 	local ok,h=pcall(CombatVfx.start,workspace)
 	if ok then combat=h end
+end
+local skillFx=nil
+if SkillVfx then
+	local ok,h=pcall(SkillVfx.start,workspace)
+	if ok then skillFx=h end
 end
 local wire=RS:WaitForChild("SiegeWire")
 local remote,stream=wire:WaitForChild("Input"),wire:WaitForChild("State")
@@ -266,10 +290,18 @@ local function setRing(k,hex,width)
 	if s.ringW~=width then s.ringW=width;s.stroke.Thickness=width end
 end
 pad.Visible=touch
+-- v5 corner minimap (top-left, child of HUD so it hides with the HUD; Frames only, no assets).
+local minimap=nil
+local minimapR={Instance=Instance,Color3=Color3,UDim2=UDim2,UDim=UDim,Vector2=Vector2,Enum=Enum}
+if Minimap then
+	local ok,h=pcall(Minimap.build,hud,minimapR)
+	if ok then minimap=h end
+end
 
 local net,oldEpoch,meRole,heldTouch,stick,attack=false,nil,"RUBIT",nil,nil,false
 local stickX,stickZ,sendTimer,lastX,lastZ,lastAttack=0,0,0,0,0,false
 local actors,seenEvent={},0
+local fxPulse={}
 -- Solaris 0.7 sky phase state: written to Lighting only when the phase actually changes.
 local lastPhase=nil
 -- Solaris light streams (Workspace.SolarisStreams): collected once, then animated from snapshot time.
@@ -421,11 +453,11 @@ local flagBill,flagLabel=bill(standard,"깃발",158,37,3.2)
 local function visualActor(a,x,z)
 	local dark=a.role=="RUBIT" and (a.ult or a.decoy)
 	local m=A.actor(skins[a.role],dark and 15 or 1,dark)
-	local meshes,castReady=nil,false
+	local meshes,castReady,bodyPart=nil,false,nil
 	if a.role=="RUBIT" then
 		if not dark then meshes=Visual.install(visual,m) end
 	elseif cast then
-		BlenderCast.install(cast,a.role,m)
+		bodyPart=BlenderCast.install(cast,a.role,m)
 		castReady=BlenderCast.state(cast,a.role)=="ready"
 	end
 	local scale=S.roles[a.role].scale*(a.ult and 1.12 or .95)
@@ -442,7 +474,10 @@ local function visualActor(a,x,z)
 	local fill=panel(hpBg,0,0,1,1,palette[a.team])
 	tag.Position=UDim2.fromScale(0,0);tag.Size=UDim2.fromScale(1,.69)
 	m:PivotTo(C(x,.35,z));m.Parent=clientWorld
-	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1}
+	local tintParts={}
+	if meshes then for _,row in ipairs(meshes) do if row.part then tintParts[#tintParts+1]=row.part end end
+	elseif bodyPart then tintParts[1]=bodyPart end
+	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1,tintParts=tintParts,swingSide=1,turn=0,fx=a.fx,fz=a.fz}
 end
 local function float(e)
 	local p=A.part(clientWorld,"DamageAnchor",white,V(.1,.1,.1),C(e.x,4.4,e.z))
@@ -569,13 +604,20 @@ stream.OnClientEvent:Connect(function(p)
 		lobbyMode=false;selectOpen=false;select.Visible=false
 		resetInputs(false)
 		for _,a in pairs(actors) do a.m:Destroy() end
-		table.clear(actors)
+		table.clear(actors);table.clear(fxPulse)
 	end
 	net=p;show(p)
 	for _,e in ipairs(p.events) do
 		if e.i>seenEvent then
 			seenEvent=e.i
 			if e.k=="hero" or e.k=="core" or e.k=="heal" then float(e) end
+			if e.target and (e.k=="hero" or e.k=="dash" or e.k=="skill" or e.k=="ult") then
+				local q=fxPulse[e.target] or {}
+				if e.k=="hero" then q.hit=true;q.side=(((e.src or e.target or 0)%2)==0) and 1 or -1
+				elseif e.k=="dash" then q.dash=true
+				else q.cast=true end
+				fxPulse[e.target]=q
+			end
 		end
 	end
 end)
@@ -624,30 +666,90 @@ Run.RenderStepped:Connect(function(dt)
 			end
 		end
 		local aliveIds={}
+		local animT=type(p.t)=="number" and p.t or 0
+		local deathTime=HeroAnim and HeroAnim.TIMING.death or 0.55
+		local hitTime=HeroAnim and HeroAnim.TIMING.hit or 0.16
+		local dashTime=HeroAnim and HeroAnim.TIMING.dash or 0.30
+		local castTime=HeroAnim and HeroAnim.TIMING.cast or 0.34
+		local riseTime=HeroAnim and HeroAnim.TIMING.rise or 0.46
 		if p.mode~="lobby" then
 			local mix=1-math.exp(-dt*19)
 			for _,list in ipairs({p.actors,p.decoys}) do
 				for _,a in ipairs(list) do
-					if a.hp>0 then
-						local r=actors[a.id]
-						local dark=a.role=="RUBIT" and (a.ult or a.decoy)
-						local castReady=a.role~="RUBIT" and cast~=nil and BlenderCast.state(cast,a.role)=="ready"
-						if r and (r.dark~=dark or a.role=="RUBIT" and not dark and visual.status=="ready" and r.meshStatus~="ready" or r.castReady~=castReady) then r.m:Destroy();r=nil end
-						if not r then r=visualActor(a,a.x,a.z);actors[a.id]=r end
+					local r=actors[a.id]
+					local dark=a.role=="RUBIT" and (a.ult or a.decoy)
+					local castReady=a.role~="RUBIT" and cast~=nil and BlenderCast.state(cast,a.role)=="ready"
+					local dead=(a.hp or 0)<=0 and a.decoy~=true
+					if r and (r.dark~=dark or a.role=="RUBIT" and not dark and visual.status=="ready" and r.meshStatus~="ready" or r.castReady~=castReady) then r.m:Destroy();r=nil end
+					local keep=false
+					if dead then
+						fxPulse[a.id]=nil
+						if r then
+							r.deadAge=(r.deadAge or 0)+dt
+							if r.deadAge<deathTime then keep=true end
+						end
+					else
+						if not r then r=visualActor(a,a.x,a.z);r.riseAge=0;actors[a.id]=r end
+						keep=true
+					end
+					if keep and r then
 						aliveIds[a.id]=true
-						local moving=math.abs(a.x-r.x)+math.abs(a.z-r.z)>.16
-						r.moving=moving
-						r.x+=(a.x-r.x)*mix;r.z+=(a.z-r.z)*mix
-						local punch=(a.swing or 0)>0 and math.sin(math.pi*math.clamp(a.swing/.20,0,1)) or 0
-						local hop=moving and math.abs(math.sin(p.t*9.5))*.24 or 0
-						local pos=V(r.x,.36+hop,r.z)
-						local basis=CFrame.lookAt(pos,pos+V(a.fx,0,a.fz))*C(0,.12*punch,-.29*punch)*CFrame.Angles(-.14*punch,0,0)
-						r.m:PivotTo(basis)
-						if r.meshes then Visual.pose(r.meshes,basis,r.scale,p.t,moving,punch) end
+						local moving=false
+						if not dead then
+							moving=math.abs(a.x-r.x)+math.abs(a.z-r.z)>.16
+							r.moving=moving
+							r.x+=(a.x-r.x)*mix;r.z+=(a.z-r.z)*mix
+							local nfx,nfz=a.fx or 1,a.fz or 0
+							if r.fx and r.fz then
+								local cross=r.fx*nfz-r.fz*nfx
+								local rate=-(cross)/math.max(dt,1e-3)
+								r.turn=(r.turn or 0)*(1-math.min(1,dt*9))+math.clamp(rate,-2.2,2.2)*math.min(1,dt*9)
+							end
+							r.fx,r.fz=nfx,nfz
+							local swing=a.swing or 0
+							if swing>0.001 and not r.swinging then r.swinging=true;r.swingSide=-(r.swingSide or -1) elseif swing<=0.001 then r.swinging=false end
+							if r.riseAge then r.riseAge=r.riseAge+dt;if r.riseAge>=riseTime then r.riseAge=nil end end
+							if r.hitAge then r.hitAge=r.hitAge+dt;if r.hitAge>=hitTime then r.hitAge=nil end end
+							if r.dashAge then r.dashAge=r.dashAge+dt;if r.dashAge>=dashTime then r.dashAge=nil end end
+							if r.castAge then r.castAge=r.castAge+dt;if r.castAge>=castTime then r.castAge=nil end end
+							local q=fxPulse[a.id]
+							if q then fxPulse[a.id]=nil;if q.hit then r.hitAge=0;r.hitSide=q.side or 1 end;if q.dash then r.dashAge=0 end;if q.cast then r.castAge=0 end end
+						else
+							r.moving=false
+						end
+						local punch=math.sin(math.pi*math.clamp((a.swing or 0)/.20,0,1))
+						local pose=nil
+						if HeroAnim then
+							pose=HeroAnim.pose(a.role,animT,{moving=moving,speed=1,turn=r.turn or 0,swing=dead and 0 or (a.swing or 0),swingSide=r.swingSide or 1,dashAge=r.dashAge,hitAge=r.hitAge,hitSide=r.hitSide or 1,deadAge=r.deadAge,riseAge=r.riseAge,castAge=r.castAge,ult=a.ult==true and not dead})
+						end
+						if pose then
+							local pos=V(r.x,.36+pose.y,r.z)
+							local basis=CFrame.lookAt(pos,pos+V(a.fx or 1,0,a.fz or 0))*C(0,0,pose.z)*CFrame.Angles(pose.pitch,pose.yaw,pose.roll)
+							if r.meshes then
+								r.m:PivotTo(basis)
+								Visual.pose(r.meshes,basis,r.scale,animT,moving,punch,pose)
+							else
+								local want=r.scale*pose.sy
+								if math.abs((r.lastScale or r.scale)-want)>0.006 then r.lastScale=want;r.m:ScaleTo(want) end
+								r.m:PivotTo(basis)
+							end
+						else
+							local hop=moving and math.abs(math.sin(animT*9.5))*.24 or 0
+							local pos=V(r.x,.36+hop,r.z)
+							local basis=CFrame.lookAt(pos,pos+V(a.fx or 1,0,a.fz or 0))*C(0,.12*punch,-.29*punch)*CFrame.Angles(-.14*punch,0,0)
+							r.m:PivotTo(basis)
+							if r.meshes then Visual.pose(r.meshes,basis,r.scale,animT,moving,punch) end
+						end
+						local flash=r.hitAge~=nil
+						if r.flashOn~=flash then
+							r.flashOn=flash
+							local tc=flash and Color3.new(1,.76,.66) or Color3.new(1,1,1)
+							for _,part in ipairs(r.tintParts or {}) do part.Color=tc end
+						end
 						local want=a.decoy and (a.team==p.team and "아군 잔상" or roles[a.role]) or roles[a.role]..(a.bot and "  BOT" or a.id==p.me and "  나" or "")
 						if r.tag.Text~=want then r.tag.Text=want end
 						if r.team~=a.team then r.team=a.team;r.tag.TextColor3=col(palette[a.team]) end
-						local frac=math.clamp(a.hp/a.max,0,1)
+						local frac=math.clamp((a.hp or 0)/(a.max or 1),0,1)
 						if r.fillFrac~=frac then r.fillFrac=frac;r.fill.Size=UDim2.fromScale(frac,1) end
 					end
 				end
@@ -657,7 +759,7 @@ Run.RenderStepped:Connect(function(dt)
 		if vfx then
 			local hr=meRow(p)
 			local hv=hr and actors[p.me]
-			UniteVfx.update(vfx,{play=play(),t=type(p.t)=="number" and p.t or 0,flag=p.flag,open=p.open,
+			UniteVfx.update(vfx,{play=play(),t=animT,flag=p.flag,open=p.open,
 				hero=hr and {x=hv and hv.x or hr.x,z=hv and hv.z or hr.z,fx=hr.fx,fz=hr.fz,role=hr.role,alive=hr.hp>0} or nil})
 		end
 		if combat then
@@ -668,9 +770,18 @@ Run.RenderStepped:Connect(function(dt)
 					if r and a.hp>0 then feet[#feet+1]={x=r.x,z=r.z,team=r.team or a.team,moving=r.moving==true} end
 				end
 			end
-			CombatVfx.update(combat,{play=play(),t=type(p.t)=="number" and p.t or 0,dt=dt,epoch=p.epoch,
+			CombatVfx.update(combat,{play=play(),t=animT,dt=dt,epoch=p.epoch,
 				actors=feet,events=p.events,blue=p.blue,amber=p.amber})
 		end
+		if skillFx then
+			local hr=meRow(p)
+			local hv=hr and actors[p.me]
+			SkillVfx.update(skillFx,{play=play(),t=animT,dt=dt,epoch=p.epoch,me=p.me,charge=p.charge or 0,
+				eReady=(p.e or 0)<=0,ultReady=(p.charge or 0)>=100,open=p.open or 0,
+				actors=p.actors,events=p.events,
+				hero=hr and {x=hv and hv.x or hr.x,z=hv and hv.z or hr.z,fx=hr.fx,fz=hr.fz,role=hr.role,alive=(hr.hp or 0)>0} or nil})
+		end
+		if minimap then pcall(Minimap.update,minimap,p,minimapR) end
 		local a=meRow(p)
 		if a and p.mode=="play" then
 			local r=actors[p.me]

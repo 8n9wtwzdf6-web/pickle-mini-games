@@ -104,7 +104,7 @@ do
 	check(folder ~= nil and folder:IsA("Folder"), "map: Workspace.BattlefieldMap folder exists (separate from SiegeStage)")
 	local gardenGone = not pcall(fs.readFile, "src/GardenArena.luau")
 	check(ws:FindFirstChild("GardenArena") == nil and gardenGone, "map: the v3 GardenArena oval stadium folder and source file are removed (replaced by BattlefieldMap)")
-	check(#parts == Field.TOTAL and Field.TOTAL == 947, ("map: exactly %d BattlefieldMap parts (v4 3-lane rift)"):format(Field.TOTAL))
+	check(#parts == Field.TOTAL and Field.TOTAL == 1071, ("map: exactly %d BattlefieldMap parts (v4 3-lane rift + v5 corner/turret/bush polish)"):format(Field.TOTAL))
 	local badName, namedTotal = 0, 0
 	for name, want in pairs(Field.COUNTS) do
 		namedTotal += want
@@ -121,7 +121,7 @@ do
 		if p.CastShadow == true then casters += 1 end
 	end
 	check(badFlags == 0 and badSmooth == 0, "map: every part Anchored=true, CanCollide/CanTouch/CanQuery=false, Smooth-surfaced (no collision/raycast changes)")
-	check(casters == 92 and casters <= Field.MAX_SHADOW_CASTERS, ("map: %d shadow casters (cliffs, trees, towers, turret shafts, pines, bastions) <= %d mobile GPU budget"):format(casters, Field.MAX_SHADOW_CASTERS))
+	check(casters == 122 and casters <= Field.MAX_SHADOW_CASTERS, ("map: %d shadow casters (cliffs, trees, towers, turret shafts, pines, bastions) <= %d mobile GPU budget"):format(casters, Field.MAX_SHADOW_CASTERS))
 	local gOk = true
 	for _, g in ipairs(Field.GROUPS) do
 		if groups[g] ~= 1 then gOk = false end
@@ -539,7 +539,7 @@ do
 		if x > 0 and not nearRGB(p.Color, 0xFF, 0x9B, 0x63) then bom += 1 end
 	end
 	check(bastionOk and bom == 0, "walls: 4 corner bastions (stone block + gold cap + team orb) close the curved wall arcs beside each citadel")
-	check(#pines == 10 and #pineCanopy == 30, "walls: 10 backdrop pines behind the north wall and corners (trunk + 3-tier canopy each)")
+	check(#pines == 22 and #pineCanopy == 66, "walls: 22 pines — 8 backdrop pines behind the north wall + 14 v5 corner-cluster pines (trunk + 3-tier canopy each)")
 	local maxTop = 0
 	for _, p in ipairs(parts) do
 		if p.Parent.Name ~= "TerrainBase" then
@@ -548,7 +548,7 @@ do
 		end
 	end
 	check(maxTop <= Field.MAX_TOP + 1e-3 and maxTop > 5.0, ("walls: tallest battlefield part %.2f <= %.1f studs (backdrop pines)"):format(maxTop, Field.MAX_TOP))
-	check(#named("CanyonGrass") == 8 and #named("CanyonRock") == 12, "walls: canyon corner fill outside the wall arcs — 8 grass patches + 12 rocks (the four slab corners are no longer bare)")
+	check(#named("CanyonGrass") == 12 and #named("CanyonRock") == 20 and #named("CanyonCliff") == 12 and #named("CanyonTerrace") == 8 and #named("CanyonShrub") == 12, "walls: canyon corner fill outside the wall arcs — 12 grass patches + 20 rocks + 12 CanyonCliff stacks + 8 CanyonTerrace ledges + 12 CanyonShrub (v5: all four slab corners are dressed with cliffs, terraces and pines)")
 end
 
 --============================================================ 11) zero floating BlenderTerrain pedestals

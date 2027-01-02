@@ -115,7 +115,7 @@ local BT=require("./src/BlenderTerrain")
 local Battlefield=require("./src/BattlefieldMap")(R)
 local battlefieldFolder,battlefieldCount=Battlefield.build(w,A,S.rules,BT.plan())
 local rs=d:GetService("ReplicatedStorage")
-for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","BattlefieldMap","CombatVfx"}) do script(rs,"ModuleScript",n) end
+for _,n in ipairs({"Arena","RubitVisual","RubitMeshData","Siege","LightingPhase","UniteVfx","BlenderAssets","BlenderCast","BlenderTerrain","ArenaPolish","BattlefieldMap","CombatVfx","HeroAnim","SkillVfx","Minimap"}) do script(rs,"ModuleScript",n) end
 -- Blender data modules (Solaris 0.7 Mesh41/42 heroes TERRAGON/LUMION + Mesh48..53 terrain), one-line JSON returns.
 local blender=make(rs,"Folder","BlenderMeshes")
 local meshNames={"Mesh41","Mesh42","Mesh48","Mesh49","Mesh50","Mesh51","Mesh52","Mesh53"}
@@ -163,6 +163,8 @@ assert(math.abs(rl.SolarisAtmosphere.Density-sky1p.atmosphere.density)<1e-4 and 
 assert(math.abs(rl.EnvironmentDiffuseScale-sky1p.envDiffuse)<1e-4 and math.abs(rl.EnvironmentSpecularScale-sky1p.envSpecular)<1e-4,"env scales")
 assert(a.ArenaPolish and a.ArenaPolish.Source==fs.readFile("src/ArenaPolish.luau"),"ArenaPolish module")
 assert(a.CombatVfx and a.CombatVfx.Source==fs.readFile("src/CombatVfx.luau"),"CombatVfx module")
+-- v5 competitive upgrade modules: kinetic hero animation, per-hero skill VFX, corner minimap.
+for _,n in ipairs({"HeroAnim","SkillVfx","Minimap"}) do assert(a[n] and a[n]:IsA("ModuleScript") and a[n].Source==fs.readFile("src/"..n..".luau"),"v5 module "..n) end
 local polish=ws.ArenaPolish
 assert(polish and polish:IsA("Folder"),"ArenaPolish folder")
 local polishParts=0
@@ -190,7 +192,7 @@ for _,p in ipairs(bm:GetDescendants()) do
 end
 for _,g in ipairs(Battlefield.GROUPS) do local gf=bm:FindFirstChild(g) assert(gf and gf:IsA("Folder"),"battlefield group "..g) end
 assert(bmParts==battlefieldCount and battlefieldCount==Battlefield.TOTAL,"battlefield count "..bmParts)
-assert(bmCast==92 and bmCast<=Battlefield.MAX_SHADOW_CASTERS,"battlefield shadow casters "..bmCast)
+assert(bmCast==122 and bmCast<=Battlefield.MAX_SHADOW_CASTERS,"battlefield shadow casters "..bmCast)
 for name,want in pairs(Battlefield.COUNTS) do assert((bmByName[name] or 0)==want,"battlefield count "..name.." "..tostring(bmByName[name])) end
 for name in pairs(bmByName) do assert(Battlefield.COUNTS[name],"battlefield unknown name "..name) end
 assert(#ws.SiegeStage:GetDescendants()==347 and #ws.ArenaPolish:GetDescendants()>0,"SiegeStage 347 untouched")

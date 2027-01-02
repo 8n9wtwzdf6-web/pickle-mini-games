@@ -125,7 +125,15 @@ function Visual.install(state, model)
 	return parts
 end
 
-function Visual.pose(parts, base, scale, t, moving, punch)
+function Visual.pose(parts, base, scale, t, moving, punch, pose)
+	-- v5: an optional HeroAnim pose table drives per-group limb angles (ears, arms, feet, scarf) and
+	-- vertical/horizontal squash-stretch. Without it the legacy phase math is used unchanged.
+	local limb = type(pose) == "table" and pose.limb or nil
+	local sx, sy = scale, scale
+	if type(pose) == "table" then
+		sx = scale * (pose.sx or 1)
+		sy = scale * (pose.sy or 1)
+	end
 	local phase = t*10
 	local step = moving and math.sin(phase)*.44 or 0
 	local squash = math.sin(t*4)*.046
@@ -134,7 +142,20 @@ function Visual.pose(parts, base, scale, t, moving, punch)
 		local bend, roll = 0,0
 		local left = name:sub(-1) == "L"
 		local sign = left and -1 or 1
-		if name:sub(1,3) == "Ear" then
+		if limb then
+			if name:sub(1,3) == "Ear" then
+				bend = left and limb.earL or limb.earR
+				roll = left and limb.earRollL or limb.earRollR
+			elseif name:sub(1,3) == "Arm" then
+				bend = left and limb.armL or limb.armR
+				roll = left and limb.armRollL or limb.armRollR
+			elseif name:sub(1,4) == "Foot" then
+				bend = left and limb.footL or limb.footR
+			elseif name:sub(1,5) == "Scarf" then
+				bend = left and limb.scarfL or limb.scarfR
+				roll = left and limb.scarfRollL or limb.scarfRollR
+			end
+		elseif name:sub(1,3) == "Ear" then
 			bend = squash + (moving and math.sin(phase+sign*.76)*.15 or 0) + .17*punch
 			roll = math.sin(t*4+sign)*.055
 		elseif name:sub(1,3) == "Arm" then
@@ -146,7 +167,9 @@ function Visual.pose(parts, base, scale, t, moving, punch)
 			bend = math.sin(t*(moving and 9 or 4)+sign)*.16 + punch*.13
 			roll = math.sin(t*5+sign)*.07
 		end
-		row.part.CFrame = base * C(row.joint*scale) * CFrame.Angles(bend,0,roll) * C((row.center-row.joint)*scale)
+		local jx, jy, jz = row.joint.X, row.joint.Y, row.joint.Z
+		local cx, cy, cz = row.center.X - jx, row.center.Y - jy, row.center.Z - jz
+		row.part.CFrame = base * C(jx*sx, jy*sy, jz*sx) * CFrame.Angles(bend,0,roll) * C(cx*sx, cy*sy, cz*sx)
 	end
 end
 

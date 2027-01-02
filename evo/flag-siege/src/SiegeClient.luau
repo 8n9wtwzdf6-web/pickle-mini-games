@@ -450,6 +450,8 @@ local function bill(parent,str,w,h,alt)
 	return b,label
 end
 local flagBill,flagLabel=bill(standard,"깃발",158,37,3.2)
+-- v6: hero feet rest exactly on the 0.17 lane cobble top (v5 floated at 0.36 for the 9-10 stud giants).
+local HERO_GROUND=0.17
 local function visualActor(a,x,z)
 	local dark=a.role=="RUBIT" and (a.ult or a.decoy)
 	local m=A.actor(skins[a.role],dark and 15 or 1,dark)
@@ -463,24 +465,25 @@ local function visualActor(a,x,z)
 	local scale=S.roles[a.role].scale*(a.ult and 1.12 or .95)
 	m:ScaleTo(scale)
 	local root=m.PrimaryPart
-	-- Halo radius and overhead billboard height follow the role's scaled model height.
-	local assist=A.disc(m,"TeamHalo",palette[a.team],0,-.18,0,math.clamp(1.85*scale+.35,1.9,3.1),.12,true)
+	-- v6 true-MOBA proportions: hero meshes are 6.35 (RUBIT) / 10 (Blender Mesh41/Mesh42) studs tall at
+	-- scale 1, so the team halo radius and the overhead nameplate height follow that scaled mesh height
+	-- instead of the raw scale number (which is now ~0.33-0.49).
+	local meshH=a.role=="RUBIT" and 6.35 or 10
+	local assist=A.disc(m,"TeamHalo",palette[a.team],0,-.18,0,math.clamp(meshH*scale*.30,.8,1.5),.12,true)
 	assist.Transparency=.47
-	local height=castReady and BlenderCast.roles and BlenderCast.roles[a.role] and BlenderCast.roles[a.role].height or 0
-	-- RUBIT's rigged mesh is 6.4 studs tall at model scale 1 (x scale = idle/ult height + 1.4 headroom).
-	local alt=a.role=="RUBIT" and (6.4*scale+1.4) or (castReady and height*scale+1.3 or 5.2)
+	local alt=meshH*scale+0.85
 	local overhead,tag=bill(root,"",113,33,alt)
 	local hpBg=panel(overhead,.11,.73,.78,.18,"1C2A38")
 	local fill=panel(hpBg,0,0,1,1,palette[a.team])
 	tag.Position=UDim2.fromScale(0,0);tag.Size=UDim2.fromScale(1,.69)
-	m:PivotTo(C(x,.35,z));m.Parent=clientWorld
+	m:PivotTo(C(x,HERO_GROUND,z));m.Parent=clientWorld
 	local tintParts={}
 	if meshes then for _,row in ipairs(meshes) do if row.part then tintParts[#tintParts+1]=row.part end end
 	elseif bodyPart then tintParts[1]=bodyPart end
 	return {m=m,root=root,tag=tag,fill=fill,x=x,z=z,scale=scale,meshes=meshes,dark=dark,meshStatus=visual.status,castReady=castReady,halo=assist,team=nil,fillFrac=1,tintParts=tintParts,swingSide=1,turn=0,fx=a.fx,fz=a.fz}
 end
 local function float(e)
-	local p=A.part(clientWorld,"DamageAnchor",white,V(.1,.1,.1),C(e.x,4.4,e.z))
+	local p=A.part(clientWorld,"DamageAnchor",white,V(.1,.1,.1),C(e.x,3.4,e.z))
 	p.Transparency=1
 	local b,t=bill(p,e.k=="heal" and "+"..e.n or tostring(e.n),96,42,0)
 	t.TextColor3=col(e.k=="heal" and "77FFAD" or e.k=="core" and "FFD472" or "FFF6E8")
@@ -723,7 +726,7 @@ Run.RenderStepped:Connect(function(dt)
 							pose=HeroAnim.pose(a.role,animT,{moving=moving,speed=1,turn=r.turn or 0,swing=dead and 0 or (a.swing or 0),swingSide=r.swingSide or 1,dashAge=r.dashAge,hitAge=r.hitAge,hitSide=r.hitSide or 1,deadAge=r.deadAge,riseAge=r.riseAge,castAge=r.castAge,ult=a.ult==true and not dead})
 						end
 						if pose then
-							local pos=V(r.x,.36+pose.y,r.z)
+							local pos=V(r.x,HERO_GROUND+pose.y,r.z)
 							local basis=CFrame.lookAt(pos,pos+V(a.fx or 1,0,a.fz or 0))*C(0,0,pose.z)*CFrame.Angles(pose.pitch,pose.yaw,pose.roll)
 							if r.meshes then
 								r.m:PivotTo(basis)
@@ -735,7 +738,7 @@ Run.RenderStepped:Connect(function(dt)
 							end
 						else
 							local hop=moving and math.abs(math.sin(animT*9.5))*.24 or 0
-							local pos=V(r.x,.36+hop,r.z)
+							local pos=V(r.x,HERO_GROUND+hop,r.z)
 							local basis=CFrame.lookAt(pos,pos+V(a.fx or 1,0,a.fz or 0))*C(0,.12*punch,-.29*punch)*CFrame.Angles(-.14*punch,0,0)
 							r.m:PivotTo(basis)
 							if r.meshes then Visual.pose(r.meshes,basis,r.scale,animT,moving,punch) end

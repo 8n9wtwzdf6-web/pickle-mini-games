@@ -123,6 +123,18 @@
 - **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v5-hero-skills-showcase.mp4`(1280×720, 24fps, 5막 — v5 전장 팬·미니맵 / RUBIT / BASTION / LUMI / 3v3 리버 클래시), `downloads/evo-v5-hero-skills-preview.png`(2×2 콘택트 시트). 커밋된 v5 Luau 수식을 Lune으로 평가한 수치를 NumPy/Numba Z 버퍼 렌더러로 그렸고 화면에 "Software 3D preview from real v5 code — not Roblox Studio capture" 문구를 넣습니다.
 - **아직 남은 격차**: 리깅 `.glb` 텍스처 히어로(BASTION/LUMI는 단일 메시), 실제 오디오 SFX(업로드 에셋 필요), HUD 스킬 아이콘 PNG, Roblox Studio F5 `Future` 조명·블룸·아이폰 60fps/발열(약 1,950파트·캐스터 122·풀 198셀).
 
+### v6 스케일 정상화 · 웅장한 전장 · 화려한 스킬 VFX (2027-01-02 v6)
+
+사용자 피드백: `"맵 보다 캐릭터가 더 큰데? / 맵이 조금 더 웅장했으면 좋겠고. / 캐릭터 별 스킬 화려함도 부족해"` → 후속 `"캐릭터 작게"`.
+
+- **진짜 MOBA 비율**: `src/Siege.luau` `S.roles`의 시각 `scale`만 낮춤 — **RUBIT 1.45→0.49 (8.75→2.96스터드), BASTION 1.10→0.39 (10.45→3.71), LUMI 0.90→0.33 (8.55→3.14)**. 체력·속도·사거리·쿨다운·데미지·점령·부활 수치는 한 글자도 안 바꿈. 발 높이 `y=0.36→0.17`(8.0 넓이 레인 코블 상판), 팀 할로·머리 위 이름표 높이는 스케일된 메시 키(6.35/10 × scale) 기준으로 재계산, `CombatVfx` 발밑 그림자 반지름 1.95→1.15·팀 글로우 1.55→0.92, 데미지 팝업 4.4→3.4.
+- **`src/BattlefieldMap.luau` v6 (1,071→1,249파트, 그림자 캐스터 122→130 ≤ 140)**: 수호탑 12기 **10.65스터드**(계단식 기단·홈 파인 기둥 4핀·금 칼라·다이아몬드 왕관·떠 있는 팀 수정 비컨 r1.35·백열 코어·적도 에너지 할로), 성채 첨탑 **16.75스터드**(탑→2층→금 왕관→팀 보석→금 첨탑), 코어 옆 성소 기둥 8개(9.42), 미드 출구 성문 아치(8.77), 5.4스터드 배너 벽·4.7스터드 수직 깃발, 제단 금화로 8개(3.55), 보스 소굴 룬 기둥 8·아치 2(북 5.1/남 3.5)·LUMION 수정 모놀리스(6.5)·TERRAGON 현무암 마그마 균열(4.65), **북쪽 협곡 능선 24개(6~17.5스터드) + 높이 2배 소나무(최고 ~15.3스터드)** — x=-46/0/46 폭포 통로는 비워 둠. +Z 시야 상한: z>10 ≤ 12.0(남쪽 레인 수호탑 비컨 10.65만 도달), z>33 ≤ 3.2 유지.
+- **`src/UniteVfx.luau` 황금 빛첨탑**: 기존 7.6스터드 기둥 위로 반투명 `FlagSpire`(8.0→16.4)·`FlagSpireCore`·`FlagSpireCrown` 3파트 추가, 깃발 상태 색을 따라 숨을 쉼(총 79파트).
+- **`src/SkillVfx.luau` v6**: 풀 셀 18→30(8슬롯×30=240셀, 총 294풀 파트). `ring()` 박스를 접선 방향으로 고침(v5는 방사형 바퀴살). RUBIT 이중 슬래시 아크+금빛 스파크, 대시 잔상 5·진홍 번개 리본 3단·착지 충격파 링, E 보라-자홍 룬 링, 궁 쌍초승달 10판+금빛 기둥(최대 12.5스터드)+이중 링+꽃잎 8. BASTION 이중 충격파 링+암석 파편, ±42° 용암 슬램+균열 4줄+불꽃 벽 5+3, 궁 대분화 12기둥(최대 ~7.4)+잿불 돔+백열 핵. LUMI 3구체 별빛 탄막+혜성 꼬리, 10+4 만다라·기둥 6·십자 4, 궁 대성당 빛기둥(최대 14)+상승 날개깃 12발+삼중 링. 수호탑 스캔 빔 높이 3.9→9.3(비컨 높이), 발치 글로우 링 y 1.316.
+- **자동 검증**: `build` + 9개 스위트 **531 PASS / 0 FAIL** (test_battlefield 68→74: v6 제단·성채·수호탑·소굴·북쪽 능선 검사 6건 추가, test_graphics_polish 85·test_v5_skills 81 핀 갱신, 순수 봇 3v3 360.0초 4:5 코어 168:1536 그대로).
+- **3D 미리보기(소프트웨어 렌더, Studio 캡처 아님)**: `downloads/evo-v6-side-by-side-v5-vs-v6.png`, `downloads/evo-v6-hero-skills-preview.png`(2×2), `downloads/evo-v6-hero-skills-showcase.mp4`(1280×720 24fps 5막).
+- **아직 남은 격차**: Studio F5 실기 확인·아이폰 60fps/발열, `.glb` PBR 텍스처, 실제 SFX, HUD 스킬 아이콘 PNG.
+
 ### v3 타원형 스카이 스타디움 전면 재설계 (2027-01-01 v3)
 
 "EVO 시안과 너무 다르고 완성도도 부족하다"는 지적에 맞춰 `Workspace.GardenArena`를 **평평한 직사각형 석판 + 정원**에서 **진짜 곡면 타원 스타디움**으로 전면 교체했습니다. 게임 규칙(6초 점령·20초 보호막·7초 부활·6분+연장·`coreHP 2100`·코트 |x|≤69,|z|≤37)·HUD·`SiegeStage` 347파트·Blender 지형 배치·`main` 브랜치는 그대로입니다.
@@ -155,6 +167,7 @@ lune run test_blender_assets
 lune run test_ui_flow
 lune run test_graphics_polish
 lune run test_battlefield
+lune run test_v5_skills
 ```
 
 `CHECKS.txt`: place 재개방·Luau 컴파일·경기 규칙 14건(튜닝 고정값·순수 봇 3대3 포함)·실제 빌드에 포함된 서버/클라이언트 코드의 PC 및 터치 모의 연결, 모바일/보안 감사 회귀 83건(원형 버튼·유리 스타일 검사 포함), Solaris 0.7 시각 효과 + UniteVfx 45건, 블렌더 영웅·지형 자산 53건, 게임 흐름 UI 93건(로비→캐릭터 선택→경기 시작→결과/MVP→다시 경기/로비로, MVP·요약 계산, 3해상도 겹침 0), 그래픽 상향 85건(하늘 스택·sky1~4 틴트·ArenaPolish 218파트 메달리온·미스트/거품·PillarHalo/PillarMotes/HeroGlow·CombatVfx 풀·tuneHex/Reflectance·에셋 ID 스캔·v4 BattlefieldMap 947파트·영웅 키·sky2 노을), v4 전장 68건(대칭·3레인·강·소굴·제단·성채·수호탑·정글·성벽·페데스탈·시야·순수 봇 3v3 시뮬레이션) 결과 — 합계 **444 PASS / 0 FAIL** (build 1 포함). Roblox Studio 플레이 및 실기기에서 직접 실행한 기록은 아닙니다.

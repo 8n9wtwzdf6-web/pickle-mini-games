@@ -411,7 +411,7 @@ do
 		for _, o in ipairs(all) do
 			if o.ClassName == "Part" and (o.Name:find("^FlagPillar") or o.Name:find("^Range") or o.Name:find("^AimArrow")) then oldParts += 1 end
 		end
-		check(oldParts == 64 and #parts == 76 and badFlags == 0, "unitevfx: original 64 pillar/range/arrow parts unchanged + 12 new PillarHalo parts = 76, all Anchored / collision-free / no shadow")
+		check(oldParts == 64 and #parts == 79 and badFlags == 0, "unitevfx: original 64 pillar/range/arrow parts unchanged + 12 PillarHalo + 3 v6 FlagSpire parts = 79, all Anchored / collision-free / no shadow")
 		check(#haloParts == 12 and haloBad == 0 and haloParts[1].Material == R.Enum.Material.Neon, "unitevfx: PillarHalo is a 12-segment Neon ring at radius 3.5, height 1.35 inside the FlagPillar folder")
 		local motes = h.pillar.motes
 		check(motes ~= nil and motes.ClassName == "ParticleEmitter" and motes.Name == "PillarMotes" and motes.Parent == h.pillar.base and motes.Rate <= Vfx.MAX_EMITTER_RATE, "unitevfx: PillarMotes ParticleEmitter is parented to the FlagPillarBase disc (hidden with the pillar) and starts within the rate budget")
@@ -794,7 +794,7 @@ do
 				end
 			end
 		end
-		check(#parts == Field.TOTAL and Field.TOTAL == 1071, ("battlefield: exactly %d BattlefieldMap parts in the place (v4 3-lane rift + v5 corner/turret/bush polish)"):format(Field.TOTAL))
+		check(#parts == Field.TOTAL and Field.TOTAL == 1249, ("battlefield: exactly %d BattlefieldMap parts in the place (v6 towering turrets/citadels/rim + v5 corner/turret/bush polish)"):format(Field.TOTAL))
 		local badName, named = 0, 0
 		for name, want in pairs(Field.COUNTS) do
 			named += want
@@ -834,13 +834,13 @@ do
 			end
 		end
 		check(laneCyan == 30 and goldRing == 24 and medallion == 3, "court: ArenaPolish keeps 218 parts — lane circuits/chevrons glow cyan #2CD7E8 (30 Neon), the capture ring is royal gold #E6B13C (24 Metal arcs) around the 3-disc cream medallion")
-		-- 9c) Hero visual scale balance (Siege.roles scale × 0.95 idle): RUBIT 8.5-9.0, BASTION 10.2-10.8, LUMI ~8.5.
+		-- 9c) Hero visual scale balance (v6 "캐릭터 작게", Siege.roles scale × 0.95 idle): RUBIT 2.8-3.1, BASTION 3.5-3.9, LUMI 3.0-3.3.
 		local rubitH = 6.35 * Siege.roles.RUBIT.scale * 0.95
 		local bastionH = 10 * Siege.roles.BASTION.scale * 0.95
 		local lumiH = 10 * Siege.roles.LUMI.scale * 0.95
-		check(Siege.roles.RUBIT.scale == 1.45 and Siege.roles.BASTION.scale == 1.10 and Siege.roles.LUMI.scale == 0.90
-			and rubitH >= 8.5 and rubitH <= 9.0 and bastionH >= 10.2 and bastionH <= 10.8 and lumiH >= 8.2 and lumiH <= 8.8,
-			("hero scale: RUBIT ×1.45 (%.2f studs), BASTION ×1.10 (%.2f), LUMI ×0.90 (%.2f) — no 2x disparity"):format(rubitH, bastionH, lumiH)
+		check(Siege.roles.RUBIT.scale == 0.49 and Siege.roles.BASTION.scale == 0.39 and Siege.roles.LUMI.scale == 0.33
+			and rubitH >= 2.8 and rubitH <= 3.1 and bastionH >= 3.5 and bastionH <= 3.9 and lumiH >= 3.0 and lumiH <= 3.3,
+			("hero scale v6: RUBIT ×0.49 (%.2f studs), BASTION ×0.39 (%.2f), LUMI ×0.33 (%.2f) — true-MOBA scale dwarfed by the 10.65-stud turrets"):format(rubitH, bastionH, lumiH)
 		)
 		-- 9d) Warm sky2 sunset preset (higher sun, peach ambient/outdoor, atmosphere tint).
 		local s2 = LP.presets.sky2

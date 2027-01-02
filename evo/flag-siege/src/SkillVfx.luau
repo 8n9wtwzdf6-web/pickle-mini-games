@@ -1,4 +1,8 @@
--- EVO v5 SkillVfx — per-hero signature skill VFX, ground telegraphs and turret range auras.
+-- EVO v6 SkillVfx — per-hero signature skill VFX, ground telegraphs and turret range auras.
+-- v6 "화려한 스킬": heroes are now ~3 studs tall (Siege.roles scale 0.49/0.39/0.33), so every clip is
+-- re-choreographed as a multi-layer spectacle that towers over them: white-hot cores, saturated
+-- outer halos, vertical height (beams to 14 studs), layered shockwave rings, bursts and orbiting
+-- petals — all still within the pooled cell budget (8 slots x 30 cells).
 -- Built like CombatVfx / UniteVfx: factory(R) -> Vfx, client-only, zero new server traffic.
 --
 -- Design: every visual is first computed by the pure functions `SkillVfx.geometry(effect, age)`,
@@ -26,13 +30,14 @@ return function(R)
 	local SkillVfx = {}
 	SkillVfx.FOLDER = "SkillVfx"
 	SkillVfx.POOL_SLOTS = 8
-	SkillVfx.POOL_CELLS = 18
+	SkillVfx.POOL_CELLS = 30
 	SkillVfx.TELEGRAPH_CELLS = 18
 	SkillVfx.TURRET_AURA_R = 5.2
 	SkillVfx.TURRET_AURAS = 36 -- 12 turrets x 3 pooled cells
 	SkillVfx.TURRET_BEAM_LEN = 5.2
 	SkillVfx.TURRET_Y = 0.186
-	SkillVfx.TURRET_BEAM_Y = 3.9
+	SkillVfx.TURRET_CORE_Y = 1.316 -- glowing foot ring just above the v6 turret plinth (top 1.30)
+	SkillVfx.TURRET_BEAM_Y = 9.30 -- scan beam sweeps at the v6 floating beacon height (BattlefieldMap.TURRET.orbY)
 	SkillVfx.DURS = { hit = 0.20, pop = 0.24, dash = 0.32, crescent = 0.95, lava = 0.95, nova = 0.95, slam = 0.42, heal = 0.50, phantom = 0.50, slash = 0.26, stomp = 0.30, orb = 0.34 }
 	SkillVfx.TEAM = { [-1] = "4EE6FF", [0] = "FFC44A", [1] = "FF8A62" }
 
@@ -50,17 +55,17 @@ return function(R)
 		RUBIT = {
 			ko = "루빗", style = "달빛 가속 · 그림자 잔상", reach = 11.5, dashLen = 13, skillR = 0, ultR = 7.5,
 			basic = { kind = "slash" }, skill = { kind = "phantom" }, ult = { kind = "crescent" }, dash = { kind = "dash" },
-			palette = { primary = "EAFBFF", accent = "52E8FF", hot = "FF3B5C", ult = "FFD45E", deep = "B07CFF" },
+			palette = { primary = "EAFBFF", accent = "52E8FF", hot = "FF3B5C", ult = "FFD45E", deep = "B07CFF", spark = "FFE08A", magenta = "D96BFF" },
 		},
 		BASTION = {
-			ko = "돌가온", style = "대지 강타 · 용암 방벽", reach = 10.5, dashLen = 9.5, skillR = 8.5, skillArc = 0.63, ultR = 11, push = 6.5,
+			ko = "돌가온", style = "대지 강타 · 용암 방벽", reach = 10.5, dashLen = 9.5, skillR = 8.5, skillArc = 0.733, ultR = 11, push = 6.5,
 			basic = { kind = "stomp" }, skill = { kind = "slam" }, ult = { kind = "lava" }, dash = { kind = "dash" },
-			palette = { primary = "FFE1A8", accent = "FF9B3D", hot = "FF6A1F", ult = "FF5A1F", deep = "8A3B12" },
+			palette = { primary = "FFE1A8", accent = "FF9B3D", hot = "FF6A1F", ult = "FF5A1F", deep = "8A3B12", rock = "F5E6C8", ember = "FFB24D", white = "FFF0D0" },
 		},
 		LUMI = {
 			ko = "빛모아", style = "빛깃 폭격 · 치유 성역", reach = 14, dashLen = 9.5, skillR = 13, ultR = 18, heal = 155,
 			basic = { kind = "orb" }, skill = { kind = "heal" }, ult = { kind = "nova" }, dash = { kind = "dash" },
-			palette = { primary = "F4FEFF", accent = "7DE8FF", hot = "6FE8B0", ult = "FFE9A8", deep = "2C9E8A" },
+			palette = { primary = "F4FEFF", accent = "7DE8FF", hot = "6FE8B0", ult = "FFE9A8", deep = "2C9E8A", star = "FFE9A8", prism = "B8F4FF", aurora = "C9FFE8" },
 		},
 	}
 
@@ -88,7 +93,9 @@ return function(R)
 		for i = 0, n - 1 do
 			local ang = (phase or 0) + i * 2 * math.pi / n
 			local dx, dz = math.cos(ang), math.sin(ang)
-			out[#out + 1] = box(cx + dx * r, y, cz + dz * r, chord, height, width, hex, a, math.atan2(-dz, dx))
+			-- v6 fix: tangent orientation (local +X along (-dz, dx)) so the n boxes close into a real ring;
+			-- v5 pointed them radially, which read as spokes instead of a shockwave ring.
+			out[#out + 1] = box(cx + dx * r, y, cz + dz * r, chord, height, width, hex, a, math.atan2(-dx, -dz))
 		end
 	end
 
@@ -130,14 +137,16 @@ return function(R)
 
 		if kind == "hit" then
 			local hex = e.hex or pal.ult
-			out[#out + 1] = disc(x, 0.345, z, 0.6 + 2.0 * ease, 0.05, hex, 0.22 + 0.68 * k)
+			out[#out + 1] = disc(x, 0.345, z, 0.7 + 2.4 * ease, 0.05, hex, 0.22 + 0.68 * k)
+			out[#out + 1] = disc(x, 0.365, z, 0.4 + 1.2 * ease, 0.05, "FFF6E8", 0.25 + 0.65 * k)
 			for i = 0, 3 do
 				local ang = i * 0.5 * math.pi + seed * 0.7
 				local dx, dz = math.cos(ang), math.sin(ang)
-				local rr = 0.9 + 1.5 * ease
-				out[#out + 1] = box(x + dx * rr, 1.4 + 0.8 * ease, z + dz * rr, 1.1 * (1 - 0.5 * k), 0.12, 0.14, "FFF6E8", 0.15 + 0.75 * k, math.atan2(-dz, dx))
+				local rr = 1.1 + 1.8 * ease
+				out[#out + 1] = box(x + dx * rr, 1.6 + 0.9 * ease, z + dz * rr, 1.2 * (1 - 0.5 * k), 0.14, 0.16, "FFF6E8", 0.15 + 0.75 * k, math.atan2(-dz, dx))
 			end
-			out[#out + 1] = ball(x, 1.6 + 0.8 * ease, z, 0.55 * (1 - 0.6 * k), hex, 0.15 + 0.7 * k)
+			out[#out + 1] = ball(x, 1.6 + 1.0 * ease, z, 0.72 * (1 - 0.6 * k), hex, 0.15 + 0.7 * k)
+			out[#out + 1] = ball(x, 1.7 + 1.0 * ease, z, 0.42 * (1 - 0.55 * k), "FFF6E8", 0.10 + 0.6 * k)
 
 		elseif kind == "pop" then
 			out[#out + 1] = disc(x, 0.345, z, 0.5 + 1.6 * ease, 0.05, pal.deep, 0.25 + 0.65 * k)
@@ -146,43 +155,48 @@ return function(R)
 				out[#out + 1] = ball(x + math.cos(ang) * (0.6 + 0.9 * ease), 1.2 + 0.8 * ease, z + math.sin(ang) * (0.6 + 0.9 * ease), 0.36 * (1 - 0.5 * k), pal.accent, 0.2 + 0.7 * k)
 			end
 
-		elseif kind == "slash" then -- RUBIT basic: cyan-white crescent slash arc
-			local R = kit.reach * (0.34 + 0.58 * ease)
-			local y = 2.9 + 0.5 * ease
-			local n, span = 5, 1.9
+		elseif kind == "slash" then -- RUBIT basic: wide dual-layered cyan-white slash arcs + trailing golden sparks
+			local R = kit.reach * (0.34 + 0.62 * ease)
+			local y = 2.2 + 0.45 * ease
+			local n, span = 7, 2.2
 			local chord = R * span / n * 1.04
 			for i = 1, n do
 				local a = -span / 2 + span * (i - 0.5) / n
 				local dx, dz = dirAt(yaw0, a)
-				local col = i >= 3 and pal.primary or pal.accent
-				out[#out + 1] = box(x + dx * R, y, z + dz * R, chord, 0.20, 0.70, col, 0.10 + 0.78 * k, yaw0 + a)
+				local col = i >= 4 and pal.primary or pal.accent
+				out[#out + 1] = box(x + dx * R, y, z + dz * R, chord, 0.24, 0.66, col, 0.08 + 0.76 * k, yaw0 + a)
 			end
-			local R2 = R * 0.70
-			for i = 1, 3 do
-				local a = -0.6 + 1.2 * (i - 0.5) / 3
-				local dx, dz = dirAt(yaw0, a)
-				out[#out + 1] = box(x + dx * R2, y - 0.40, z + dz * R2, R2 * 1.2 / 3 * 1.04, 0.16, 0.34, pal.accent, 0.30 + 0.60 * k, yaw0 + a)
-			end
-			local tx, tz = dirAt(yaw0, span / 2)
-			out[#out + 1] = ball(x + tx * R, y, z + tz * R, 0.42 * (1 - 0.4 * k), pal.primary, 0.12 + 0.7 * k)
-
-		elseif kind == "stomp" then -- BASTION basic: heavy seismic stomp arc + shock ring
-			local R = kit.reach * (0.30 + 0.65 * ease)
-			ring(out, x, z, 0.34, R, 8, R * 2 * math.tan(math.pi / 8) * 1.02, 0.08, 0.42, pal.accent, 0.15 + 0.70 * k)
+			local R2 = R * 0.68
 			for i = 1, 4 do
-				local a = -0.70 + 1.40 * (i - 0.5) / 4
+				local a = -0.7 + 1.4 * (i - 0.5) / 4
+				local dx, dz = dirAt(yaw0, a)
+				out[#out + 1] = box(x + dx * R2, y - 0.36, z + dz * R2, R2 * 1.4 / 4 * 1.04, 0.16, 0.34, pal.accent, 0.28 + 0.62 * k, yaw0 + a)
+			end
+			for i = 1, 4 do
+				local a = span / 2 - (i - 1) * 0.16
+				local dx, dz = dirAt(yaw0, a)
+				local rr = R * (1.04 - 0.05 * i)
+				out[#out + 1] = ball(x + dx * rr, y + 0.18 * math.sin(i * 1.7 + k * 6.0), z + dz * rr, 0.34 * (1 - 0.3 * k), pal.spark, 0.12 + 0.7 * k)
+			end
+
+		elseif kind == "stomp" then -- BASTION basic: layered orange-gold seismic shockwave ring + flying rock shards
+			local R = kit.reach * (0.30 + 0.65 * ease)
+			ring(out, x, z, 0.34, R, 10, R * 2 * math.tan(math.pi / 10) * 1.02, 0.09, 0.44, pal.accent, 0.14 + 0.70 * k)
+			ring(out, x, z, 0.36, R * 0.70, 8, R * 0.70 * 2 * math.tan(math.pi / 8) * 1.02, 0.07, 0.30, pal.primary, 0.20 + 0.66 * k)
+			for i = 1, 4 do
+				local a = -0.74 + 1.48 * (i - 0.5) / 4
 				local dx, dz = dirAt(yaw0, a)
 				local rr = R * 0.82
-				out[#out + 1] = box(x + dx * rr, 0.365, z + dz * rr, rr * 1.40 / 4 * 1.05, 0.16, 0.85, pal.primary, 0.14 + 0.72 * k, yaw0 + a)
+				out[#out + 1] = box(x + dx * rr, 0.365, z + dz * rr, rr * 1.48 / 4 * 1.05, 0.16, 0.85, pal.primary, 0.14 + 0.72 * k, yaw0 + a)
 			end
-			for i = 0, 2 do
-				local ang = seed + i * 2.1 + 0.4
-				local rr = R * 0.75
-				out[#out + 1] = ball(x + math.cos(ang) * rr, 0.5 + 1.6 * ease, z + math.sin(ang) * rr, 0.5 * (1 - 0.5 * k), "F5E6C8", 0.30 + 0.5 * k)
+			for i = 0, 3 do
+				local ang = seed + i * 1.57 + 0.4
+				local rr = R * (0.62 + 0.12 * (i % 2))
+				out[#out + 1] = ball(x + math.cos(ang) * rr, 0.55 + 1.9 * ease, z + math.sin(ang) * rr, 0.52 * (1 - 0.45 * k), (i % 2 == 0) and pal.rock or pal.hot, 0.24 + 0.52 * k)
 			end
-			out[#out + 1] = ball(x + fx * kit.reach * 0.55, 2.2, z + fz * kit.reach * 0.55, 0.7 * (1 - 0.5 * k), pal.primary, 0.12 + 0.7 * k)
+			out[#out + 1] = ball(x + fx * kit.reach * 0.55, 2.3, z + fz * kit.reach * 0.55, 0.8 * (1 - 0.5 * k), pal.primary, 0.12 + 0.7 * k)
 
-		elseif kind == "orb" then -- LUMI basic: three sky-cyan light orbs with trails
+		elseif kind == "orb" then -- LUMI basic: glowing 3-orb prismatic cyan-gold star volley with comet tails
 			local reach = kit.reach
 			local ended = k > 0.70 and (k - 0.70) / 0.30 or 0
 			for i = -1, 1 do
@@ -191,44 +205,65 @@ return function(R)
 				local d = 1.2 + (reach - 1.2) * ease
 				local wob = math.sin(k * math.pi * 2 + i) * 0.35 * (1 - k)
 				local px, pz = x + dx * d - dz * wob, z + dz * d + dx * wob
-				local py = 2.9 + 0.25 * math.sin(k * 6.28 + i)
-				out[#out + 1] = ball(px, py, pz, 0.46, pal.primary, 0.08 + 0.40 * k)
-				out[#out + 1] = ball(px - dx * 0.9, py, pz - dz * 0.9, 0.28, pal.accent, 0.25 + 0.50 * k)
-				out[#out + 1] = box(px - dx * 2.2, py, pz - dz * 2.2, 1.6, 0.10, 0.12, pal.accent, 0.35 + 0.55 * k, yaw0 + off)
+				local py = 2.2 + 0.30 * math.sin(k * 6.28 + i)
+				out[#out + 1] = ball(px, py, pz, 0.58, pal.primary, 0.06 + 0.36 * k)
+				out[#out + 1] = ball(px, py, pz, 0.36, pal.star, 0.10 + 0.30 * k)
+				out[#out + 1] = ball(px - dx * 1.1, py, pz - dz * 1.1, 0.36, pal.accent, 0.22 + 0.48 * k)
+				out[#out + 1] = box(px - dx * 2.6, py, pz - dz * 2.6, 2.4, 0.12, 0.14, pal.accent, 0.30 + 0.55 * k, yaw0 + off)
+				out[#out + 1] = box(px - dx * 4.0, py, pz - dz * 4.0, 1.4, 0.10, 0.10, pal.primary, 0.45 + 0.45 * k, yaw0 + off)
 			end
 			if k < 0.5 then
-				out[#out + 1] = disc(x + fx * 1.0, 2.9, z + fz * 1.0, 0.9 + 0.8 * k, 0.05, pal.primary, 0.2 + 1.4 * k)
+				out[#out + 1] = disc(x + fx * 1.0, 2.6, z + fz * 1.0, 0.9 + 0.8 * k, 0.05, pal.primary, 0.2 + 1.4 * k)
 			end
 			if ended > 0 then
-				out[#out + 1] = disc(x + fx * reach * 0.95, 0.345, z + fz * reach * 0.95, 1.0 + 2.2 * ended, 0.05, pal.accent, 0.2 + 0.7 * ended)
+				out[#out + 1] = disc(x + fx * reach * 0.95, 0.345, z + fz * reach * 0.95, 1.1 + 2.4 * ended, 0.05, pal.accent, 0.2 + 0.7 * ended)
+				out[#out + 1] = ball(x + fx * reach * 0.95, 2.4, z + fz * reach * 0.95, 1.0 * (1 - 0.5 * ended), pal.prism, 0.2 + 0.6 * ended)
 			end
 
-		elseif kind == "dash" then -- Q dash: afterimage silhouettes + speed streaks + landing ring
+		elseif kind == "dash" then -- Q dash: afterimage silhouettes + speed streaks + crimson lightning ribbon + landing ring
 			local L = kit.dashLen
+			local rubit = e.role == "RUBIT"
 			local sx0, sz0 = x - fx * L, z - fz * L
-			for i = 1, 3 do
-				local q = i / 4
+			local ghosts = rubit and 5 or 3
+			for i = 1, ghosts do
+				local q = i / (ghosts + 1)
 				local px, pz = sx0 + fx * L * q, sz0 + fz * L * q
-				local tr = clamp(0.40 + 0.55 * k, 0, 1)
-				out[#out + 1] = box(px, 0.36 + 1.8, pz, 1.5, 3.2, 1.1, pal.hot or pal.accent, tr, yaw0, 0, 0, "SmoothPlastic")
-				out[#out + 1] = ball(px + fx * 0.2, 0.36 + 3.9, pz + fz * 0.2, 0.72, pal.primary, tr)
+				local tr = clamp(0.40 + 0.52 * k, 0, 1)
+				local hex = (rubit and i % 2 == 0) and pal.hot or pal.accent
+				out[#out + 1] = box(px, 0.36 + 1.35, pz, 1.15, 2.35, 0.85, hex, tr, yaw0, 0, 0, "SmoothPlastic")
+				out[#out + 1] = ball(px + fx * 0.2, 0.36 + 2.95, pz + fz * 0.2, 0.55, pal.primary, tr)
 			end
-			out[#out + 1] = box(x - fx * L * 0.5, 1.1, z - fz * L * 0.5, L * 0.8, 0.14, 0.20, pal.primary, 0.25 + 0.65 * k, yaw0)
-			out[#out + 1] = box(x - fx * L * 0.5, 2.6, z - fz * L * 0.5, L * 0.7, 0.16, 0.26, pal.accent, 0.30 + 0.60 * k, yaw0)
-			out[#out + 1] = box(x - fx * L * 0.5, 4.0, z - fz * L * 0.5, L * 0.5, 0.14, 0.20, pal.accent, 0.40 + 0.55 * k, yaw0)
-			out[#out + 1] = disc(x, 0.345, z, 1.2 + 2.0 * ease, 0.05, pal.accent, 0.25 + 0.65 * k)
-			if e.role == "RUBIT" then
-				out[#out + 1] = box(x - fx * (1.8 + 2.4 * ease), 3.4, z - fz * (1.8 + 2.4 * ease), 2.4 * ease + 0.8, 0.22, 0.55, "FF2D55", 0.12 + 0.70 * k, yaw0)
-				out[#out + 1] = box(x - fx * (3.6 + 2.6 * ease), 3.25 + 0.3 * math.sin(k * 3.14), z - fz * (3.6 + 2.6 * ease), 2.0 * ease + 0.6, 0.20, 0.46, "EAFBFF", 0.20 + 0.70 * k, yaw0)
+			out[#out + 1] = box(x - fx * L * 0.5, 0.9, z - fz * L * 0.5, L * 0.8, 0.12, 0.18, pal.primary, 0.25 + 0.65 * k, yaw0)
+			out[#out + 1] = box(x - fx * L * 0.5, 2.2, z - fz * L * 0.5, L * 0.7, 0.14, 0.24, pal.accent, 0.30 + 0.60 * k, yaw0)
+			if rubit then
+				-- blazing crimson lightning ribbon: three staggered bolts trailing the dash
+				for i = 0, 2 do
+					local q = 0.30 + i * 0.28
+					local bx, bz = sx0 + fx * L * q, sz0 + fz * L * q
+					local side = (i % 2 == 0) and 1 or -1
+					out[#out + 1] = box(bx - fz * side * 0.35, 1.25 + 0.55 * i, bz + fx * side * 0.35, L * 0.30, 0.20, 0.42, "FF2D55", 0.10 + 0.66 * k, yaw0 + side * 0.35)
+				end
+				out[#out + 1] = box(x - fx * L * 0.5, 3.2, z - fz * L * 0.5, L * 0.62, 0.16, 0.22, "FF3B5C", 0.18 + 0.62 * k, yaw0)
 			end
+			local segs = rubit and 8 or 6
+			local rr = 1.4 + 2.4 * ease
+			ring(out, x, z, 0.345, rr, segs, rr * 2 * math.tan(math.pi / segs) * 1.02, 0.07, 0.34, pal.primary, 0.18 + 0.68 * k)
+			out[#out + 1] = disc(x, 0.34, z, 1.2 + 2.2 * ease, 0.05, pal.accent, 0.25 + 0.65 * k)
 
-		elseif kind == "phantom" then -- RUBIT E: violet shadow decoy puff
-			out[#out + 1] = disc(x, 0.345, z, 1.0 + 2.8 * ease, 0.05, pal.deep, 0.20 + 0.70 * k)
-			out[#out + 1] = box(x, 0.36 + 1.9 + 0.8 * ease, z, 1.5, 3.2, 1.1, pal.deep, 0.30 + 0.55 * k, yaw0, 0, 0, "SmoothPlastic")
-			out[#out + 1] = ball(x, 0.36 + 3.9 + 0.8 * ease, z, 0.72, pal.accent, 0.30 + 0.55 * k)
-			ring(out, x, z, 0.35, 1.2 + 2.0 * ease, 6, (1.2 + 2.0 * ease) * 2 * math.tan(math.pi / 6) * 1.02, 0.07, 0.32, pal.accent, 0.20 + 0.65 * k)
+		elseif kind == "phantom" then -- RUBIT E: luminous violet-magenta burst + rune ring + clone shimmer
+			local RR = 1.5 + 2.6 * ease
+			out[#out + 1] = disc(x, 0.345, z, 1.0 + 3.0 * ease, 0.05, pal.deep, 0.20 + 0.70 * k)
+			ring(out, x, z, 0.35, RR, 8, RR * 2 * math.tan(math.pi / 8) * 1.02, 0.07, 0.32, pal.magenta, 0.18 + 0.66 * k)
+			out[#out + 1] = box(x, 0.36 + 1.55 + 0.9 * ease, z, 1.15, 2.35, 0.85, pal.deep, 0.28 + 0.55 * k, yaw0, 0, 0, "SmoothPlastic")
+			out[#out + 1] = ball(x, 0.36 + 2.95 + 0.9 * ease, z, 0.55, pal.magenta, 0.24 + 0.55 * k)
+			for i = 0, 3 do
+				local ang = seed * 0.9 + i * 1.57 + 0.4
+				local rr = 1.6 + 2.2 * ease
+				out[#out + 1] = ball(x + math.cos(ang) * rr, 0.7 + 2.6 * ease + 0.3 * (i % 2), z + math.sin(ang) * rr, 0.42 * (1 - 0.4 * k), pal.magenta, 0.14 + 0.66 * k)
+			end
+			out[#out + 1] = disc(x, 0.365, z, 0.7 + 1.6 * ease, 0.05, pal.accent, 0.30 + 0.55 * k)
 
-		elseif kind == "slam" then -- BASTION E: molten slam cone + shock ring + knock arrows
+		elseif kind == "slam" then -- BASTION E: +-42 deg blazing molten cone + lava fissure rays + rising flame wall crest
 			local R, arc = kit.skillR, kit.skillArc
 			local tr = 0.28 + 0.60 * k
 			for i = 1, 5 do
@@ -241,86 +276,119 @@ return function(R)
 			for i = 1, 4 do
 				local a = -arc + 2 * arc * (i - 0.5) / 4
 				local dx, dz = dirAt(yaw0, a)
-				out[#out + 1] = box(x + dx * R, 0.352, z + dz * R, R * 2 * arc / 4 * 1.05, 0.10, 0.36, pal.primary, 0.18 + 0.68 * k, yaw0 + a)
+				out[#out + 1] = box(x + dx * R, 0.352, z + dz * R, R * 2 * arc / 4 * 1.05, 0.10, 0.40, pal.primary, 0.16 + 0.68 * k, yaw0 + a)
 			end
 			out[#out + 1] = disc(x, 0.36, z, 1.5 + 7.0 * ease, 0.07, pal.hot, 0.15 + 0.70 * k)
-			for i = 0, 3 do
-				local off = (i - 1.5) * 0.22
+			for i = 1, 4 do
+				local off = (i - 1.5) * 0.37
 				local dx, dz = dirAt(yaw0, off)
-				local rr = 2.5 + 6.0 * ease
-				out[#out + 1] = box(x + dx * rr, 1.0, z + dz * rr, 1.8, 0.16, 0.30, pal.primary, 0.15 + 0.65 * k, yaw0 + off)
+				local rr = 1.4 + (R - 1.9) * 0.5 * ease
+				out[#out + 1] = box(x + dx * rr, 0.36, z + dz * rr, (R - 1.9) * ease + 0.8, 0.055, 0.20, pal.ult, 0.12 + 0.66 * k, yaw0 + off)
 			end
-			for i = 0, 2 do
-				local a = -arc + 2 * arc * (i + 0.5) / 3
+			local wallH = 1.1 + 2.6 * ease
+			for i = 1, 5 do
+				local a = -arc + 2 * arc * (i - 0.5) / 5
 				local dx, dz = dirAt(yaw0, a)
-				local rr = R * (0.45 + 0.5 * ease)
-				out[#out + 1] = ball(x + dx * rr, 0.6 + 2.4 * ease, z + dz * rr, 0.45 * (1 - 0.5 * k), pal.ult, 0.15 + 0.65 * k)
+				out[#out + 1] = box(x + dx * R, 0.36 + wallH / 2, z + dz * R, 0.62, wallH, 0.5, (i % 2 == 1) and pal.primary or pal.accent, 0.18 + 0.62 * k, yaw0 + a)
+			end
+			for i = 1, 3 do
+				local a = -arc + 2 * arc * (i - 0.5) / 3
+				local dx, dz = dirAt(yaw0, a)
+				out[#out + 1] = ball(x + dx * R, 0.36 + wallH + 0.2, z + dz * R, 0.42 * (1 - 0.4 * k), pal.ult, 0.14 + 0.62 * k)
 			end
 
-		elseif kind == "heal" then -- LUMI E: green-cyan healing circle with plus marks
+		elseif kind == "heal" then -- LUMI E: rotating sky-cyan & emerald mandala + 6 rising beam pillars + glyph crosses
 			local R = kit.skillR
 			out[#out + 1] = disc(x, 0.338, z, math.max(0.35, R * ease), 0.04, pal.hot, 0.80 + 0.15 * k)
-			ring(out, x, z, 0.346, 1.2 + (R - 1.2) * ease, 8, (1.2 + (R - 1.2) * ease) * 2 * math.tan(math.pi / 8) * 1.02, 0.06, 0.34, "77FFAD", 0.15 + 0.70 * k)
+			local rr1 = 1.4 + (R - 1.4) * ease
+			ring(out, x, z, 0.346, rr1, 10, rr1 * 2 * math.tan(math.pi / 10) * 1.02, 0.06, 0.36, "77FFAD", 0.15 + 0.68 * k, k * 0.7)
+			local rr2 = 2.4 + (R - 2.4) * 0.62 * ease
+			ring(out, x, z, 0.350, rr2, 4, rr2 * 2 * math.tan(math.pi / 4) * 1.02, 0.055, 0.30, "A8FFE0", 0.20 + 0.62 * k, -k * 1.1)
+			for i = 0, 5 do
+				local ang = seed * 1.3 + i * math.pi / 3
+				local rr = R * (0.40 + 0.16 * (i % 2)) * (0.4 + 0.6 * ease)
+				local h = 1.6 + 3.4 * ease + 0.4 * (i % 2)
+				out[#out + 1] = box(x + math.cos(ang) * rr, 0.34 + h / 2, z + math.sin(ang) * rr, 0.42, h, 0.42, pal.primary, 0.18 + 0.60 * k, 0)
+			end
 			for i = 0, 3 do
-				local ang = seed * 1.3 + i * 1.57
-				local rr = 2.0 + 6.0 * ease * ((i % 2 == 0) and 1 or 0.6)
+				local ang = seed * 0.8 + i * 1.57
+				local rr = 2.2 + 6.0 * ease * ((i % 2 == 0) and 1 or 0.6)
 				local px, pz = x + math.cos(ang) * rr, z + math.sin(ang) * rr
-				local py = 1.2 + 2.6 * ease + 0.3 * (i % 2)
-				local tr = 0.15 + 0.65 * k
-				out[#out + 1] = box(px, py, pz, 1.0, 0.16, 0.28, "A8FFE0", tr, 0)
-				out[#out + 1] = box(px, py, pz, 0.28, 0.90, 0.28, "A8FFE0", tr, 0)
+				local py = 1.2 + 3.0 * ease + 0.3 * (i % 2)
+				local tr = 0.15 + 0.62 * k
+				out[#out + 1] = box(px, py, pz, 0.92, 0.17, 0.26, "A8FFE0", tr, 0)
+				out[#out + 1] = box(px, py, pz, 0.26, 0.92, 0.26, "A8FFE0", tr, 0)
 			end
 
-		elseif kind == "crescent" then -- RUBIT ult: two spinning golden crescent blades
+		elseif kind == "crescent" then -- RUBIT ult: twin giant golden crescent blades + towering beam + double ring + 8 petals
 			local R = kit.ultR
 			local r = 2.2 + (R - 2.2) * ease
 			for b = 0, 1 do
 				local base = k * math.pi * 2 * 1.4 + b * math.pi
-				for i = 0, 3 do
-					local aa = base + (-0.55 + i * 0.37)
+				for i = 0, 4 do
+					local aa = base + (-0.66 + i * 0.33)
 					local dx, dz = dirAt(yaw0, aa)
-					out[#out + 1] = box(x + dx * r, 3.3 + 0.5 * math.sin(k * 3.14 + b), z + dz * r, r * 0.40, 0.30, (b == 0) and 1.05 or 0.75, (b == 0) and pal.ult or pal.primary, 0.08 + 0.75 * k, yaw0 + aa)
+					out[#out + 1] = box(x + dx * r, 2.5 + 0.5 * math.sin(k * 3.14 + b), z + dz * r, r * 0.38, 0.38, (b == 0) and 1.35 or 1.0, (b == 0) and pal.ult or pal.primary, 0.06 + 0.74 * k, yaw0 + aa)
 				end
 			end
-			out[#out + 1] = disc(x, 0.345, z, 1.4 + (R - 1.4) * ease, 0.05, pal.ult, 0.20 + 0.66 * k)
-			out[#out + 1] = disc(x, 0.365, z, 0.8 + R * 0.55 * ease, 0.05, "FF3B5C", 0.30 + 0.60 * k)
-			for i = 0, 3 do
-				local aa = -k * math.pi * 2 * 2.0 + i * math.pi / 2
-				local dx, dz = dirAt(yaw0, aa)
-				out[#out + 1] = ball(x + dx * r * 0.82, 3.1 + 0.6 * math.sin(k * 6.28 + i), z + dz * r * 0.82, 0.34, pal.ult, 0.10 + 0.70 * k)
-			end
-			if k < 0.3 then
-				out[#out + 1] = disc(x, 0.375, z, 2.2, 0.06, pal.primary, 0.25 + 1.8 * k)
-			end
-
-		elseif kind == "lava" then -- BASTION ult: erupting magma ring with 8 flame pillars
-			local R = kit.ultR
-			out[#out + 1] = disc(x, 0.345, z, 2.0 + (R - 2.0) * ease, 0.07, pal.ult, 0.15 + 0.65 * k)
-			out[#out + 1] = disc(x, 0.365, z, 1.0 + R * 0.62 * ease, 0.06, pal.accent, 0.25 + 0.65 * k)
+			out[#out + 1] = disc(x, 0.345, z, 1.4 + (R - 1.4) * ease, 0.05, pal.ult, 0.26 + 0.60 * k)
+			out[#out + 1] = disc(x, 0.365, z, 0.8 + R * 0.55 * ease, 0.05, "FF3B5C", 0.34 + 0.55 * k)
+			local rr = 1.6 + (R - 1.6) * ease
+			ring(out, x, z, 0.352, rr, 6, rr * 2 * math.tan(math.pi / 6) * 1.02, 0.06, 0.34, pal.ult, 0.16 + 0.66 * k, k * 1.6)
 			for i = 0, 7 do
-				local ang = i * math.pi / 4 + 0.25
-				local dx, dz = math.cos(ang), math.sin(ang)
-				local rr = R * 0.94 * (0.55 + 0.45 * ease)
-				local st = clamp((k - i * 0.045) / 0.55, 0, 1)
-				local h = (1.2 + 4.6 * st) * (1 - 0.35 * k)
-				local tr = clamp(0.12 + 0.75 * k + i * 0.02, 0, 1)
-				out[#out + 1] = box(x + dx * rr, 0.345 + h / 2, z + dz * rr, 0.85, h, 0.85, (i % 2 == 0) and pal.accent or pal.ult, tr, 0)
-				out[#out + 1] = ball(x + dx * rr, 0.345 + h, z + dz * rr, 0.62 * (1 - 0.3 * k), pal.ult, tr)
+				local aa = -k * math.pi * 2 * 1.6 + i * math.pi / 4
+				local dx, dz = dirAt(yaw0, aa)
+				local pr = r * (0.86 + 0.08 * (i % 2))
+				out[#out + 1] = ball(x + dx * pr, 2.6 + 0.7 * math.sin(k * 6.28 + i), z + dz * pr, 0.30, pal.spark, 0.12 + 0.66 * k)
 			end
+			local H = 5.5 + 7.0 * ease
+			out[#out + 1] = box(x, 0.345 + H / 2, z, 1.2, H, 1.2, pal.ult, 0.28 + 0.50 * k, 0)
+			out[#out + 1] = box(x, 0.345 + H * 0.46, z, 0.5, H * 0.92, 0.5, pal.primary, 0.16 + 0.5 * k, 0)
+			out[#out + 1] = ball(x, 0.345 + H, z, 0.85 * (1 - 0.35 * k), pal.ult, 0.12 + 0.6 * k)
 
-		elseif kind == "nova" then -- LUMI ult: radiant solar feather nova
+		elseif kind == "lava" then -- BASTION ult: massive crater ring + 12 towering magma pillars + ember dome + white-hot core
 			local R = kit.ultR
+			out[#out + 1] = disc(x, 0.345, z, 2.0 + (R - 2.0) * ease, 0.07, pal.ult, 0.15 + 0.62 * k)
+			out[#out + 1] = disc(x, 0.365, z, 1.0 + R * 0.62 * ease, 0.06, pal.accent, 0.24 + 0.62 * k)
+			local rr = math.max(0.4, R * 0.94 * ease)
+			ring(out, x, z, 0.36, rr, 8, rr * 2 * math.tan(math.pi / 8) + 0.1, 0.08, 0.42, pal.primary, 0.14 + 0.68 * k)
 			for i = 0, 11 do
-				local ang = i * math.pi / 6 + k * 0.5
+				local ang = i * math.pi / 6 + 0.25
 				local dx, dz = math.cos(ang), math.sin(ang)
-				local rr = 1.2 + (R - 1.2) * ease * (0.82 + 0.18 * ((i % 2 == 0) and 1 or 0.7))
-				local hgt = 2.1 + 0.6 * math.sin(k * 6.28 + i)
-				out[#out + 1] = box(x + dx * rr, hgt, z + dz * rr, 2.5 * (1 - 0.35 * k), 0.20, 0.62, (i % 2 == 0) and pal.ult or pal.accent, 0.08 + 0.72 * k, math.atan2(-dz, dx))
+				local pr = R * 0.94 * (0.55 + 0.45 * ease)
+				local st = clamp((k - i * 0.030) / 0.55, 0, 1)
+				local h = (1.6 + 5.8 * st) * (1 - 0.35 * k)
+				local tr = clamp(0.08 + 0.62 * k + i * 0.012, 0, 1)
+				out[#out + 1] = box(x + dx * pr, 0.345 + h / 2, z + dz * pr, 0.72, h, 0.72, (i % 2 == 0) and pal.accent or pal.ult, tr, 0)
+				if i % 3 == 0 then
+					out[#out + 1] = ball(x + dx * pr, 0.345 + h, z + dz * pr, 0.55 * (1 - 0.25 * k), pal.hot, tr)
+				end
 			end
-			out[#out + 1] = disc(x, 0.345, z, 1.5 + (R - 1.5) * ease, 0.05, pal.ult, 0.20 + 0.62 * k)
-			out[#out + 1] = disc(x, 0.365, z, 0.8 + R * 0.60 * ease, 0.05, pal.accent, 0.25 + 0.60 * k)
-			out[#out + 1] = box(x, 0.345 + 2.6 * (1 - 0.3 * k), z, 1.0 * (1 - 0.4 * k), 5.2 * (1 - 0.35 * k), 1.0 * (1 - 0.4 * k), pal.primary, 0.25 + 0.55 * k, 0)
-			out[#out + 1] = disc(x, 0.345 + 5.1 * (1 - 0.35 * k), z, 0.9 * (1 - 0.4 * k), 0.10, pal.ult, 0.20 + 0.6 * k)
+			out[#out + 1] = ball(x, 0.345 + 0.4, z, 3.4 + 2.2 * ease, pal.ember, 0.56 + 0.28 * k)
+			out[#out + 1] = ball(x, 1.35, z, 1.9 * (1 - 0.45 * k), pal.white, 0.22 + 0.50 * k)
+
+		elseif kind == "nova" then -- LUMI ult: colossal solar-aurora feather nova — cathedral pillar + 12 sweeping wing rays + triple rings
+			local R = kit.ultR
+			-- 12 wing-feather rays bursting outward and sweeping up (radial, tilted 26 deg upward) around the
+			-- cathedral light pillar: 12 prims
+			for i = 0, 11 do
+				local ang = i * math.pi / 6 + k * 0.45
+				local dx, dz = math.cos(ang), math.sin(ang)
+				local pr = 1.6 + (R - 1.6) * ease * (0.80 + 0.20 * ((i % 2 == 0) and 1 or 0.72))
+				local hex = (i % 3 == 0) and pal.aurora or ((i % 2 == 0) and pal.ult or pal.accent)
+				out[#out + 1] = box(x + dx * pr, 1.3 + 0.42 * pr + 0.35 * math.sin(k * 6.28 + i), z + dz * pr, 3.8 * (1 - 0.20 * k), 0.44, 1.30, hex, 0.03 + 0.50 * k, math.atan2(-dz, dx), 0, 0.52)
+			end
+			-- triple concentric prismatic shockwave rings (tangential segments) + glowing core disc
+			local r1 = math.max(0.4, R * ease)
+			ring(out, x, z, 0.352, r1, 8, r1 * 2 * math.tan(math.pi / 8) * 1.02, 0.07, 0.46, pal.ult, 0.14 + 0.58 * k, k * 0.6)
+			local r2 = math.max(0.3, R * 0.62 * ease)
+			ring(out, x, z, 0.362, r2, 6, r2 * 2 * math.tan(math.pi / 6) * 1.02, 0.06, 0.40, pal.accent, 0.18 + 0.56 * k, -k * 0.9)
+			out[#out + 1] = disc(x, 0.345, z, 0.6 + R * 0.34 * ease, 0.05, pal.primary, 0.40 + 0.42 * k)
+			-- towering cyan-gold cathedral light pillar (2 boxes + prism crown)
+			local H = 6.5 + 7.5 * ease
+			out[#out + 1] = box(x, 0.345 + H / 2, z, 1.5, H, 1.5, pal.accent, 0.40 + 0.38 * k, 0)
+			out[#out + 1] = box(x, 0.345 + H * 0.48, z, 0.72, H * 0.96, 0.72, pal.ult, 0.24 + 0.40 * k, 0)
+			out[#out + 1] = ball(x, 0.345 + H, z, 0.80 * (1 - 0.3 * k), pal.prism, 0.16 + 0.50 * k)
 		end
 		return out
 	end
@@ -392,7 +460,7 @@ return function(R)
 		for i, tu in ipairs(SkillVfx.TURRETS) do
 			local hex = tu.team < 0 and SkillVfx.TEAM[-1] or SkillVfx.TEAM[1]
 			out[#out + 1] = disc(tu.x, SkillVfx.TURRET_Y, tu.z, SkillVfx.TURRET_AURA_R, 0.03, hex, clamp((active and 0.74 or 0.82) + 0.02 * pulse, 0, 1))
-			out[#out + 1] = disc(tu.x, SkillVfx.TURRET_Y + 0.004, tu.z, 1.55, 0.03, hex, active and 0.40 or 0.52)
+			out[#out + 1] = disc(tu.x, SkillVfx.TURRET_CORE_Y, tu.z, 1.70, 0.03, hex, active and 0.40 or 0.52)
 			local yaw = time * 1.15 + i * 0.7
 			local dx, dz = dirAt(yaw, 0)
 			out[#out + 1] = box(tu.x + dx * (1.0 + SkillVfx.TURRET_BEAM_LEN / 2), SkillVfx.TURRET_BEAM_Y, tu.z + dz * (1.0 + SkillVfx.TURRET_BEAM_LEN / 2), SkillVfx.TURRET_BEAM_LEN, 0.14, 0.20, hex, active and 0.24 or 0.42, yaw)

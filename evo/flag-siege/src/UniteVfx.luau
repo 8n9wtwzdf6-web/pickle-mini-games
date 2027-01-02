@@ -40,6 +40,15 @@ return function(R)
 	Vfx.HALO_Y = 1.35
 	Vfx.HALO_RADIUS = 3.5
 	Vfx.HALO_TRANSPARENCY = { neutral = 0.50, capturing = 0.34, contested = 0.36, breach = 0.28, waiting = 0.62 }
+	-- v6 towering golden light spire: translucent upper beam continuing the FlagPillar upward from y 8.0
+	-- to ~17.4 studs (heroes are now ~3 studs tall, so the central beacon dominates the skyline).
+	Vfx.SPIRE_BASE = 8.0
+	Vfx.SPIRE_HEIGHT = 8.4
+	Vfx.SPIRE_RADIUS = 1.15
+	Vfx.SPIRE_CORE_RADIUS = 0.50
+	Vfx.SPIRE_TRANSPARENCY = 0.76
+	Vfx.SPIRE_CORE_TRANSPARENCY = 0.60
+	Vfx.SPIRE_CROWN_RADIUS = 0.75
 	Vfx.SPARK_RATE = { neutral = 8, capturing = 12, contested = 12, breach = 14, waiting = 5 }
 	Vfx.MAX_EMITTER_RATE = 16
 	Vfx.HERO_LIGHT = { brightness = 0.55, range = 7 }
@@ -92,6 +101,11 @@ return function(R)
 		local inner = part(pillarFolder, "FlagPillarCore", Vfx.GOLD_CORE, v(H - 0.4, 1.30, 1.30), c(0, 0.5 + H / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.PILLAR_CORE_TRANSPARENCY)
 		local top = ringSegments(pillarFolder, "FlagPillarTop", Vfx.GOLD_TRIM, 0.5 + H, RAD + 0.10, 12, 0.40, 0.30, Vfx.PILLAR_RING_TRANSPARENCY)
 		local bottom = ringSegments(pillarFolder, "FlagPillarBottom", Vfx.GOLD_TRIM, 0.42, RAD + 0.10, 12, 0.40, 0.30, Vfx.PILLAR_RING_TRANSPARENCY)
+		-- v6 towering translucent golden light spire piercing upward above the pillar (3 parts)
+		local SH = Vfx.SPIRE_HEIGHT
+		local spire = part(pillarFolder, "FlagSpire", Vfx.GOLD_CORE, v(SH, Vfx.SPIRE_RADIUS * 2, Vfx.SPIRE_RADIUS * 2), c(0, Vfx.SPIRE_BASE + SH / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.SPIRE_TRANSPARENCY)
+		local spireCore = part(pillarFolder, "FlagSpireCore", "FFF3C4", v(SH - 1.4, Vfx.SPIRE_CORE_RADIUS * 2, Vfx.SPIRE_CORE_RADIUS * 2), c(0, Vfx.SPIRE_BASE + (SH - 1.4) / 2, 0) * rot(0, 0, 90), "Cylinder", Vfx.SPIRE_CORE_TRANSPARENCY)
+		local spireCrown = part(pillarFolder, "FlagSpireCrown", Vfx.GOLD_CORE, v(Vfx.SPIRE_CROWN_RADIUS * 2, Vfx.SPIRE_CROWN_RADIUS * 2, Vfx.SPIRE_CROWN_RADIUS * 2), c(0, Vfx.SPIRE_BASE + SH + 0.3, 0), "Ball", Vfx.SPIRE_TRANSPARENCY)
 		-- Floating gold halo ring around the pillar; brightens with the flag state and hides with the folder.
 		local halo = ringSegments(pillarFolder, "PillarHalo", Vfx.GOLD_TRIM, Vfx.HALO_Y, Vfx.HALO_RADIUS, 12, 0.34, 0.12, Vfx.HALO_TRANSPARENCY.neutral)
 		-- Rising gold motes: ParticleEmitter parented to the pillar base disc (local +X = world up after the
@@ -172,7 +186,7 @@ return function(R)
 
 		return {
 			workspace = workspace, root = root,
-			pillar = { folder = pillarFolder, base = base, core = core, inner = inner, top = top, bottom = bottom, halo = halo, motes = motes },
+			pillar = { folder = pillarFolder, base = base, core = core, inner = inner, top = top, bottom = bottom, halo = halo, motes = motes, spire = spire, spireCore = spireCore, spireCrown = spireCrown },
 			ring = ring, arrow = arrow,
 		}
 	end
@@ -246,6 +260,15 @@ return function(R)
 		if h.pillar.motes then
 			local rate = Vfx.SPARK_RATE[kind] or Vfx.SPARK_RATE.neutral
 			if h.sparkRate ~= rate then h.sparkRate = rate; h.pillar.motes.Rate = rate end
+		end
+		-- v6 spire: follows the same flag colour as the pillar and breathes softly
+		if h.pillar.spire then
+			local breathe = 0.03 * math.sin(t * 2.2)
+			h.pillar.spire.Color = K.fromHex(hex)
+			h.pillar.spire.Transparency = math.clamp(Vfx.SPIRE_TRANSPARENCY + breathe, 0, 1)
+			h.pillar.spireCore.Transparency = math.clamp(Vfx.SPIRE_CORE_TRANSPARENCY + breathe, 0, 1)
+			h.pillar.spireCrown.Color = K.fromHex(hex)
+			h.pillar.spireCrown.Transparency = math.clamp(Vfx.SPIRE_TRANSPARENCY + 0.10 + breathe, 0, 1)
 		end
 		if heroOn then
 			resizeRing(h.ring, Vfx.REACH[hero.role] or Vfx.REACH.RUBIT)

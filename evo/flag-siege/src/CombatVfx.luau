@@ -33,8 +33,9 @@ return function(R)
 	Vfx.FLASH_LIFE = 0.34
 	Vfx.CORE_MULT = 1.5
 	Vfx.FOOT_Y = 0.045
-	Vfx.SHADOW_RADIUS = 1.95
-	Vfx.GLOW_RADIUS = 1.55
+	-- v6: heroes are ~3 stud tall (was ~9-10), so the contact shadow and team glow disc shrink with them.
+	Vfx.SHADOW_RADIUS = 1.15
+	Vfx.GLOW_RADIUS = 0.92
 	Vfx.DUST_RATE = 9
 	Vfx.MAX_RATE = 10
 	Vfx.CORE_X = 61

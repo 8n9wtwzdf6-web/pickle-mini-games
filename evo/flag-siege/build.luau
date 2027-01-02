@@ -192,7 +192,7 @@ for _,p in ipairs(bm:GetDescendants()) do
 end
 for _,g in ipairs(Battlefield.GROUPS) do local gf=bm:FindFirstChild(g) assert(gf and gf:IsA("Folder"),"battlefield group "..g) end
 assert(bmParts==battlefieldCount and battlefieldCount==Battlefield.TOTAL,"battlefield count "..bmParts)
-assert(bmCast==122 and bmCast<=Battlefield.MAX_SHADOW_CASTERS,"battlefield shadow casters "..bmCast)
+assert(bmCast==130 and bmCast<=Battlefield.MAX_SHADOW_CASTERS,"battlefield shadow casters "..bmCast)
 for name,want in pairs(Battlefield.COUNTS) do assert((bmByName[name] or 0)==want,"battlefield count "..name.." "..tostring(bmByName[name])) end
 for name in pairs(bmByName) do assert(Battlefield.COUNTS[name],"battlefield unknown name "..name) end
 assert(#ws.SiegeStage:GetDescendants()==347 and #ws.ArenaPolish:GetDescendants()>0,"SiegeStage 347 untouched")

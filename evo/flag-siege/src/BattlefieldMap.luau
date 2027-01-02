@@ -1,7 +1,16 @@
--- EVO FlagSiege v4 — 「쌍둥이 계곡 · 3레인 협곡 전장」 battlefield dressing (visual overlay only, built into
--- Workspace.BattlefieldMap). Concept reference: downloads/evo-map-concept-2-classic-3lane.png — a
--- League of Legends Summoner's Rift inspired, left/right symmetric 3-lane MOBA battlefield that
--- replaces the v3 oval sky stadium (GardenArena.luau, removed).
+-- EVO FlagSiege v6 — 「쌍둥이 계곡 · 3레인 협곡 전장」 battlefield dressing (visual overlay only, built into
+-- Workspace.BattlefieldMap). v6 "웅장한 전장": heroes were shrunk to true-MOBA scale (~3 studs, see
+-- Siege.roles scale) so every landmark now towers over them:
+--   * 12 lane turrets ~10.7 studs tall (tiered plinth, fluted column, gold collar + diamond crown,
+--     floating team crystal beacon r 1.35 + equatorial energy halo disc)
+--   * twin citadels x = +-61: multi-tier marble corner spires to 16.8 studs (tower -> tier -> gold
+--     crown -> team gem -> gold spire), 4 shrine pillars flanking the nexus crystal (9.4), soaring
+--     gate piers + arch across the Mid lane exit (8.8), 5.4-stud walls with 4.7-stud vertical banners
+--   * central Flag Altar: 3 stepped rings + 8 tall gold braziers (3.5) + the UniteVfx golden spire
+--   * boss pits: carved rune pillars + overhead arch (north 5.1 / south 3.5), cyan LUMION crystal
+--     monoliths (6.5) north, dark basalt TERRAGON spires with magma cracks (4.6) south
+--   * north canyon rim: 24 stepped cliff peaks/shoulders/foothills 6-17.5 studs behind the north wall
+--     (gaps at x = -46/0/46 keep the SolarisRim waterfalls visible), 22 pines (north up to 17.5 studs)
 --
 -- Every part is decoration: Anchored, CanCollide/CanTouch/CanQuery false, Smooth-surfaced. The
 -- playable court (|x| <= 69, |z| <= 37), the 347 SiegeStage parts, the 218 ArenaPolish floor parts,
@@ -37,10 +46,11 @@
 -- Constraints kept by construction (asserted in build.luau, test_graphics_polish and test_battlefield):
 --  * every part's AABB stays inside the foundation slab |x| <= 74, |z| <= 41.5;
 --  * the Flag Altar centre r < 15.0 is clear so ArenaPolish / UniteVfx / SiegeStage stay on top;
---  * +Z quarter-view sightline: nothing whose AABB starts at z > 10 rises above MAX_TOP_SOUTH (4.6)
---    and nothing starting at z > 33 rises above MAX_TOP_EDGE (3.2);
---  * only cliffs, trees, towers, turret shafts, pines and corner bastions cast shadows
---    (MAX_SHADOW_CASTERS mobile GPU budget).
+--  * +Z camera sightline: nothing whose AABB starts at z > 10 rises above MAX_TOP_SOUTH (12.0 — only the
+--    slender south-lane turret beacons reach it) and nothing starting at z > 33 rises above
+--    MAX_TOP_EDGE (3.2, the low south wall / rim in front of the chase camera);
+--  * only cliffs, trees, towers, turret shafts, pines, bastions and the north rim peaks cast shadows
+--    (<= MAX_SHADOW_CASTERS 140 mobile GPU budget).
 local BattlefieldMap = {}
 
 BattlefieldMap.FOLDER = "BattlefieldMap"
@@ -93,6 +103,8 @@ BattlefieldMap.BLUE_BANNER = "2F7BFF"
 BattlefieldMap.AMBER_BANNER = "FF8A3D"
 BattlefieldMap.PIT_STONE = "A3AEB5"
 BattlefieldMap.PIT_DEEP = "87949D"
+BattlefieldMap.BASALT = "4A3F3C"
+BattlefieldMap.BASALT_LIGHT = "5E504B"
 BattlefieldMap.LUMION = "2CD7E8"
 BattlefieldMap.TERRAGON = "FF8A3D"
 BattlefieldMap.FLOWER_HEX = { "FF8FB1", "FFE066", "FFFFFF", "C084FC" }
@@ -119,24 +131,34 @@ BattlefieldMap.ALTAR = {
 	midR = 16.0, midW = 0.9, midTop = 0.24,
 	rimR = 15.35, rimW = 0.5, rimTop = 0.30,
 	brazierR = 16.85, brazierAngles = { 30, 60, 120, 150, 210, 240, 300, 330 },
+	brazierTop = 2.10, brazierFlameY = 2.52, brazierFlameR = 0.78,
 	clearR = 15.0,
 }
+-- v6 boss pits: pillarTop is the absolute top (studs) of the four rune pillars around each pit, archR
+-- their distance from the pit centre, archH/archW the rune arch resting on the X-axis pillar pair.
 BattlefieldMap.PITS = {
-	{ boss = "LUMION", x = 6.5, z = -21.5, r = 4.2, hex = "2CD7E8", rimTop = 1.02, rimH = 0.92 },
-	{ boss = "TERRAGON", x = -6.5, z = 21.5, r = 4.2, hex = "FF8A3D", rimTop = 0.66, rimH = 0.56 },
+	{ boss = "LUMION", x = 6.5, z = -21.5, r = 4.2, hex = "2CD7E8", rimTop = 1.02, rimH = 0.92, pillarTop = 4.60 },
+	{ boss = "TERRAGON", x = -6.5, z = 21.5, r = 4.2, hex = "FF8A3D", rimTop = 0.66, rimH = 0.56, pillarTop = 3.00 },
 }
-BattlefieldMap.PIT = { segments = 16, rimW = 0.95, lipR = 0.52, lipW = 0.28, floorR = 4.05, poolR = 2.3, runeR = 3.1, runeSize = 0.44, floorTop = 0.15, poolTop = 0.17, runeTop = 0.195, runeCount = 8, crystalY = 0.9, crystalR = 0.75, crystalH = 1.3 }
+BattlefieldMap.PIT = { segments = 16, rimW = 0.95, lipR = 0.52, lipW = 0.28, floorR = 4.05, poolR = 2.3, runeR = 3.1, runeSize = 0.44, floorTop = 0.15, poolTop = 0.17, runeTop = 0.195, runeCount = 8, crystalY = 0.9, crystalR = 0.75, crystalH = 1.3,
+	archR = 4.75, archPillarR = 0.46, archH = 0.52, archW = 0.72, archRuneW = 0.62, archRuneH = 0.36, pillarCapTop = 0.30 }
 BattlefieldMap.CITADEL = {
 	coreX = 61, r = 12.5, floorTop = 0.14, ringR = 11.0, ringTop = 0.185, daisR = 7.0, daisTop = 0.17,
-	towerR = 10.4, towerAngles = { 45, 135, 225, 315 }, towerTop = 3.1, crownTop = 3.45, gemY = 3.85,
-	bannerRadius = 12.0, bannerAngles = { -32, 0, 32 }, bannerW = 1.3, bannerTop = 2.65,
-	bannerHangR = 11.25, bannerHangAngles = { -16, 16 }, bannerHangTop = 2.4,
-	gateX = 13.8, gateZ = 5.6,
+	towerR = 10.4, towerAngles = { 45, 135, 225, 315 }, towerTop = 8.2, crownTop = 11.98, gemY = 12.6,
+	shaftR = 1.85, tierR = 1.30, tierTop = 11.6, crownSize = 3.0, gemR = 0.95, spireY = 14.8, spireRy = 1.95, spireR = 0.62,
+	shrineR = 8.6, shrineAngles = { 60, 120, 240, 300 }, shrineTop = 7.6, shrineCapTop = 7.95, shrineOrbY = 8.7, shrineOrbR = 0.72, shrinePillarR = 0.72,
+	bannerRadius = 12.0, bannerAngles = { -32, 0, 32 }, bannerW = 1.3, bannerTop = 5.4, bannerH = 5.26,
+	bannerHangR = 11.25, bannerHangAngles = { -16, 16 }, bannerHangTop = 4.7, bannerHangH = 3.8, bannerHangW = 1.9,
+	gateX = 13.8, gateZ = 5.6, gateTop = 6.0, gateCapTop = 6.36, gateOrbY = 6.98, gateOrbR = 0.72,
+	archTop = 7.25, archH = 1.05, archCrestTop = 7.62, gateGemY = 8.15,
 }
 BattlefieldMap.TURRET = {
 	innerX = 22, outerX = 38, laneZ = { -30.6, 0, 30.6 },
-	baseR = 1.65, baseTop = 0.62, shaftR = 0.95, shaftTop = 2.86, collarR = 1.14, collarTop = 3.1,
-	crownTop = 3.46, orbY = 3.56,
+	baseR = 2.55, baseTop = 0.62, plinthR = 2.05, plinthTop = 1.30,
+	shaftR = 1.0, shaftTop = 7.30,
+	finR = 1.04, finTop = 3.20, finAngles = { 45, 135, 225, 315 }, finW = 0.42, finD = 0.50,
+	collarR = 1.46, collarTop = 7.62, crownTop = 8.04, crownSize = 3.10,
+	orbY = 9.30, orbR = 1.35, crystalR = 1.02, haloY = 9.30, haloR = 2.15, haloH = 0.14,
 }
 -- Quadrant-local cliff clusters: centre (u,v), ring radius, rock angles, base height (north; south * 0.62).
 BattlefieldMap.CLIFF = {
@@ -149,12 +171,31 @@ BattlefieldMap.CAMP = { u = 25.0, v = 17.0, r = 3.4, top = 0.14 }
 BattlefieldMap.BUSH_SPOTS = { { 18.4, 7.4 }, { 31.0, 7.4 }, { 15.0, 24.4 }, { 33.0, 24.2 }, { 10.2, 16.4 } }
 BattlefieldMap.TREE_SPOTS = { { 35.0, 11.0 }, { 21.5, 8.8 } }
 BattlefieldMap.FLOWER_SPOTS = { { 16.0, 22.8 }, { 29.6, 13.2 }, { 42.5, 12.6 } }
-BattlefieldMap.JUNGLE = { uMin = 8.2, uMax = 48.6, vMin = 6.0, vMax = 26.9, northTree = 1.0, southTree = 0.62 }
+BattlefieldMap.JUNGLE = { uMin = 8.2, uMax = 48.6, vMin = 6.0, vMax = 26.9, northTree = 1.35, southTree = 0.85 }
 BattlefieldMap.WALL = {
 	straight = { half = 46, n = 12, z = 36.0, thick = 2.4, northTop = 3.1, northH = 3.0, southTop = 2.4, southH = 2.3 },
 	arcR = 19.2, arcThick = 2.2, arcAngles = { -90, -70, -50, -30, -10, 10 }, arcTop = 3.0, southArcTop = 2.35,
 	bastionR = 20.8, bastionTop = 3.6, bastionCapTop = 4.0, bastionOrbY = 4.28,
 	pineX = { -60, -38, -24, -10, 10, 24, 38, 60 }, pineZ = -37.5,
+	backPineTall = 2.0, northCornerPineTall = { 1.6, 1.7, 1.75, 1.6 },
+}
+-- v6 soaring north canyon rim (one side; mirrored x -> -x). Rows: { cx, cy, cz, rx, ry, rz, hex, name, castShadow }.
+-- Gaps at |x| < 10 (waterfall x = 0) and |x| 38.5..49 (waterfall x = 46) keep the SolarisRim cascades visible.
+BattlefieldMap.RIM = {
+	massifs = {
+		{ 24.0, 7.0, -39.05, 9.6, 9.0, 2.35, BattlefieldMap.ROCK, "RimPeak", true },
+		{ 24.0, 13.6, -39.0, 3.4, 2.6, 2.1, BattlefieldMap.STONE_LIGHT, "RimCap", false },
+		{ 15.0, 4.3, -38.9, 5.4, 5.6, 2.25, BattlefieldMap.ROCK_DARK, "RimShoulder", false },
+		{ 33.2, 4.8, -38.9, 5.2, 5.4, 2.25, BattlefieldMap.ROCK_MOSS, "RimShoulder", false },
+		{ 19.0, 2.8, -38.4, 4.6, 3.4, 2.1, BattlefieldMap.ROCK, "RimFoothill", false },
+		{ 29.5, 3.1, -38.4, 4.4, 3.6, 2.1, BattlefieldMap.ROCK_MOSS, "RimFoothill", false },
+		{ 62.5, 7.5, -39.05, 10.4, 10.0, 2.35, BattlefieldMap.ROCK, "RimPeak", true },
+		{ 62.5, 14.6, -39.0, 3.8, 2.9, 2.1, BattlefieldMap.STONE_LIGHT, "RimCap", false },
+		{ 54.2, 4.6, -38.9, 5.0, 5.2, 2.25, BattlefieldMap.ROCK_DARK, "RimShoulder", false },
+		{ 69.6, 5.4, -38.9, 4.2, 5.8, 2.25, BattlefieldMap.ROCK_MOSS, "RimShoulder", false },
+		{ 58.0, 3.0, -38.4, 4.5, 3.5, 2.1, BattlefieldMap.ROCK, "RimFoothill", false },
+		{ 67.5, 3.2, -38.4, 4.0, 3.8, 2.1, BattlefieldMap.ROCK_DARK, "RimFoothill", false },
+	},
 }
 BattlefieldMap.TERRAIN = { pedestals = { [48] = true, [49] = true, [52] = true }, slabX = 76, slabZ = 44 }
 BattlefieldMap.PEDESTAL = {
@@ -164,12 +205,12 @@ BattlefieldMap.PEDESTAL = {
 }
 
 -- Sightline + height limits (asserted by the tests).
-BattlefieldMap.MAX_TOP = 8.0 -- tallest battlefield part (backdrop pine top ~7.6)
+BattlefieldMap.MAX_TOP = 18.0 -- tallest battlefield part (north canyon rim peak / backdrop pine top ~17.5)
 BattlefieldMap.SOUTH_Z = 10 -- +Z foreground half: anything whose AABB starts beyond z = 10 ...
-BattlefieldMap.MAX_TOP_SOUTH = 4.6 -- ... must stay at or below this
+BattlefieldMap.MAX_TOP_SOUTH = 12.0 -- ... must stay at or below this (south-lane turret beacons top at 10.65)
 BattlefieldMap.EDGE_Z = 33 -- outer south wall zone ...
 BattlefieldMap.MAX_TOP_EDGE = 3.2 -- ... must stay at or below this
-BattlefieldMap.MAX_SHADOW_CASTERS = 128
+BattlefieldMap.MAX_SHADOW_CASTERS = 140
 
 -- Lane centreline segments {x1, z1, x2, z2, kind} — shared by build() and the tests (clearance audit).
 function BattlefieldMap.laneSegments()
@@ -212,20 +253,22 @@ BattlefieldMap.COUNTS = {
 	Bush = 20, BushLeaf = 40, BushTip = 20,
 	CampDisc = 4, CampStone = 8,
 	CitadelDais = 2, CitadelFloor = 2, CitadelRing = 32,
-	CitadelTower = 8, TowerCrown = 8, TowerGem = 8,
+	CitadelTower = 8, TowerCrown = 8, TowerGem = 8, TowerTier = 8, TowerSpire = 8,
+	ShrinePillar = 8, ShrineCap = 8, ShrineCrystal = 8,
 	CliffMoss = 24, CliffRock = 60,
 	FlowerLeaf = 12, FlowerPetal = 12,
-	GatePier = 4, GatePierCap = 4, GatePierOrb = 4,
+	GatePier = 4, GatePierCap = 4, GatePierOrb = 4, GateArch = 2, GateArchCrest = 2, GateGem = 2,
 	Grass = 16,
 	IslandCollar = 16, IslandRock = 32, IslandRockTip = 16, IslandSoil = 16,
 	LaneBridge = 6, BridgePost = 8, BridgeRail = 4,
 	LaneCobble = 58, LaneShoulder = 32,
 	LaneInlay = 2, PineCanopy = 66, PineTrunk = 22,
-	PitCrystal = 2, PitFloor = 2, PitPool = 2, PitRim = 64, PitRune = 16, PitTorch = 4, PitTorchFlame = 4,
+	PitArch = 2, PitArchRune = 4, PitCrack = 12, PitCrystal = 2, PitFloor = 2, PitMonolith = 6, PitPillar = 8, PitPillarCap = 4, PitPool = 2, PitRim = 64, PitRune = 16, PitTorch = 4, PitTorchFlame = 4,
+	RimCap = 4, RimFoothill = 8, RimPeak = 4, RimShoulder = 8,
 	RiverBed = 2, RiverRipple = 10, RiverWater = 2,
 	SkyKeel = 15,
 	TreeCanopy = 24, TreeTrunk = 8,
-	TurretBase = 12, TurretCollar = 12, TurretCrown = 12, TurretCrystal = 12, TurretOrb = 12, TurretShaft = 12,
+	TurretBase = 12, TurretCollar = 12, TurretCrown = 12, TurretCrystal = 12, TurretFin = 48, TurretHalo = 12, TurretOrb = 12, TurretPlinth = 12, TurretShaft = 12,
 	WallBlock = 44, WallCap = 44,
 }
 BattlefieldMap.TOTAL = 0
@@ -390,8 +433,8 @@ return function(R)
 		for _, deg in ipairs(AL.brazierAngles) do
 			local a = math.rad(deg)
 			local bx, bz = AL.brazierR * math.cos(a), AL.brazierR * math.sin(a)
-			block("Altar", "AltarBrazier", P.GOLD_DEEP, bx, AL.outerTop + 0.92, bz, 0.62, 0.92, 0.62, 0, METAL, false, nil, 0.15)
-			ball("Altar", "AltarFlame", P.GOLD_BRIGHT, bx, AL.outerTop + 1.16, bz, 0.70, 0.70, 0.70, nil, true)
+			block("Altar", "AltarBrazier", P.GOLD_DEEP, bx, AL.outerTop + AL.brazierTop, bz, 0.62, AL.brazierTop, 0.62, 0, METAL, false, nil, 0.15)
+			ball("Altar", "AltarFlame", P.GOLD_BRIGHT, bx, AL.outerTop + AL.brazierFlameY, bz, AL.brazierFlameR * 2, AL.brazierFlameR * 2 + 0.12, AL.brazierFlameR * 2, nil, true)
 		end
 
 		--============================================================ 4) BossPits — LUMION (north) & TERRAGON (south)
@@ -412,9 +455,54 @@ return function(R)
 				block("BossPits", "PitTorch", P.STONE_DARK, pit.x, pit.rimTop + 0.9, tz, 0.42, 0.9, 0.42, 0, MARBLE)
 				ball("BossPits", "PitTorchFlame", pit.hex, pit.x, pit.rimTop + 1.05, tz, 0.46, 0.46, 0.46, nil, true)
 			end
+			-- v6: four carved rune pillars around the pit + an overhead rune arch along X (point symmetric)
+			for _, deg in ipairs({ 0, 90, 180, 270 }) do
+				local a = math.rad(deg)
+				local px, pz = pit.x + PT.archR * math.cos(a), pit.z + PT.archR * math.sin(a)
+				block("BossPits", "PitPillar", P.STONE_MID, px, pit.pillarTop, pz, PT.archPillarR * 2, pit.pillarTop - 0.10, PT.archPillarR * 2, 0, MARBLE)
+				if deg == 90 or deg == 270 then
+					block("BossPits", "PitPillarCap", P.GOLD, px, pit.pillarTop + PT.pillarCapTop, pz, 1.32, 0.30, 1.32, 0, METAL, false, nil, 0.15)
+				end
+			end
+			block("BossPits", "PitArch", P.STONE_LIGHT, pit.x, pit.pillarTop + PT.archH, pit.z, PT.archR * 2 + 1.3, PT.archH, PT.archW, 0, MARBLE, false, nil, nil, true)
+			-- rune plate on both faces of the arch (point symmetry: +dz and -dz)
+			block("BossPits", "PitArchRune", pit.hex, pit.x, pit.pillarTop + PT.archH * 0.5 + PT.archRuneH * 0.5, pit.z + PT.archW * 0.5 + 0.06, PT.archRuneW, PT.archRuneH, 0.10, 0, nil, true)
+			block("BossPits", "PitArchRune", pit.hex, pit.x, pit.pillarTop + PT.archH * 0.5 + PT.archRuneH * 0.5, pit.z - PT.archW * 0.5 - 0.06, PT.archRuneW, PT.archRuneH, 0.10, 0, nil, true)
+			-- 3 monoliths/spires + 3 magma cracks on each face: the offset pattern is centrally symmetric,
+			-- so north and south pits stay 180-degree point symmetric (the test's BossPits rule).
+			local crackDz = { 0.80, 1.08, -1.00 }
+			if pit.pillarTop > 4 then
+				-- north LUMION pit: glowing cyan crystal monoliths (top 6.5)
+				ball("BossPits", "PitMonolith", pit.hex, pit.x, 4.10, pit.z, 1.56, 4.80, 1.56, nil, true)
+				ball("BossPits", "PitMonolith", pit.hex, pit.x - 1.72, 2.55, pit.z + 0.52, 0.88, 3.10, 0.88, nil, true)
+				ball("BossPits", "PitMonolith", pit.hex, pit.x + 1.72, 2.75, pit.z - 0.52, 0.88, 3.40, 0.88, nil, true)
+				for _, dz in ipairs(crackDz) do
+					local dx = dz == 1.08 and -1.72 or (dz == -1.00 and 1.72 or 0)
+					local w = dx == 0 and 0.16 or 0.13
+					local h = dx == 0 and 1.5 or 1.0
+					for _, m in ipairs({ 1, -1 }) do
+						block("BossPits", "PitCrack", pit.hex, pit.x + dx * m, 4.0 - (dx == 0 and 0 or 0.9) + h, pit.z + dz * m, w, h, 0.14, 0, nil, true)
+					end
+				end
+			else
+				-- south TERRAGON pit: jagged volcanic basalt spires with glowing magma cracks (top 4.65)
+				ball("BossPits", "PitMonolith", P.BASALT, pit.x, 2.50, pit.z, 1.90, 4.30, 1.90, SLATE)
+				ball("BossPits", "PitMonolith", P.BASALT_LIGHT, pit.x - 1.72, 1.85, pit.z + 0.52, 1.10, 2.90, 1.10, SLATE)
+				ball("BossPits", "PitMonolith", P.BASALT, pit.x + 1.72, 1.95, pit.z - 0.52, 1.10, 3.10, 1.10, SLATE)
+				for _, dz in ipairs(crackDz) do
+					local dx = dz == 1.08 and -1.72 or (dz == -1.00 and 1.72 or 0)
+					local w = dx == 0 and 0.16 or 0.13
+					local h = dx == 0 and 1.5 or 1.0
+					for _, m in ipairs({ 1, -1 }) do
+						block("BossPits", "PitCrack", pit.hex, pit.x + dx * m, 4.10 - (dx == 0 and 0 or 1.0) + h * 0.5, pit.z + dz * m, w, h, 0.14, 0, nil, true)
+					end
+				end
+			end
 		end
 
 		--============================================================ 5) Citadels — twin fortresses at x = +-61
+		-- v6 monumental citadels: multi-tier marble corner spires to 16.8 studs, 4 shrine pillars flanking
+		-- the nexus crystal, 5.4-stud banner walls with 4.7-stud team banners, soaring gate piers + arch.
 		local CT = P.CITADEL
 		for _, sx in ipairs({ -1, 1 }) do
 			local cx = sx * CT.coreX
@@ -427,31 +515,48 @@ return function(R)
 			for _, deg in ipairs(CT.towerAngles) do
 				local a = math.rad(deg)
 				local tx, tz = cx + CT.towerR * math.cos(a), CT.towerR * math.sin(a)
-				disc("Citadels", "CitadelTower", P.STONE_LIGHT, tx, CT.towerTop, tz, 1.3, CT.towerTop - CT.floorTop, MARBLE, false, nil, nil, true)
-				block("Citadels", "TowerCrown", P.GOLD, tx, CT.crownTop, tz, 2.9, 0.35, 2.9, 0, METAL, false, nil, 0.15)
-				ball("Citadels", "TowerGem", teamHex, tx, CT.gemY, tz, 0.96, 0.96, 0.96, nil, true)
+				disc("Citadels", "CitadelTower", P.STONE_LIGHT, tx, CT.towerTop, tz, CT.shaftR, CT.towerTop - CT.floorTop, MARBLE, false, nil, nil, true)
+				disc("Citadels", "TowerTier", P.STONE, tx, CT.tierTop, tz, CT.tierR, CT.tierTop - CT.towerTop, MARBLE)
+				block("Citadels", "TowerCrown", P.GOLD, tx, CT.crownTop, tz, CT.crownSize, 0.38, CT.crownSize, 0, METAL, false, nil, 0.15)
+				ball("Citadels", "TowerGem", teamHex, tx, CT.gemY, tz, CT.gemR * 2, CT.gemR * 2, CT.gemR * 2, nil, true)
+				ball("Citadels", "TowerSpire", P.GOLD_BRIGHT, tx, CT.spireY, tz, CT.spireR * 2, CT.spireRy * 2, CT.spireR * 2, METAL, false, nil, 0.20)
+			end
+			-- 4 shrine pillars flanking the nexus crystal (angles 60/120/240/300 keep the gate side open)
+			for _, deg in ipairs(CT.shrineAngles) do
+				local a = math.rad(deg)
+				local px, pz = cx + CT.shrineR * math.cos(a), CT.shrineR * math.sin(a)
+				disc("Citadels", "ShrinePillar", P.STONE_LIGHT, px, CT.shrineTop, pz, CT.shrinePillarR, CT.shrineTop - CT.floorTop, MARBLE)
+				block("Citadels", "ShrineCap", P.GOLD, px, CT.shrineCapTop, pz, 1.6, 0.34, 1.6, 0, METAL, false, nil, 0.15)
+				ball("Citadels", "ShrineCrystal", teamHex, px, CT.shrineOrbY, pz, CT.shrineOrbR * 2, CT.shrineOrbR * 2, CT.shrineOrbR * 2, nil, true)
 			end
 			for _, deg in ipairs(CT.bannerAngles) do
 				local a = math.rad(sx < 0 and (180 - deg) or deg)
 				local bx, bz = cx + CT.bannerRadius * math.cos(a), CT.bannerRadius * math.sin(a)
-				local cf = c(bx, CT.bannerTop - 1.25, bz) * C.Angles(0, a + math.pi / 2, 0)
-				piece("Citadels", "BannerWall", P.STONE, v(6.7, 2.5, CT.bannerW), cf, nil, MARBLE)
-				piece("Citadels", "BannerCap", P.GOLD, v(6.9, 0.3, CT.bannerW + 0.4), c(bx, CT.bannerTop + 0.15, bz) * C.Angles(0, a + math.pi / 2, 0), nil, METAL, false, nil, 0.14)
+				local cf = c(bx, CT.bannerTop - CT.bannerH / 2, bz) * C.Angles(0, a + math.pi / 2, 0)
+				piece("Citadels", "BannerWall", P.STONE, v(6.9, CT.bannerH, CT.bannerW), cf, nil, MARBLE)
+				piece("Citadels", "BannerCap", P.GOLD, v(7.1, 0.3, CT.bannerW + 0.4), c(bx, CT.bannerTop + 0.15, bz) * C.Angles(0, a + math.pi / 2, 0), nil, METAL, false, nil, 0.14)
 			end
 			for i, deg in ipairs(CT.bannerHangAngles) do
 				local a = math.rad(sx < 0 and (180 - deg) or deg)
 				local bx, bz = cx + CT.bannerHangR * math.cos(a), CT.bannerHangR * math.sin(a)
-				piece("Citadels", "Banner", i == 1 and bannerA or P.GOLD, v(1.7, 1.5, 0.16), c(bx, CT.bannerHangTop - 0.75, bz) * C.Angles(0, a + math.pi / 2, 0))
+				piece("Citadels", "Banner", i == 1 and bannerA or P.GOLD, v(CT.bannerHangW, CT.bannerHangH, 0.16), c(bx, CT.bannerHangTop - CT.bannerHangH / 2, bz) * C.Angles(0, a + math.pi / 2, 0))
 			end
 			for _, dz in ipairs({ -CT.gateZ, CT.gateZ }) do
 				local gx = cx - sx * CT.gateX
-				block("Citadels", "GatePier", P.STONE_LIGHT, gx, 2.2, dz, 1.1, 2.2, 1.1, 0, MARBLE)
-				block("Citadels", "GatePierCap", P.GOLD, gx, 2.5, dz, 1.5, 0.3, 1.5, 0, METAL, false, nil, 0.15)
-				ball("Citadels", "GatePierOrb", teamHex, gx, 2.78, dz, 0.6, 0.6, 0.6, nil, true)
+				block("Citadels", "GatePier", P.STONE_LIGHT, gx, CT.gateTop, dz, 1.3, CT.gateTop - CT.floorTop, 1.3, 0, MARBLE)
+				block("Citadels", "GatePierCap", P.GOLD, gx, CT.gateCapTop, dz, 1.85, 0.36, 1.85, 0, METAL, false, nil, 0.15)
+				ball("Citadels", "GatePierOrb", teamHex, gx, CT.gateOrbY, dz, CT.gateOrbR * 2, CT.gateOrbR * 2, CT.gateOrbR * 2, nil, true)
 			end
+			-- soaring castle gate arch over the Mid lane exit (visual only: never collides)
+			local gx = cx - sx * CT.gateX
+			block("Citadels", "GateArch", P.STONE, gx, CT.archTop, 0, 1.4, CT.archH, CT.gateZ * 2 + 1.85, 0, MARBLE, false, nil, nil, true)
+			block("Citadels", "GateArchCrest", P.GOLD, gx, CT.archCrestTop, 0, 1.9, 0.40, 5.2, 0, METAL, false, nil, 0.15)
+			ball("Citadels", "GateGem", teamHex, gx, CT.gateGemY, 0, 1.24, 1.24, 1.24, nil, true)
 		end
 
-		--============================================================ 6) Turrets — 12 lane defense landmarks
+		--============================================================ 6) Turrets — 12 towering lane defense landmarks
+		-- v6: tiered plinth -> fluted column (4 gold-stone fins) -> gold collar + diamond crown ->
+		-- floating team crystal beacon (r 1.35, top 10.65) + equatorial energy halo disc.
 		local TU = P.TURRET
 		for _, sx in ipairs({ -1, 1 }) do
 			local teamHex = sx < 0 and P.BLUE or P.AMBER
@@ -459,13 +564,19 @@ return function(R)
 				for _, lx in ipairs({ TU.innerX, TU.outerX }) do
 					local tx = sx * lx
 					disc("Turrets", "TurretBase", P.STONE_MID, tx, TU.baseTop, lz, TU.baseR, TU.baseTop - 0.17, MARBLE)
-					disc("Turrets", "TurretShaft", P.STONE_LIGHT, tx, TU.shaftTop, lz, TU.shaftR, TU.shaftTop - TU.baseTop, MARBLE, false, nil, nil, true)
-					disc("Turrets", "TurretCollar", P.GOLD, tx, TU.collarTop, lz, TU.collarR, 0.24, METAL, false, nil, 0.15)
-					block("Turrets", "TurretCrown", P.GOLD_DEEP, tx, TU.crownTop, lz, 2.3, 0.34, 2.3, 0, METAL, false, nil, 0.15)
-					ball("Turrets", "TurretOrb", teamHex, tx, TU.orbY, lz, 1.0, 1.0, 1.0, nil, true)
-					-- v5 readability: a white-hot Neon crystal core inside the team orb lifts the turret
-					-- beacon contrast against the bright cream court (top 4.11 <= 4.6 sightline).
-					ball("Turrets", "TurretCrystal", "FFF6E8", tx, TU.orbY, lz, 0.94, 0.94, 0.94, nil, true)
+					disc("Turrets", "TurretPlinth", P.STONE, tx, TU.plinthTop, lz, TU.plinthR, TU.plinthTop - TU.baseTop, MARBLE)
+					disc("Turrets", "TurretShaft", P.STONE_LIGHT, tx, TU.shaftTop, lz, TU.shaftR, TU.shaftTop - TU.plinthTop, MARBLE, false, nil, nil, true)
+					for _, deg in ipairs(TU.finAngles) do
+						local a = math.rad(deg)
+						block("Turrets", "TurretFin", P.STONE, tx + TU.finR * math.cos(a), TU.finTop, lz + TU.finR * math.sin(a), TU.finD, TU.finTop - TU.plinthTop, TU.finW, -a, MARBLE)
+					end
+					disc("Turrets", "TurretCollar", P.GOLD, tx, TU.collarTop, lz, TU.collarR, 0.32, METAL, false, nil, 0.15)
+					block("Turrets", "TurretCrown", P.GOLD_DEEP, tx, TU.crownTop, lz, TU.crownSize, 0.42, TU.crownSize, math.pi / 4, METAL, false, nil, 0.15)
+					ball("Turrets", "TurretOrb", teamHex, tx, TU.orbY, lz, TU.orbR * 2, TU.orbR * 2, TU.orbR * 2, nil, true)
+					-- white-hot Neon crystal core inside the team beacon lifts the turret contrast in daylight
+					ball("Turrets", "TurretCrystal", "FFF6E8", tx, TU.orbY, lz, TU.crystalR * 2, TU.crystalR * 2, TU.crystalR * 2, nil, true)
+					-- equatorial energy halo disc slicing the beacon (team-coloured, translucent)
+					disc("Turrets", "TurretHalo", teamHex, tx, TU.haloY, lz, TU.haloR, TU.haloH, nil, true, 0.42)
 				end
 			end
 		end
@@ -590,15 +701,25 @@ return function(R)
 				ball("Walls", "BastionOrb", teamHex, bx, bCap + 0.28, bz, 1.1, 1.1, 1.1, nil, true)
 			end
 		end
-		-- backdrop pines behind the north wall (kept clear of the SolarisRim waterfall clusters at x=-46/0/46)
-		local function pine(px, pz, s)
-			disc("Walls", "PineTrunk", P.TRUNK, px, 2.15 * s, pz, 0.46 * s, 2.3 * s, nil, false, nil, nil, true)
-			ball("Walls", "PineCanopy", P.PINE, px, 3.05 * s, pz, 3.3 * s, 3.0 * s, 3.3 * s, nil, false, nil, nil, true)
-			ball("Walls", "PineCanopy", P.PINE_DEEP, px, 4.45 * s, pz, 2.5 * s, 2.4 * s, 2.5 * s)
-			ball("Walls", "PineCanopy", P.PINE_LIGHT, px, 5.65 * s, pz, 1.7 * s, 1.9 * s, 1.7 * s)
+		-- v6 towering pines: `tall` stretches trunk + canopy tiers vertically while keeping the footprint,
+		-- so the north forest reaches 12-17.5 studs without leaving the |z| <= 41.5 slab.
+		local function pine(px, pz, s, tall)
+			tall = tall or 1
+			disc("Walls", "PineTrunk", P.TRUNK, px, 2.15 * s * tall, pz, 0.46 * s, 2.3 * s * tall, nil, false, nil, nil, true)
+			ball("Walls", "PineCanopy", P.PINE, px, 3.05 * s * tall, pz, 3.3 * s, 3.0 * s * tall, 3.3 * s, nil, false, nil, nil, true)
+			ball("Walls", "PineCanopy", P.PINE_DEEP, px, 4.45 * s * tall, pz, 2.5 * s, 2.4 * s * tall, 2.5 * s)
+			ball("Walls", "PineCanopy", P.PINE_LIGHT, px, 5.65 * s * tall, pz, 1.7 * s, 1.9 * s * tall, 1.7 * s)
 		end
 		for _, px in ipairs(WL.pineX) do
-			pine(px, WL.pineZ, 1.0 + 0.08 * (math.abs(px) % 3))
+			pine(px, WL.pineZ, 1.0 + 0.08 * (math.abs(px) % 3), WL.backPineTall)
+		end
+		-- v6 soaring north canyon rim: stepped cliff mountains 6-17.5 studs behind the north wall
+		-- (mirrored x -> -x; gaps at x = -46 / 0 / +46 keep the SolarisRim waterfall clusters visible)
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, m in ipairs(P.RIM.massifs) do
+				-- RIM rows store half-extents; Roblox Ball part Size is the full diameter (x2)
+				ball("Walls", m[8], m[7], sx * m[1], m[2], m[3], m[4] * 2, m[5] * 2, m[6] * 2, SLATE, false, nil, nil, m[9])
+			end
 		end
 		-- canyon corner fill outside the curved wall arcs (v5: terraced cliffs, pine clusters and
 		-- shrubs wrap all four slab corners; the south corners stay low for the +Z quarter-view sightline)
@@ -639,10 +760,10 @@ return function(R)
 				end
 				-- pine clusters: tall behind the north corners, small in the low south corners
 				if north then
-					pine(sx * 62.0, -30.6, 1.05)
-					pine(sx * 60.2, -35.6, 0.98)
-					pine(sx * 65.8, -36.6, 1.03)
-					pine(sx * 70.6, -33.4, 0.90)
+					pine(sx * 62.0, -30.6, 1.05, WL.northCornerPineTall[1])
+					pine(sx * 60.2, -35.6, 0.98, WL.northCornerPineTall[2])
+					pine(sx * 65.8, -36.6, 1.03, WL.northCornerPineTall[3])
+					pine(sx * 70.6, -33.4, 0.90, WL.northCornerPineTall[4])
 				else
 					pine(sx * 60.2, 33.5, 0.48)
 					pine(sx * 64.8, 32.6, 0.54)

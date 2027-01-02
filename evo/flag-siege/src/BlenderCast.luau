@@ -11,8 +11,9 @@
 -- hp 950) -> Mesh41 LUMION.
 --
 -- Both hero meshes are normalised to 10 studs tall at model scale 1. FlagSiege then applies
--- S.roles[role].scale (BASTION 1.10, LUMI 0.90) times 0.95 / 1.12 (ult) exactly as it did for the
--- basic A.actor model, so idle heights are RUBIT 8.75 / BASTION 10.45 / LUMI 8.55 studs.
+-- S.roles[role].scale (v6 true-MOBA: BASTION 0.39, LUMI 0.33 ; v5 was 1.10 / 0.90) times 0.95 / 1.12
+-- (ult), so v6 idle heights are RUBIT 2.96 / BASTION 3.71 / LUMI 3.14 studs — dwarfed by the
+-- 10.65-stud turrets and 16.75-stud citadel spires.
 -- Installed hero MeshParts cast a shadow (CastShadow = true) so the big hulls sit on the court;
 -- distant terrain MeshParts stay CastShadow = false for the mobile GPU.
 local BlenderCast = {}

@@ -5,13 +5,15 @@ S.rules = {
 	overtime = 60, respawn = 7, coreHP = 2100, coreX = 61,
 	flagR = 8.4, xMax = 69, zMax = 37, tick = 1/30,
 }
--- Visual scale is tuned so the three heroes read as one team: RUBIT's rigged mesh is 6.35 studs tall at
--- model scale 1 (so it gets 1.45), BASTION/LUMI are normalised to 10 studs (1.10 / 0.90).
--- Idle height = mesh height * scale * 0.95 -> RUBIT 8.75, BASTION 10.45, LUMI 8.55 studs.
+-- v6 true-MOBA visual scale ("캐릭터 작게"): the 8.0-wide lanes, ~10.7-stud lane turrets, ~16.8-stud
+-- citadel spires and the 17.5-stud north rim must dwarf the heroes. RUBIT's rigged mesh is 6.35 studs
+-- tall at model scale 1 (so it gets 0.49), BASTION/LUMI are normalised to 10 studs (0.39 / 0.33).
+-- Idle height = mesh height * scale * 0.95 -> RUBIT 2.96, BASTION 3.71, LUMI 3.14 studs.
+-- scale is visual only: hp/speed/reach/cooldowns and every server rule below are unchanged.
 S.roles = {
-	RUBIT = {hp=1000, speed=20, attack=80, cooldown=.55, reach=11.5, scale=1.45},
-	BASTION = {hp=1300, speed=16.5, attack=68, cooldown=.62, reach=10.5, scale=1.10},
-	LUMI = {hp=950, speed=18, attack=76, cooldown=.57, reach=14, scale=.90},
+	RUBIT = {hp=1000, speed=20, attack=80, cooldown=.55, reach=11.5, scale=0.49},
+	BASTION = {hp=1300, speed=16.5, attack=68, cooldown=.62, reach=10.5, scale=0.39},
+	LUMI = {hp=950, speed=18, attack=76, cooldown=.57, reach=14, scale=0.33},
 }
 local roleOrder = {"RUBIT","BASTION","LUMI"}
 local validCast = {Q=true,E=true,R=true,F=true}

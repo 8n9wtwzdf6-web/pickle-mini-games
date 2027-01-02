@@ -104,7 +104,7 @@ do
 	check(folder ~= nil and folder:IsA("Folder"), "map: Workspace.BattlefieldMap folder exists (separate from SiegeStage)")
 	local gardenGone = not pcall(fs.readFile, "src/GardenArena.luau")
 	check(ws:FindFirstChild("GardenArena") == nil and gardenGone, "map: the v3 GardenArena oval stadium folder and source file are removed (replaced by BattlefieldMap)")
-	check(#parts == Field.TOTAL and Field.TOTAL == 1071, ("map: exactly %d BattlefieldMap parts (v4 3-lane rift + v5 corner/turret/bush polish)"):format(Field.TOTAL))
+	check(#parts == Field.TOTAL and Field.TOTAL == 1249, ("map: exactly %d BattlefieldMap parts (v6 towering turrets/citadels/north rim + v5 corner/bush polish)"):format(Field.TOTAL))
 	local badName, namedTotal = 0, 0
 	for name, want in pairs(Field.COUNTS) do
 		namedTotal += want
@@ -121,7 +121,7 @@ do
 		if p.CastShadow == true then casters += 1 end
 	end
 	check(badFlags == 0 and badSmooth == 0, "map: every part Anchored=true, CanCollide/CanTouch/CanQuery=false, Smooth-surfaced (no collision/raycast changes)")
-	check(casters == 122 and casters <= Field.MAX_SHADOW_CASTERS, ("map: %d shadow casters (cliffs, trees, towers, turret shafts, pines, bastions) <= %d mobile GPU budget"):format(casters, Field.MAX_SHADOW_CASTERS))
+	check(casters == 130 and casters <= Field.MAX_SHADOW_CASTERS, ("map: %d shadow casters (cliffs, trees, towers, turret shafts, pines, bastions, rim peaks) <= %d mobile GPU budget"):format(casters, Field.MAX_SHADOW_CASTERS))
 	local gOk = true
 	for _, g in ipairs(Field.GROUPS) do
 		if groups[g] ~= 1 then gOk = false end
@@ -347,6 +347,19 @@ do
 		if math.sqrt(pit.x * pit.x + pit.z * pit.z) - (pit.r + Field.PIT.rimW / 2) < Field.ALTAR.outerR + Field.ALTAR.outerW / 2 then altarClear = false end
 	end
 	check(pitClear and altarClear, "pits: both pits sit on the river bank between the Flag Altar and the Top/Bot lanes without touching either (lane edge 3.6, altar outer edge 17.55)")
+	do
+		-- v6 epic boss pits: 4 rune pillars + overhead rune arch per pit; cyan LUMION monoliths north,
+		-- basalt TERRAGON spires with magma cracks south (all point symmetric, south kept lower)
+		local pillar, cap, arch, rune, mono, crack = named("PitPillar"), named("PitPillarCap"), named("PitArch"), named("PitArchRune"), named("PitMonolith"), named("PitCrack")
+		local nTop, sTop, archN, archS, runeOk = 0, 0, 0, 0, true
+		for _, p in ipairs(mono) do local _, _, _, y1, _, z1 = aabb(p); if z1 < 0 then nTop = math.max(nTop, y1) else sTop = math.max(sTop, y1) end end
+		for _, p in ipairs(arch) do local _, _, _, y1, _, z1 = aabb(p); if z1 < 0 then archN = math.max(archN, y1) else archS = math.max(archS, y1) end end
+		for _, p in ipairs(rune) do if p.Material ~= R.Enum.Material.Neon then runeOk = false end end
+		check(#pillar == 8 and #cap == 4 and #arch == 2 and #rune == 4 and #mono == 6 and #crack == 12 and runeOk,
+			"pits v6: 4 carved rune pillars + gold caps + overarching rune arch per pit (8 pillars, 4 caps, 2 arches, 4 Neon runes) and 3 crystal monoliths/spires + 6 magma cracks per pit")
+		check(nTop >= 6.4 and nTop <= 6.6 and sTop >= 4.5 and sTop <= 4.8 and archN >= 5.0 and archS >= 3.4 and archS < archN and sTop <= Field.MAX_TOP_SOUTH,
+			("pits v6: LUMION north crystal monoliths top at %.2f with a %.2f rune arch; TERRAGON south basalt spires top at %.2f (arch %.2f) — lower for the +Z sightline"):format(nTop, archN, sTop, archS))
+	end
 end
 
 --============================================================ 6) central golden Flag Altar
@@ -380,9 +393,16 @@ do
 		local x, _, z = posOf(p)
 		if not near(dist2D(x, z, 0, 0), Field.ALTAR.brazierR, 0.05) or laneDist(x, z) < 4.0 then bzOk = false end
 		local _, _, _, y1 = aabb(p)
-		if y1 > 1.25 then bzOk = false end
+		if y1 > 2.4 then bzOk = false end
 	end
-	check(bzOk, "altar: 8 gold braziers + 8 glowing flames on the outer step (r16.85) clear of the Mid lane entrances (angles 30/60/120/150/210/240/300/330)")
+	check(bzOk, "altar: 8 gold braziers + 8 glowing flames on the outer step (r16.85) clear of the Mid lane entrances (angles 30/60/120/150/210/240/300/330) — v6 braziers rise to 2.29 studs with 3.55-stud flames")
+	do
+		-- v6: tall braziers (top 2.29) and flames (~3.55) tower over the ~3-stud heroes
+		local bTop, fTop = 0, 0
+		for _, p in ipairs(brazier) do local _, _, _, y1 = aabb(p); bTop = math.max(bTop, y1) end
+		for _, p in ipairs(flame) do local _, _, _, y1 = aabb(p); fTop = math.max(fTop, y1) end
+		check(bTop > 2.2 and bTop <= 2.4 and fTop > 3.3 and fTop <= 3.7, ("altar v6: gold braziers top at %.2f studs and their flames at %.2f (v5 was 1.11 / 2.05)"):format(bTop, fTop))
+	end
 end
 
 --============================================================ 7) twin fortress citadels at x = +-61
@@ -409,14 +429,27 @@ do
 		local side = x < 0 and -1 or 1
 		if not near(dist2D(x, z, side * Field.CITADEL.coreX, 0), Field.CITADEL.towerR, 0.06) or p.CastShadow ~= true then towerOk = false end
 		local _, _, _, y1 = aabb(p)
-		if y1 > 3.2 then towerOk = false end
+		if y1 > 8.3 or y1 < 8.0 then towerOk = false end
 	end
 	for _, p in ipairs(gem) do
 		local x, _, z = posOf(p)
 		if x < 0 and not nearRGB(p.Color, 0x4E, 0xE6, 0xFF) then gemOk = false end
 		if x > 0 and not nearRGB(p.Color, 0xFF, 0x9B, 0x63) then gemOk = false end
 	end
-	check(towerOk and gemOk, "citadels: 4 corner towers per citadel at r10.4 (angles 45/135/225/315) — shadow-casting Marble shafts, gold crowns, team-coloured Neon gems (<= 3.9 studs)")
+	check(towerOk and gemOk, "citadels: 4 corner towers per citadel at r10.4 (angles 45/135/225/315) — shadow-casting Marble shafts to 8.2 studs with gold crowns and team-coloured Neon gems")
+	do
+		-- v6 monumental citadel: multi-tier spires to 16.75, shrine pillars 9.42, gate arch 8.8, banners 5.4/4.7
+		local tier, spire, shrine, shrineCap, shrineCry = named("TowerTier"), named("TowerSpire"), named("ShrinePillar"), named("ShrineCap"), named("ShrineCrystal")
+		local gateArch, gateCrest, gateGem = named("GateArch"), named("GateArchCrest"), named("GateGem")
+		local maxSpire, maxShrine, maxArch, minBanner = 0, 0, 0, math.huge
+		for _, p in ipairs(spire) do local _, _, _, y1 = aabb(p); maxSpire = math.max(maxSpire, y1) end
+		for _, p in ipairs(shrineCry) do local _, _, _, y1 = aabb(p); maxShrine = math.max(maxShrine, y1) end
+		for _, p in ipairs(gateGem) do local _, _, _, y1 = aabb(p); maxArch = math.max(maxArch, y1) end
+		for _, p in ipairs(wall) do local _, _, _, y1 = aabb(p); minBanner = math.min(minBanner, y1) end
+		local v6Ok = #tier == 8 and #spire == 8 and #shrine == 8 and #shrineCap == 8 and #shrineCry == 8 and #gateArch == 2 and #gateCrest == 2 and #gateGem == 2
+			and maxSpire >= 16.5 and maxSpire <= 17.0 and maxShrine >= 9.3 and maxShrine <= 9.6 and maxArch >= 8.7 and maxArch <= 8.9 and minBanner >= 5.3 and minBanner <= 5.5
+		check(v6Ok, ("citadels v6: marble spires top out at %.2f studs (tier %d + gold spire %d), 8 shrine pillars to %.2f flank the nexus crystal, gate arch gem at %.2f, banner walls from %.2f (v5 spire top was 3.45)"):format(maxSpire, #tier, #spire, maxShrine, maxArch, minBanner))
+	end
 	local wallOk, bannerOk = #wall == 6 and #named("BannerCap") == 6, #banner == 4
 	for _, p in ipairs(wall) do
 		local x, _, _ = posOf(p)
@@ -452,6 +485,18 @@ do
 	end
 	check(blue == 6 and amber == 6 and posOk and laneCount.top == 4 and laneCount.mid == 4 and laneCount.bot == 4, "turrets: 6 Blue (x<0) + 6 Amber (x>0), two per lane per team at |x| = 22 and 38 on z = -30.6 / 0 / +30.6")
 	check(colorOk and castOk, "turrets: Blue orbs #4EE6FF, Amber orbs #FF9B63, shadow-casting shafts")
+	do
+		-- v6 towering MOBA towers: 10.65-stud beacon tops, plinth/fins/halo added
+		local plinth, fins, halo, crystal = named("TurretPlinth"), named("TurretFin"), named("TurretHalo"), named("TurretCrystal")
+		local topOrb, topCrystal, topHalo, topBase = 0, 0, 0, 0
+		for _, p in ipairs(orb) do local _, _, _, y1 = aabb(p); topOrb = math.max(topOrb, y1) end
+		for _, p in ipairs(crystal) do local _, _, _, y1 = aabb(p); topCrystal = math.max(topCrystal, y1) end
+		for _, p in ipairs(halo) do local _, _, _, y1 = aabb(p); topHalo = math.max(topHalo, y1) end
+		for _, p in ipairs(base) do local _, _, _, y1 = aabb(p); topBase = math.max(topBase, y1) end
+		check(#plinth == 12 and #fins == 48 and #halo == 12 and #shaft == 12 and topBase <= 0.7
+			and topOrb >= 10.5 and topOrb <= 10.8 and topCrystal >= 10.2 and topCrystal <= 10.4 and topHalo >= 9.2 and topHalo <= 9.4,
+			("turrets v6: 12 towers with tiered plinth (top %.2f) + 4 fluted fins + gold collar/crown + floating team beacon (top %.2f) + white-hot core (top %.2f) + halo ring (%.2f) — dwarf the ~3-stud heroes (v5 top was 4.06)"):format(topBase, topOrb, topCrystal, topHalo))
+	end
 end
 
 --============================================================ 9) 4 jungle quadrants — cliffs, ambush bushes, camps, trees, flowers
@@ -547,7 +592,24 @@ do
 			if y1 > maxTop then maxTop = y1 end
 		end
 	end
-	check(maxTop <= Field.MAX_TOP + 1e-3 and maxTop > 5.0, ("walls: tallest battlefield part %.2f <= %.1f studs (backdrop pines)"):format(maxTop, Field.MAX_TOP))
+	check(maxTop <= Field.MAX_TOP + 1e-3 and maxTop > 5.0, ("walls: tallest battlefield part %.2f <= %.1f studs (north canyon rim peak / backdrop pine)"):format(maxTop, Field.MAX_TOP))
+	do
+		-- v6 north canyon rim + towering pines
+		local peak, shoulder, foothill, cap = named("RimPeak"), named("RimShoulder"), named("RimFoothill"), named("RimCap")
+		local maxPeak, maxPine, inGap = 0, 0, 0
+		for _, p in ipairs(peak) do local _, _, _, y1 = aabb(p); maxPeak = math.max(maxPeak, y1) end
+		for _, p in ipairs(pineCanopy) do local _, _, _, y1 = aabb(p); maxPine = math.max(maxPine, y1) end
+		for _, name in ipairs({ "RimPeak", "RimShoulder", "RimFoothill", "RimCap" }) do
+			for _, p in ipairs(named(name)) do
+				local x0, x1 = aabb(p)
+				if x1 > -49 and x0 < -43 then inGap += 1 end
+				if x1 > -3 and x0 < 3 then inGap += 1 end
+				if x1 > 43 and x0 < 49 then inGap += 1 end
+			end
+		end
+		check(#peak == 4 and #cap == 4 and #shoulder == 8 and #foothill == 8 and maxPeak >= 17.0 and maxPeak <= 17.6 and maxPine >= 14.0 and maxPine <= 17.6 and inGap == 0,
+			("walls v6: north canyon rim — 4 RimPeak (top %.2f), 4 RimCap, 8 RimShoulder, 8 RimFoothill behind the north wall with the x=-46/0/46 waterfall gaps clear; tallest pine %.2f studs (v5 tallest part 7.66)"):format(maxPeak, maxPine))
+	end
 	check(#named("CanyonGrass") == 12 and #named("CanyonRock") == 20 and #named("CanyonCliff") == 12 and #named("CanyonTerrace") == 8 and #named("CanyonShrub") == 12, "walls: canyon corner fill outside the wall arcs — 12 grass patches + 20 rocks + 12 CanyonCliff stacks + 8 CanyonTerrace ledges + 12 CanyonShrub (v5: all four slab corners are dressed with cliffs, terraces and pines)")
 end
 

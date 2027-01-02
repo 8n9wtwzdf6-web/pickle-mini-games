@@ -318,7 +318,7 @@ do
 			end
 		end
 		check(h.root.Parent == mockWs and h.root.Name == "SkillVfx" and flagsOk and inStart == SV.POOL_SLOTS * SV.POOL_CELLS + SV.TELEGRAPH_CELLS + 36,
-			("skillvfx pool: Workspace.SkillVfx builds %d pooled Parts (8 slots x 18 burst cells + 18 telegraph + 36 turret), all anchored / non-colliding / no shadow"):format(inStart))
+			("skillvfx pool: Workspace.SkillVfx builds %d pooled Parts (8 slots x %d burst cells + 18 telegraph + 36 turret), all anchored / non-colliding / no shadow"):format(inStart, SV.POOL_CELLS))
 
 		local function row(over)
 			local a = { id = 1, team = -1, role = "RUBIT", bot = false, x = 0, z = 0, fx = 1, fz = 0, hp = 1000, max = 1000, respawn = 0, ult = false, safe = false, swing = 0 }
@@ -600,15 +600,15 @@ do
 		end
 		check(tipOk and tipTops <= 3.0, ("v5 polish: BushTip highlights are bright Neon green (#7ED957) on top of the dark ambush bushes, max top %.2f <= 3.0 in the south"):format(tipTops))
 
-		-- turret crystal cores: white-hot, inside the team orb at y 3.56 and below the 4.6 bot-lane sightline
+		-- turret crystal cores: white-hot, inside the v6 team beacon at y 9.30 and below the 12.0 sightline
 		local crystalOk, crystalTop = true, 0
 		for _, p in ipairs(crystal) do
 			local _, _, _, y1 = aabb(p)
 			if p.Color.R < 0.99 or p.Color.G < 0.95 or p.Color.B < 0.85 or p.Material ~= R.Enum.Material.Neon then crystalOk = false end
 			crystalTop = math.max(crystalTop, y1)
 		end
-		check(crystalOk and crystalTop <= 4.6 and crystalTop > 3.8, ("v5 polish: TurretCrystal white-hot Neon cores top out at %.2f studs (<= 4.6 bot-lane sightline) inside each team orb"):format(crystalTop))
-		check(Field.TOTAL == 1071 and Field.MAX_SHADOW_CASTERS == 128, "v5 polish: BattlefieldMap 1,071 parts and shadow budget 128 (actual 122 casters)")
+		check(crystalOk and crystalTop <= Field.MAX_TOP_SOUTH and crystalTop > 10.0, ("v5 polish / v6: TurretCrystal white-hot Neon cores top out at %.2f studs (<= %.1f south-lane sightline) inside each towering team beacon"):format(crystalTop, Field.MAX_TOP_SOUTH))
+		check(Field.TOTAL == 1249 and Field.MAX_SHADOW_CASTERS == 140, "v6 polish: BattlefieldMap 1,249 parts and shadow budget 140 (actual 130 casters)")
 	end)
 	if not ok then check(false, "v5 place block errored: " .. tostring(err)) end
 end

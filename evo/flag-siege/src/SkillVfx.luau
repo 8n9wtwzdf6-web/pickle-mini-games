@@ -391,11 +391,11 @@ return function(R)
 		local pulse = math.sin(time * 2.2)
 		for i, tu in ipairs(SkillVfx.TURRETS) do
 			local hex = tu.team < 0 and SkillVfx.TEAM[-1] or SkillVfx.TEAM[1]
-			out[#out + 1] = disc(tu.x, SkillVfx.TURRET_Y, tu.z, SkillVfx.TURRET_AURA_R, 0.03, hex, clamp((active and 0.80 or 0.875) + 0.02 * pulse, 0, 1))
-			out[#out + 1] = disc(tu.x, SkillVfx.TURRET_Y + 0.004, tu.z, 1.55, 0.03, hex, active and 0.45 or 0.62)
+			out[#out + 1] = disc(tu.x, SkillVfx.TURRET_Y, tu.z, SkillVfx.TURRET_AURA_R, 0.03, hex, clamp((active and 0.74 or 0.82) + 0.02 * pulse, 0, 1))
+			out[#out + 1] = disc(tu.x, SkillVfx.TURRET_Y + 0.004, tu.z, 1.55, 0.03, hex, active and 0.40 or 0.52)
 			local yaw = time * 1.15 + i * 0.7
 			local dx, dz = dirAt(yaw, 0)
-			out[#out + 1] = box(tu.x + dx * (1.0 + SkillVfx.TURRET_BEAM_LEN / 2), SkillVfx.TURRET_BEAM_Y, tu.z + dz * (1.0 + SkillVfx.TURRET_BEAM_LEN / 2), SkillVfx.TURRET_BEAM_LEN, 0.14, 0.20, hex, active and 0.30 or 0.58, yaw)
+			out[#out + 1] = box(tu.x + dx * (1.0 + SkillVfx.TURRET_BEAM_LEN / 2), SkillVfx.TURRET_BEAM_Y, tu.z + dz * (1.0 + SkillVfx.TURRET_BEAM_LEN / 2), SkillVfx.TURRET_BEAM_LEN, 0.14, 0.20, hex, active and 0.24 or 0.42, yaw)
 		end
 		return out
 	end
